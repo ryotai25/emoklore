@@ -1,19 +1,25 @@
 {{!--
-  能力値1行。閲覧はアイコン・名前・値・バー、編集は入力欄だけ。
+  能力値1件。閲覧はアイコン・名前・値の小さな枠、編集はそこに段入力が付いた1行。
+
+  閲覧にバーを置かないのは、能力値そのものは振らないため。技能の目標値にすでに
+  織り込まれている値に、サイドバーの面積を使わない。
 
   @param stat 能力値の表示用データ（field / value / icon）
   @param key  能力値のキー
   @param view true なら閲覧表示にする
 --}}
 {{#if view}}
-<div class="em-stat-row" data-characteristic="{{key}}">
-  <i class="fa-solid {{stat.icon}} em-stat-row__icon"></i>
-  <label for="{{key}}">{{stat.field.fields.value.label}}</label>
-  <span class="em-stat-row__value">{{stat.value}}</span>
-  <progress class="em-progress em-progress--sm" id="{{key}}" value="{{stat.value}}" max="6"></progress>
+<div class="em-stat-tile" data-characteristic="{{key}}">
+  {{! 能力値に掛かる効果はアイコンの色で知らせ、内訳はアイコンのツールチップが持つ }}
+  <i
+    class="fa-solid {{stat.icon}} em-stat-tile__icon{{#if stat.mod}} em-mod-mark{{#if (eq stat.mod.direction "down")}} em-mod-mark--down{{/if}}{{/if}}"
+    {{#if stat.mod}}data-tooltip-html="{{stat.mod.tooltipHTML}}"{{/if}}
+  ></i>
+  <span>{{stat.field.fields.value.label}}</span>
+  <span class="em-stat-tile__value">{{stat.value}}</span>
 </div>
 {{else}}
-{{! 編集も閲覧と同じ4列に載せる。値の入力だけがバーから段に変わる }}
+{{! 編集はアイコン・名前・値・段入力の4列 }}
 <div class="em-stat-row" data-characteristic="{{key}}">
   <i class="fa-solid {{stat.icon}} em-stat-row__icon"></i>
   <label for="{{key}}">{{stat.field.fields.value.label}}</label>

@@ -27,7 +27,7 @@ export class NpcDataModel extends CharacterLikeDataModel {
        * 基本技能は13件すべてがレベル1固定で、通常技能の「未修得（Lv.0）は隠す」に当たる
        * 基準が無い。どれを見せるかはシナリオがそのNPCに何を求めるかで決まるので、
        * アクターごとの選択として持つ。**共鳴者と共有する `baseSkills` には足さない** —
-       * あちらは13件すべてをチップ列に出すのが正しく、選ぶ理由が無い。
+       * あちらは13件すべてを出すのが正しく、選ぶ理由が無い。
        */
       shownBaseSkills: new SetField(
         new StringField({

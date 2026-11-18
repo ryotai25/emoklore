@@ -225,10 +225,13 @@
       "skillName": "〈{name}〉",
       "baseSkill": "＊{name}",
       "extraSkill": "★{name}",
+      "baseSkillMark": "＊",
+      "extraSkillMark": "★",
       "specialization": "{name}：{specialization}",
       "characteristicName": "【{name}】",
       "initiativeBasis": "【{characteristic}】＋〈{skill}〉",
       "level": "Lv.{level}",
+      "levelPrefix": "Lv.",
       "damage": "{dice}＋{attackPower}",
       "resonantEmotion": "{emotion}（{attribute}）",
       "emotionAttribute": "（{attribute}）",
@@ -254,7 +257,10 @@
           "items": "アイテム",
           "effects": "効果"
         },
-        "Specialization": "分野"
+        "Specialization": "分野",
+        "UngroupedSkills": "その他",
+        "SkillPointsRemaining": "技能P 残 {remaining} / {max}",
+        "CharPointsRemaining": "能力P 残 {remaining} / {max}"
       },
       "npc": {
         "tab": {

@@ -30,8 +30,9 @@ export class EmokloreCharacterSheet extends EmokloreActorSheet {
     ...super.DEFAULT_OPTIONS,
     classes: ["standard-form", "character"],
     position: {
-      // カード列は250px固定なので、広げたぶんはすべて右の技能列に回る
-      width: 760,
+      // カード列は固定幅（--emoklore-sheet-sidebar-width）なので、広げたぶんはすべて
+      // 右の技能列に回る。780 は系統の枠が2列で収まる幅
+      width: 780,
       height: 710,
     },
     // ウィンドウ枠の操作メニュー（⋮）に足す。本体の window.controls は継承チェーンで
@@ -82,10 +83,8 @@ export class EmokloreCharacterSheet extends EmokloreActorSheet {
       template: systemPath("templates/actor/skills-tab.hbs"),
       templates: [
         "templates/actor/skills.hbs",
-        "templates/actor/base-skills.hbs",
         "templates/actor/partials/skill-row-play.hbs",
         "templates/actor/partials/skill-row-edit.hbs",
-        "templates/actor/partials/custom-skill-row-play.hbs",
         "templates/actor/partials/custom-skill-row-edit.hbs",
         "templates/actor/partials/segments.hbs",
         "templates/partials/doc-controls.hbs",
