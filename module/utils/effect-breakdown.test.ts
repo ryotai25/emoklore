@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { type AttributedChange, attributeRowModifiers, resolveRowScopes } from "./effect-breakdown";
+import {
+  type AttributedChange,
+  attributeRowModifiers,
+  filterByTarget,
+  resolveDirection,
+  resolveRowScopes,
+} from "./effect-breakdown";
 import type { ModifierTarget } from "./effect-keys";
 
 const own: ModifierTarget = { kind: "collection", collection: "skills", key: "search" };
@@ -93,5 +99,43 @@ describe("attributeRowModifiers", () => {
     expect(amountShown.success).toBe(false);
     // changeの無い修正先は実測0となら一致する（出すものが無いだけ）
     expect(amountShown.target).toBe(true);
+  });
+});
+
+describe("filterByTarget", () => {
+  const group: ModifierTarget = {
+    kind: "collection",
+    collection: "skillGroups",
+    key: "perception",
+  };
+
+  it("適用先がちょうど一致するchangeだけを拾う", () => {
+    const changes = [
+      change(group, "bonus", 1, "集中"),
+      change(own, "target", 2),
+      change({ kind: "global" }, "target", -2),
+    ];
+    expect(filterByTarget(changes, group).map((entry) => entry.effectName)).toEqual(["集中"]);
+  });
+});
+
+describe("resolveDirection", () => {
+  it("寄与が無ければ null", () => {
+    expect(resolveDirection([])).toBeNull();
+  });
+
+  it("合計の符号で向きを決める", () => {
+    expect(resolveDirection([change(own, "target", 2)])).toBe("up");
+    expect(resolveDirection([change(own, "target", -2)])).toBe("down");
+    expect(resolveDirection([change(own, "target", 1), change(own, "bonus", -3)])).toBe("down");
+  });
+
+  it("数値化できない寄与しか無ければ fallback の符号に倒す", () => {
+    expect(resolveDirection([change(own, "target", null)], -1)).toBe("down");
+    expect(resolveDirection([change(own, "target", null)], 3)).toBe("up");
+  });
+
+  it("打ち消し合って0でも、寄与がある限り up を返す", () => {
+    expect(resolveDirection([change(own, "target", 2), change(own, "target", -2)])).toBe("up");
   });
 });
