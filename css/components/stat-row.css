@@ -1,4 +1,4 @@
-/* 能力値の一覧と各行 */
+/* 編集モードの能力値の一覧と各行。閲覧モードは枠で並べる（stat-tile.css） */
 
 @layer components {
   /* 列トラックはリストが持ち、各行が subgrid で共有する。
@@ -13,7 +13,7 @@
     padding-top: var(--spacer-8);
   }
 
-  /* 閲覧: アイコン・名前・値・バーの4列。
+  /* 編集: アイコン・名前・値・段入力の4列。
 
      名前列を固定幅にすると英語ラベル（Intelligence など）が数値に重なるので、
      幅は中身なりにする。列トラックは em-stat-list が持ち、ここは subgrid で
@@ -32,8 +32,4 @@
   .em-stat-row__value {
     font-variant-numeric: tabular-nums;
   }
-
-  /* 編集も閲覧と同じ4列に載る。バーの位置に段入力が来るだけなので、
-     モードを切り替えても行の構造が動かない。em-stat-row の指定で足りるため
-     em-stat-row--edit 側に持たせる規則はない */
 }

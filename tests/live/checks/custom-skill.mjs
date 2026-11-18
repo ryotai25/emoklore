@@ -92,12 +92,13 @@ export async function run({ page, check }) {
         await window.__waitFor(() => sheet.rendered, { label: "シートの描画" });
 
         await window.__setMode(sheet, "play");
-        // 閲覧: 通常・エクストラは技能行、ベースは基本技能のチップ
+        // 閲覧: どの区分も同じ行の形で並ぶ。通常・エクストラは Lv の段を持ち、
+        // ベースはレベルを持たないので段が無い。区別はそこで付ける
         const playRows = sheet.element.querySelectorAll(
-          ".em-skill-row a[data-roll-type=custom-skill]",
+          ".em-skill-row:has(.em-pips__pip) a[data-roll-type=custom-skill]",
         ).length;
         const playChips = sheet.element.querySelectorAll(
-          ".em-chip[data-roll-type=custom-skill]",
+          ".em-skill-row:not(:has(.em-pips__pip)) a[data-roll-type=custom-skill]",
         ).length;
 
         await window.__setMode(sheet, "edit");
@@ -112,8 +113,8 @@ export async function run({ page, check }) {
         return {
           ok,
           detail: ok
-            ? `閲覧: 行1・チップ1／編集: 行2（削除ボタン2）`
-            : `閲覧 行${playRows} チップ${playChips}／編集 行${editRows} 操作${controls}`,
+            ? `閲覧: レベルつき1・ベース1／編集: 行2（削除ボタン2）`
+            : `閲覧 レベルつき${playRows} ベース${playChips}／編集 行${editRows} 操作${controls}`,
         };
       },
       TAG,
@@ -225,18 +226,23 @@ export async function run({ page, check }) {
         await window.__setMode(sheet, "play");
 
         const row = () =>
-          sheet.element.querySelector(".em-skill-row a[data-roll-type=custom-skill]");
-        const chip = () => sheet.element.querySelector(".em-chip[data-roll-type=custom-skill]");
-        await window.__waitFor(() => row() && chip(), { label: "カスタム技能の行とチップ" });
+          sheet.element.querySelector(
+            ".em-skill-row:has(.em-pips__pip) a[data-roll-type=custom-skill]",
+          );
+        const chip = () =>
+          sheet.element.querySelector(
+            ".em-skill-row:not(:has(.em-pips__pip)) a[data-roll-type=custom-skill]",
+          );
+        await window.__waitFor(() => row() && chip(), { label: "カスタム技能の2行" });
 
         const before = game.messages.size;
 
-        // 技能行（エクストラ）とチップ（ベース）の両方から振る
+        // レベルを持つ行（エクストラ）とベースの行の両方から振る
         row().click();
         await window.__waitFor(() => game.messages.size === before + 1, { label: "行からの判定" });
         chip().click();
         await window.__waitFor(() => game.messages.size === before + 2, {
-          label: "チップからの判定",
+          label: "ベースの行からの判定",
         });
 
         const [fromRow, fromChip] = [...game.messages].slice(-2);

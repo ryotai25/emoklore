@@ -30,18 +30,36 @@ const MARKED_LABEL_FORMATS = {
 } as const;
 
 /**
+ * 印だけを出すときの記号。名前に付ける位置は `MARKED_LABEL_FORMATS` が決めるが、
+ * 印を独立した列に置く一覧では位置を決める必要が無いので、記号だけを引く
+ */
+const MARKS = {
+  base: "EMOKLORE.Format.baseSkillMark",
+  extra: "EMOKLORE.Format.extraSkillMark",
+} as const;
+
+const resolveMark = (isBase: boolean, isExtra: boolean): string => {
+  if (isBase) return _loc(MARKS.base);
+  return isExtra ? _loc(MARKS.extra) : "";
+};
+
+/**
  * 名前が置かれる文脈。**印を付けるかどうかはここで変わる。**
  *
  * `standalone`（既定）は名前だけが出る場所 — チャットの見出し、カード、効果の適用先、
  * 選択肢。区分を名前でしか示せないので、ルールブックと同じ `＊` / `★` を両方付ける。
  *
- * `grouped` はシート。基本技能はチップ列に、一般技能は行に分かれて置かれるので、
- * **置き場所そのものが区分を伝えている**。`＊` は全件に付く冗長な印になるので落とす。
- * `★` は一般技能の中でエクストラを区別するため、こちらでも付ける。
+ * `grouped` は、置き場所そのものが区分を伝えている一覧。編集モードの技能リストと
+ * NPCの基本技能の選択リストがこれにあたり、それぞれ一般技能だけ・基本技能だけが並ぶ。
+ * `＊` は全件に付く冗長な印になるので落とす。`★` は一般技能の中でエクストラを
+ * 区別するため、こちらでも付ける。
+ *
+ * 閲覧モードの技能タブはどちらでもない。一般技能と基本技能を同じ枠に並べ、印を名前とは
+ * 別の列に置くので、`SkillLabel` の `mark` と `nameLabel` を使う。
  */
 export type LabelContext = "standalone" | "grouped";
 
-/** シートが名前を組み立てるときの文脈。呼ぶ側で綴らずこれを使う */
+/** シートの一覧が名前を組み立てるときの文脈。呼ぶ側で綴らずこれを使う */
 export const SHEET_CONTEXT: LabelContext = "grouped";
 
 /**
@@ -93,6 +111,15 @@ export type SkillLabel = {
   markedLabel: string;
   /** 印と分野まで込みの表示名。閲覧で名乗るのはこれ */
   displayLabel: string;
+  /**
+   * 区分の印だけ（`＊` / `★`）。区分を持たなければ空文字。
+   *
+   * 印を名前とは別の列に置くところが使う。文脈（`LabelContext`）によらず必ず入るので、
+   * 対になる名前は `nameLabel` を使うこと（`markedLabel` と並べると印が二重になる）
+   */
+  mark: string;
+  /** 分野まで込みで、印を含まない表示名。`mark` と別の列に並べる */
+  nameLabel: string;
 };
 
 /**
@@ -108,37 +135,48 @@ export const describeSkillLabel = (
   ref: SkillDescriptor,
   context: LabelContext = "standalone",
 ): SkillLabel => {
-  const { label, markedLabel } = resolveLabelParts(ref, context);
+  const { label, markedLabel, mark } = resolveLabelParts(ref, context);
   const specialization = ref.kind === "base" ? undefined : ref.specialization;
+  const withSpecialization = (name: string): string =>
+    specialization ? _loc("EMOKLORE.Format.specialization", { name, specialization }) : name;
 
   return {
     label,
     markedLabel,
+    mark,
+    nameLabel: withSpecialization(label),
     // 印は名前に付き、分野はその後ろに続く（「★技能：専門」）。分野まで含めてから
     // 印を付けると、分野のほうが区分に掛かって見える
-    displayLabel: specialization
-      ? _loc("EMOKLORE.Format.specialization", { name: markedLabel, specialization })
-      : markedLabel,
+    displayLabel: withSpecialization(markedLabel),
   };
 };
 
 const resolveLabelParts = (
   ref: SkillDescriptor,
   context: LabelContext,
-): Omit<SkillLabel, "displayLabel"> => {
+): Pick<SkillLabel, "label" | "markedLabel" | "mark"> => {
   if (ref.kind === "custom") {
     return {
       label: ref.label,
       markedLabel: markLabel(ref.label, ref.isBase, ref.isExtra, context),
+      mark: resolveMark(ref.isBase, ref.isExtra),
     };
   }
   if (ref.kind === "base") {
     const { label } = CONFIG.EMOKLORE.baseSkills[ref.key];
-    return { label, markedLabel: markLabel(label, true, false, context) };
+    return {
+      label,
+      markedLabel: markLabel(label, true, false, context),
+      mark: resolveMark(true, false),
+    };
   }
 
   const { label, isExtra } = CONFIG.EMOKLORE.skills[ref.key];
-  return { label, markedLabel: markLabel(label, false, isExtra ?? false, context) };
+  return {
+    label,
+    markedLabel: markLabel(label, false, isExtra ?? false, context),
+    mark: resolveMark(false, isExtra ?? false),
+  };
 };
 
 /** 技能1行の見せ方。名前まわりに、判定に使う能力値の見せ方を足したもの */

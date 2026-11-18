@@ -1,10 +1,7 @@
-/* 判定の目標値。技能の行にも基本技能のチップにも同じ形で入る。
+/* 判定の目標値。技能の行（閲覧・編集）と、NPCの基本技能の選択リストに同じ形で入る。
 
-   置き場所を1つにしてあるのは、行とチップで枠・角丸・詰め方を手で一致させないため。
-   どちらかを変えたときにもう片方が黙って置き去りになるのを、共有で防ぐ。
-
-   外側の余白は持たない（置く側の責務）。行では列の間隔として、チップでは
-   flex の gap として、置く側がそれぞれ決める */
+   外側の余白は持たない（置く側の責務）。効果で動いている値の色は em-mod-mark を
+   合成して付ける。枠線は currentColor なので、枠の色も一緒に変わる */
 
 @layer components {
   .em-target {
@@ -14,17 +11,5 @@
     text-align: center;
     /* 桁が変わっても数字の位置がずれないようにする */
     font-variant-numeric: tabular-nums;
-  }
-
-  /* 効果で動いている値。基準値と違うことを色で知らせ、内訳はこの要素の
-     ツールチップ（data-tooltip-html）が持つ。
-
-     position: relative は技能行のため — 行は名前のリンクが擬似要素で行全体を
-     覆っており（skill-row.css）、持ち上げないとホバーがこのスパンに届かない */
-  .em-target--modified {
-    position: relative;
-    border-color: var(--emoklore-modified);
-    color: var(--emoklore-modified);
-    font-weight: 600;
   }
 }

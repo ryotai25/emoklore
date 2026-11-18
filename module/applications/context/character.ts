@@ -18,6 +18,7 @@ import { enrichDocumentHTML } from "../../utils/sheet";
 import { BIOGRAPHY_PAIRED_COUNT, buildBiographyRows, buildValueSegments } from "../helpers";
 import type { CharacterContext, CharacteristicsMap, LabeledField } from "../types";
 import { buildEffectCategories, itemsOfType } from "./actor";
+import { buildCharacteristicMod, collectModifierChanges } from "./skill-mods";
 
 /** このシートは type: "character" にしか登録しないので、アクターは共鳴者に絞れる */
 type CharacterActor = EmokloreActor & { system: CharacterDataModel };
@@ -28,8 +29,10 @@ type CharacterActor = EmokloreActor & { system: CharacterDataModel };
  * アイコンは CONFIG.EMOKLORE 側の定義なので、テンプレートで二重の lookup を
  * 組まずに済むようここで引いておく。
  */
-const buildCharacteristics = (actor: CharacterActor): CharacteristicsMap =>
-  Object.fromEntries(
+const buildCharacteristics = (actor: CharacterActor): CharacteristicsMap => {
+  const changes = collectModifierChanges(actor);
+
+  return Object.fromEntries(
     typedEntries(CONFIG.EMOKLORE.characteristics).map(([chc, { fa }]) => {
       const value = actor.system.characteristics[chc].value;
       return [
@@ -38,12 +41,14 @@ const buildCharacteristics = (actor: CharacterActor): CharacteristicsMap =>
           field: actor.system.schema.getField(["characteristics", chc]),
           value,
           icon: fa,
+          mod: buildCharacteristicMod(changes, chc),
           name: `system.characteristics.${chc}.value`,
           segments: buildValueSegments(CHARACTERISTIC_MIN, CHARACTERISTIC_MAX, value),
         },
       ];
     }),
   );
+};
 
 /**
  * サイドバー。
@@ -56,13 +61,13 @@ export const buildSidebarContext = (
   actor: CharacterActor,
 ): Pick<
   CharacterContext,
-  "characteristics" | "charPointSum" | "charPointMax" | "sidebarCollapsed"
+  "characteristics" | "charPointRemaining" | "charPointMax" | "sidebarCollapsed"
 > => {
   const characteristics = buildCharacteristics(actor);
 
   return {
     characteristics,
-    charPointSum: calculateCharPointSum(characteristics),
+    charPointRemaining: CHARACTERISTIC_POINT_MAX - calculateCharPointSum(characteristics),
     charPointMax: CHARACTERISTIC_POINT_MAX,
     sidebarCollapsed: getSetting("sidebarCollapsed"),
   };

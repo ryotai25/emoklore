@@ -418,13 +418,13 @@ export async function run({ page, check }) {
       async (tag) => {
         const sheet = game.actors.getName(`${tag}_npc`).sheet;
         if (!sheet.rendered) await sheet.render(true);
-        // 組込技能の行は .em-skill-row[data-skill]（共鳴者と同じ行partial）。
-        // 編集モードの行はロールの口を持たないので、data-roll-type では数えられない
-        const count = () => sheet.element.querySelectorAll(".em-skill-row[data-skill]").length;
+        // 組込技能の行だけを数える（共鳴者と同じ行partial）。閲覧モードは基本技能も
+        // 同じ行の形で並ぶので判定の引き方で絞り、編集モードの行はロールの口を
+        // 持たないので行のクラスで数える
         await window.__setMode(sheet, "play");
-        const play = count();
+        const play = sheet.element.querySelectorAll(".em-skill-row a[data-roll-type=skill]").length;
         await window.__setMode(sheet, "edit");
-        const edit = count();
+        const edit = sheet.element.querySelectorAll(".em-skill-row--edit[data-skill]").length;
         await window.__setMode(sheet, "play");
         const all = Object.keys(CONFIG.EMOKLORE.skills).length;
         // フィクスチャは search だけ Lv.2。プレイは修得済みのみ、編集は全技能
@@ -778,11 +778,11 @@ export async function run({ page, check }) {
           await window.__setMode(sheet, "edit");
           const boxes = sheet.element.querySelectorAll('[data-action="toggleBaseSkill"]').length;
 
-          // 1つ選ぶと、その1つだけがチップで並ぶ
+          // 1つ選ぶと、その1つだけが行として並ぶ
           await actor.update({ "system.shownBaseSkills": ["negotiations"] });
           await window.__setMode(sheet, "play");
           const chips = sheet.element.querySelectorAll(
-            ".em-chip[data-roll-type=base-skill]",
+            ".em-skill-row a[data-roll-type=base-skill]",
           ).length;
 
           const all = Object.keys(CONFIG.EMOKLORE.baseSkills).length;

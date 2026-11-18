@@ -1,0 +1,29 @@
+/* 編集モードの技能タブ。全技能を1本に並べ、系統の見出し（skill-group.css）で区切る。
+   行は skill-row.css */
+
+@layer components {
+  /* 列トラックはリストが持ち、各行が subgrid で共有する。能力値がselectの行と
+     テキストの行が混在しても縦のラインが揃う。
+
+     技能名・分野・段入力・目標値・能力値の5列に、カスタム技能の編集・削除の1列。
+     段入力は 1fr で伸ばす（幅が足りないと操作しづらい）。組込技能の行は5つしか
+     要素を持たないので末尾が空くだけで、縦のラインは崩れない。行側に grid-column を
+     書き足すと subgrid の前提が崩れるため、トラックはここで足す */
+  .em-skill-list {
+    display: grid;
+    grid-template-columns:
+      minmax(5rem, 1fr) 1fr minmax(5rem, 1fr) auto minmax(4rem, auto)
+      auto;
+    row-gap: var(--spacer-2);
+    column-gap: var(--spacer-4);
+    padding: var(--spacer-8);
+    align-content: start;
+  }
+
+  /* 技能を作成。リストの外（下）に置くので、位置決めは置く側が持つ決まりに従い
+     ここでは持たず、character-sheet.css が余白を与える */
+  .em-skill-list__footer {
+    display: flex;
+    justify-content: center;
+  }
+}

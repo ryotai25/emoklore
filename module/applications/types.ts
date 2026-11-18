@@ -12,6 +12,7 @@ import type { KaiDataModel } from "../data/kai";
 import type { NpcDataModel } from "../data/npc";
 import type { EmokloreActor } from "../documents/actor";
 import type { EmokloreItem } from "../documents/item";
+import type { ModifierDirection } from "../utils/effect-breakdown";
 import type { HowlingRow } from "../utils/howling";
 import type { SkillDisplay } from "../utils/skill";
 import type { ValueSegment } from "./helpers";
@@ -44,20 +45,84 @@ export type EmokloreRenderOptions = HandlebarsRenderOptions & {
  * 技能1行の、効果による修正の表示データ。
  *
  * `context/skill-mods.ts` が判定と同じ道（`resolveSkillRoll`）から組む。
- * 閲覧モードの行とチップだけが使い、編集モードは基準値のまま出す。
+ * 閲覧モードの行だけが使い、編集モードは基準値のまま出す。
  */
 export type SkillRowMod = {
-  /** 効果で判定が動いているか。値の強調とツールチップの有無 */
+  /** 効果で判定が動いているか。ツールチップの有無 */
   modified: boolean;
+  /**
+   * 判定値セルの色。この技能ひとつを狙った効果で判定値か成功数が動いていれば向きが入る。
+   * 系統・能力値・全体に掛かる効果だけなら null（値は動くが色は付けない）
+   */
+  targetDirection: ModifierDirection | null;
+  /** Lvセルの色。この技能ひとつを狙った効果でダイスボーナスが動いていれば向きが入る */
+  levelDirection: ModifierDirection | null;
   /** セルに出す実効判定値（基準値＋判定値修正の合算） */
   target: number;
   baseTarget: number;
-  /** ダイスボーナスが効いているか。Lvセルの強調に使う */
+  /** ダイスボーナスが効いているか */
   bonusApplies: boolean;
   diceCount: number;
   successMod: number;
   /** `data-tooltip-html` に入れる内訳。修正が無ければ空文字 */
   tooltipHTML: string;
+};
+
+/**
+ * 系統・能力値など、行をまたぐ適用先に掛かっている効果の表示。
+ * 見出しやアイコンに色を付け、内訳はその要素のツールチップが持つ
+ */
+export type ScopeMod = {
+  direction: ModifierDirection;
+  /** `data-tooltip-html` に入れる内訳 */
+  tooltipHTML: string;
+};
+
+/**
+ * 閲覧モードの技能1行。修得技能・基本技能・カスタム技能を同じ形に均したもの。
+ *
+ * 行の形を1種類にしてあるのは、系統の枠の中で3種を同じ列に並べるため。判定の引き方
+ * （キーかアイテムidか）だけが種別で変わるので、テンプレートには属性の値として渡す
+ */
+export type SkillPlayRow = {
+  /** シートの `data-roll-type`。判定のハンドラがこれで引き方を決める */
+  rollType: "skill" | "base-skill" | "custom-skill";
+  /** 組込技能・基本技能のキー。カスタム技能は空文字 */
+  skillKey: string;
+  /** カスタム技能のアイテムid。組込・基本は空文字 */
+  itemId: string;
+  /** 区分の印（`＊` / `★`）。印の列に置く */
+  mark: string;
+  /** 分野まで込みで、印を含まない表示名 */
+  name: string;
+  /** 修得レベル。基本技能はレベルを持たないので null */
+  level: number | null;
+  /** Lvの段。修得レベルぶんだけ true。基本技能は空 */
+  pips: boolean[];
+  rollMod: SkillRowMod;
+  characteristicIcon: string;
+  /** 参照能力値に掛かっている効果。アイコンの色とツールチップ */
+  characteristicMod: ScopeMod | null;
+};
+
+/** 閲覧モードの系統ひとつぶん。修得技能が先、基本技能が後 */
+export type SkillGroupSection = {
+  /** 技能グループのキー。どれにも属さない技能の枠は空文字 */
+  key: string;
+  label: string;
+  /** 系統に掛かっている効果。見出しの色とツールチップ */
+  mod: ScopeMod | null;
+  rows: SkillPlayRow[];
+};
+
+/** 編集モードの系統ひとつぶん。組込技能が先、カスタム技能が後 */
+export type SkillEditGroup = {
+  /** 技能グループのキー。どれにも属さないカスタム技能の区切りは空文字 */
+  key: string;
+  label: string;
+  /** 組込技能。行の partial がキーを別に受け取るので、対で持つ */
+  skills: Array<{ key: string; row: SkillRow }>;
+  customSkills: CustomSkillRow[];
 };
 
 /**
@@ -125,6 +190,8 @@ export type BiographyRow = {
 export type CustomSkillRow = SkillDisplay & {
   /** 元になる skill アイテムのid。編集・削除・判定はこれで引く */
   id: string;
+  /** 技能グループのキー。どれにも属さなければ空文字。閲覧モードの枠の振り分けに使う */
+  group: string;
   level: number;
   target: number;
   isBase: boolean;
@@ -147,19 +214,22 @@ export type CustomSkillRow = SkillDisplay & {
 /** 基本技能の表示用データ。判定のトリガとして1行1ボタンで並べる */
 export type BaseSkillRow = SkillDisplay & {
   key: string;
+  /** 技能グループのキー。閲覧モードの枠の振り分けに使う */
+  group: string;
   target: number;
   rollMod: SkillRowMod;
 };
 
 /** 技能タブのコンテキスト。共鳴者とNPCで共有する（`context/skills.ts` が組む） */
 export type SkillsContext = {
-  skills: Record<string, SkillRow>;
+  /** 基本技能の全件。NPCの表示選択リストが使う */
   baseSkills: BaseSkillRow[];
-  /** 技能リストに並べるカスタム技能（通常・エクストラ、編集モードではベースも） */
-  customSkills: CustomSkillRow[];
-  /** 基本技能のチップ列に並べるカスタム技能（ベース区分のみ、閲覧モードだけ） */
-  customBaseSkills: CustomSkillRow[];
-  skillPointSum: number;
+  /** 編集モードの系統ごとの区切り。行を持たない系統は含まない */
+  skillEditGroups: SkillEditGroup[];
+  /** 閲覧モードの系統ごとの枠。行を持たない系統は含まない */
+  skillGroups: SkillGroupSection[];
+  /** 技能ポイントの残り。超えていれば負 */
+  skillPointRemaining: number;
   skillPointMax: number;
 };
 
@@ -197,6 +267,8 @@ export type CharacteristicsMap = Record<
     value: number;
     /** 能力値のFont Awesomeアイコンクラス */
     icon: string;
+    /** この能力値に掛かっている効果。アイコンの色とツールチップ */
+    mod: ScopeMod | null;
     /** 編集モードの段入力に渡す。フォームの名前と段の並び */
     name: string;
     segments: ValueSegment[];
@@ -345,17 +417,17 @@ export type CharacterContext = SheetContextBase<EmokloreActor, CharacterDataMode
   /** 追加取得した共鳴感情。枚数が決まらないので配列 */
   acquiredEmotionRows: EmotionRow[];
   characteristics?: CharacteristicsMap;
-  charPointSum?: number;
+  /** 能力値ポイントの残り。超えていれば負 */
+  charPointRemaining?: number;
   charPointMax?: number;
   /** サイドバーを畳んでいるか。トグルの aria-expanded に使う */
   sidebarCollapsed?: boolean;
-  skills?: Record<string, SkillRow>;
   baseSkills?: BaseSkillRow[];
-  /** 技能リストに並べるカスタム技能（通常・エクストラ、編集モードではベースも） */
-  customSkills?: CustomSkillRow[];
-  /** 基本技能のチップ列に並べるカスタム技能（ベース区分のみ、閲覧モードだけ） */
-  customBaseSkills?: CustomSkillRow[];
-  skillPointSum?: number;
+  /** 編集モードの系統ごとの区切り */
+  skillEditGroups?: SkillEditGroup[];
+  /** 閲覧モードの系統ごとの枠 */
+  skillGroups?: SkillGroupSection[];
+  skillPointRemaining?: number;
   skillPointMax?: number;
   // 経歴は横並びの組（年齢・性別）と、それ以降を分けて渡す
   biographyPairedRows?: BiographyRow[];
@@ -438,6 +510,8 @@ export type NpcCharacteristicRow = {
   key: string;
   label: string;
   icon: string;
+  /** この能力値に掛かっている効果。アイコンの色とツールチップ */
+  mod: ScopeMod | null;
   value: number;
   /** 入力のスキーマフィールド。min / max はここから来る（SkillRow#field と同じ扱い） */
   field: foundry.data.fields.DataField | undefined;
@@ -453,11 +527,10 @@ export type NpcSheetContext = SheetContextBase<EmokloreActor, NpcDataModel> & {
   tabs: Record<string, ApplicationTab>;
   tab?: unknown;
   characteristics?: NpcCharacteristicRow[];
-  skills?: Record<string, SkillRow>;
-  /** 閲覧モードでは `shownBaseSkills` に選ばれたものだけ。編集モードは全件 */
-  baseSkills?: BaseSkillRow[];
-  customSkills?: CustomSkillRow[];
-  customBaseSkills?: CustomSkillRow[];
+  /** 編集モードの系統ごとの区切り */
+  skillEditGroups?: SkillEditGroup[];
+  /** 閲覧モードの系統ごとの枠。基本技能は `shownBaseSkills` に選ばれたものだけが入る */
+  skillGroups?: SkillGroupSection[];
   /** 編集モードの「プレイ画面に出す」選択リスト。選択によらず全件 */
   baseSkillToggles?: Array<BaseSkillRow & { shown: boolean }>;
   weapons?: WeaponRow[];

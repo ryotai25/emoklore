@@ -1,35 +1,44 @@
-<div class="em-skill-list{{#unless isPlay}} em-skill-list--edit{{/unless}}">
-  {{! 技能ポイントの予算を持つのは共鳴者だけ。NPCは skillPointMax を積まずに共有する }}
-  {{#unless isPlay}}
-  {{#if skillPointMax}}
-  <div class="em-cap">
-    {{skillPointSum}} / {{skillPointMax}}
-  </div>
-  {{/if}}
-  {{/unless}}
-  {{#each skills as |skill key|}}
-    {{#if @root.isPlay}}
-      {{! 閲覧では未修得の技能を出さない }}
-      {{#if skill.level}}
-      {{> "systems/emoklore/templates/actor/partials/skill-row-play.hbs" skill=skill key=key}}
-      {{/if}}
-    {{else}}
-    {{> "systems/emoklore/templates/actor/partials/skill-row-edit.hbs" skill=skill key=key}}
-    {{/if}}
-  {{/each}}
-
-  {{! カスタム技能は組込技能の後ろに続ける。区分ごとに別の枠へ分けないのは、
-      判定を探すときに「まず区分を思い出す」手間を作らないため }}
-  {{#each customSkills as |skill|}}
-    {{#if @root.isPlay}}
-      {{#if skill.level}}
-      {{> "systems/emoklore/templates/actor/partials/custom-skill-row-play.hbs" skill=skill}}
-      {{/if}}
-    {{else}}
-    {{> "systems/emoklore/templates/actor/partials/custom-skill-row-edit.hbs" skill=skill}}
-    {{/if}}
+{{#if isPlay}}
+{{! 閲覧: 系統（技能グループ）ごとの枠に、修得技能 → 基本技能の順で並べる。
+    「〈観察眼〉か〈＊知覚〉で」と言われたとき、代わりに振れる技能が同じ枠に揃う。
+    未修得の技能と、行を持たない系統は出さない（context/skills.ts が落とす） }}
+<div class="em-skill-groups">
+  {{#each skillGroups as |group|}}
+  <section class="em-skill-group">
+    {{! 系統に掛かる効果は見出しの色で知らせ、内訳は見出しのツールチップが持つ }}
+    <h3
+      class="em-skill-group__label{{#if group.mod}} em-mod-mark{{#if (eq group.mod.direction "down")}} em-mod-mark--down{{/if}}{{/if}}"
+      {{#if group.mod}}data-tooltip-html="{{group.mod.tooltipHTML}}"{{/if}}
+    >{{group.label}}</h3>
+    {{#each group.rows as |row|}}
+      {{> "systems/emoklore/templates/actor/partials/skill-row-play.hbs" row=row}}
+    {{/each}}
+  </section>
   {{/each}}
 </div>
+{{else}}
+{{! 編集: 全技能を1本のリストに並べ、閲覧と同じ系統の見出しで区切る。
+    行の列（分野・段入力・能力値の選択）が広いので、閲覧のような2列にはしない }}
+<div class="em-skill-list">
+  {{! 技能ポイントの予算を持つのは共鳴者だけ。NPCは skillPointMax を積まずに共有する。
+      制限はせず、超えたら色で知らせる }}
+  {{#if skillPointMax}}
+  <div class="em-cap em-cap--sticky{{#if (lt skillPointRemaining 0)}} em-cap--over{{/if}}">
+    {{localize "EMOKLORE.Sheet.character.SkillPointsRemaining" remaining=skillPointRemaining max=skillPointMax}}
+  </div>
+  {{/if}}
+  {{#each skillEditGroups as |group|}}
+    <h3 class="em-skill-group__label">{{group.label}}</h3>
+    {{#each group.skills as |entry|}}
+      {{> "systems/emoklore/templates/actor/partials/skill-row-edit.hbs" skill=entry.row key=entry.key}}
+    {{/each}}
+    {{! カスタム技能は、その系統の組込技能の後ろに続ける。ベース区分も同じ並びに入る }}
+    {{#each group.customSkills as |skill|}}
+      {{> "systems/emoklore/templates/actor/partials/custom-skill-row-edit.hbs" skill=skill}}
+    {{/each}}
+  {{/each}}
+</div>
+{{/if}}
 
 {{! 作成は編集モードだけ出す。技能まわりのUIはすべてモードで絞っており、
     権限で絞っているアイテムタブ・効果タブとは基準が別 }}

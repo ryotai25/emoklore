@@ -10,6 +10,7 @@ import type { NpcDataModel } from "../../data/npc";
 import type { EmokloreActor } from "../../documents/actor";
 import { typedEntries } from "../../utils/object";
 import type { NpcSheetContext } from "../types";
+import { buildCharacteristicMod, collectModifierChanges } from "./skill-mods";
 import { buildSkillsContext } from "./skills";
 
 /** このシートは type: "npc" にしか登録しないので、アクターは人間NPCに絞れる */
@@ -21,19 +22,19 @@ export const buildNpcSkillsContext = (
   { isPlay }: { isPlay: boolean },
 ): Pick<
   NpcSheetContext,
-  | "characteristics"
-  | "skills"
-  | "baseSkills"
-  | "customSkills"
-  | "customBaseSkills"
-  | "baseSkillToggles"
+  "characteristics" | "skillEditGroups" | "skillGroups" | "baseSkillToggles"
 > => {
   const system = actor.system;
-  const { skills, baseSkills, customSkills, customBaseSkills } = buildSkillsContext(actor, {
-    isPlay,
-  });
   // Set<BaseSkillKey> のままだと string のキーで引けないので、表示用に広げる
   const shown = new Set<string>(system.shownBaseSkills);
+  // 基本技能はレベルが常に1で「未修得」が無いので、Lv.0 のフィルタが使えない。
+  // かわりに、どれを閲覧モードに出すかをアクターが持つ（`shownBaseSkills`）
+  const { baseSkills, skillEditGroups, skillGroups } = buildSkillsContext(actor, {
+    isPlay,
+    shownBaseSkills: shown,
+  });
+
+  const changes = collectModifierChanges(actor);
 
   return {
     // 入力の min / max はスキーマから来させる。テンプレートに数値を書くと limits.ts と
@@ -43,15 +44,12 @@ export const buildNpcSkillsContext = (
       key,
       label,
       icon: fa,
+      mod: buildCharacteristicMod(changes, key),
       value: system.characteristics[key].value,
       field: system.schema.getField(["characteristics", key, "value"]),
     })),
-    skills,
-    // 基本技能はレベルが常に1で「未修得」が無いので、Lv.0 のフィルタが使えない。
-    // かわりに、どれを閲覧モードに出すかをアクターが持つ（`shownBaseSkills`）
-    baseSkills: isPlay ? baseSkills.filter((row) => shown.has(row.key)) : baseSkills,
-    customSkills,
-    customBaseSkills,
+    skillEditGroups,
+    skillGroups,
     // 編集モードの選択リストは、選ぶ場所なので選択によらず全件出す
     baseSkillToggles: baseSkills.map((row) => ({ ...row, shown: shown.has(row.key) })),
   };

@@ -24,16 +24,22 @@
   />
   {{/if}}
 
-  <div class="em-stat-list">
-    {{#unless isPlay}}
-    <div class="em-cap">{{charPointSum}} / {{charPointMax}}</div>
-    {{/unless}}
-
+  {{#if isPlay}}
+  <div class="em-stat-tiles">
     {{#each characteristics as |chr key|}}
-    {{> "systems/emoklore/templates/actor/partials/stat-row.hbs"
-      stat=chr
-      key=key
-      view=@root.isPlay}}
+    {{> "systems/emoklore/templates/actor/partials/stat-row.hbs" stat=chr key=key view=true}}
     {{/each}}
   </div>
+  {{else}}
+  <div class="em-stat-list">
+    {{! 制限はせず、超えたら色で知らせる }}
+    <div class="em-cap{{#if (lt charPointRemaining 0)}} em-cap--over{{/if}}">
+      {{localize "EMOKLORE.Sheet.character.CharPointsRemaining" remaining=charPointRemaining max=charPointMax}}
+    </div>
+
+    {{#each characteristics as |chr key|}}
+    {{> "systems/emoklore/templates/actor/partials/stat-row.hbs" stat=chr key=key view=false}}
+    {{/each}}
+  </div>
+  {{/if}}
 </div>

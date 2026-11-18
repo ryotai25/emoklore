@@ -1,0 +1,51 @@
+/* 閲覧モードの技能タブ。系統（技能グループ）ごとの枠と、その見出し。
+   見出しは編集モードのリスト（skill-list.css）も区切りに使う。行は skill-row.css */
+
+@layer components {
+  /* 枠は段組み（columns）で流す。2列までで、1列ぶんの幅が取れなくなったら
+     ブラウザが1列に落とす。高さの釣り合いも段組みが取るので、どの系統を
+     どちらの列に置くかを決め打ちしなくて済む（系統ごとの行数はキャラクター次第） */
+  .em-skill-groups {
+    columns: 2 12rem;
+    column-gap: var(--spacer-16);
+    padding: var(--spacer-8);
+  }
+
+  /* 列トラックは枠が持ち、各行が subgrid で共有する。行ごとに解決させると
+     Lv や目標値の桁数で列位置がずれる。
+
+     印・名前・Lv・段・目標値・能力値アイコンの6列。名前だけが伸び縮みする。
+     枠の途中で段が変わらないようにする（見出しと行が別の列に分かれる） */
+  .em-skill-group {
+    display: grid;
+    grid-template-columns: 1em minmax(0, 1fr) auto auto auto var(--emoklore-row-control-size);
+    column-gap: var(--spacer-4);
+    break-inside: avoid;
+    margin-block-end: var(--spacer-12);
+  }
+
+  /* 系統の見出し。行より控えめにして、技能名のほうを先に読ませる。
+     本体の h3 が持つ余白と書体はここで外す */
+  .em-skill-group__label {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding-block-end: var(--spacer-2);
+    border-bottom: 1px solid var(--color-border);
+    font-family: inherit;
+    font-size: var(--font-size-12);
+    font-weight: 600;
+    letter-spacing: 0.08em;
+  }
+
+  /* 前に何かが並んでいる見出しは、そこから間を空ける。編集モードのリストでは
+     見出しが行の間に挟まるので、これが系統の区切りになる。閲覧モードの見出しは
+     必ず枠の先頭なので当たらず、区切りは枠の下の余白が受け持つ */
+  .em-skill-group__label:not(:first-child) {
+    margin-block-start: var(--spacer-8);
+  }
+
+  /* 効果が掛かっていない見出しは文字を沈める。掛かっていれば em-mod-mark の色が出る */
+  .em-skill-group__label:not(.em-mod-mark) {
+    color: var(--color-text-subtle);
+  }
+}

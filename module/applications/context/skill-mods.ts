@@ -10,13 +10,18 @@
 import type { EmokloreActor } from "../../documents/actor";
 import type { SkillRollParams } from "../../rules/skill-roll";
 import type { RollSpec } from "../../rules/types";
-import { type AttributedChange, attributeRowModifiers } from "../../utils/effect-breakdown";
+import {
+  type AttributedChange,
+  attributeRowModifiers,
+  filterByTarget,
+  resolveDirection,
+} from "../../utils/effect-breakdown";
 import {
   type ModifierAspect,
   type ModifierTarget,
   parseModifierKey,
 } from "../../utils/effect-keys";
-import type { SkillRowMod } from "../types";
+import type { ScopeMod, SkillRowMod } from "../types";
 
 /**
  * 効果のchange 1件。v14の正位置は `effect.system.changes`（`effect.changes` は非推奨shim）。
@@ -112,8 +117,23 @@ export const buildRowMod = (
   };
   const modified = totals.bonus !== 0 || totals.target !== 0 || totals.success !== 0;
 
+  // 色を付けるのは、この技能ひとつを狙った効果だけ。系統・能力値に掛かる効果は
+  // 見出しとアイコンが受け持ち（`buildScopeMod`）、全体に掛かる効果は色を付けない。
+  // 範囲の先頭が自分の表エントリ（`resolveRowScopes` の並び）
+  const [own] = scopes;
+  const ownChanges = own ? filterByTarget(changes, own) : [];
+
   const base = {
     modified,
+    // 成功数修正は専用のセルを持たないので、判定値のセルが一緒に受け持つ
+    targetDirection: resolveDirection(
+      ownChanges.filter((entry) => entry.aspect !== "bonus"),
+      totals.target || totals.success,
+    ),
+    levelDirection: resolveDirection(
+      ownChanges.filter((entry) => entry.aspect === "bonus"),
+      totals.bonus,
+    ),
     target: spec.target,
     baseTarget: params.baseTarget,
     bonusApplies: totals.bonus !== 0,
@@ -141,17 +161,51 @@ export const buildRowMod = (
     );
   }
 
-  const items = entries.map((entry) => {
-    // 効果名は利用者の自由入力なのでエスケープする（cleanHTMLは通るが素性を揃えておく）
-    const name = foundry.utils.escapeHTML(entry.effectName);
-    const aspect = _loc(`EMOKLORE.Effect.Aspect.${entry.aspect}`);
-    return amountShown[entry.aspect] && entry.amount !== null
-      ? `<li>${_loc("EMOKLORE.Effect.Breakdown.Line", { name, amount: signed(entry.amount), aspect })}</li>`
-      : `<li>${_loc("EMOKLORE.Effect.Breakdown.LineNoAmount", { name, aspect })}</li>`;
-  });
+  const items = entries.map((entry) => breakdownLine(entry, amountShown[entry.aspect]));
 
   return {
     ...base,
     tooltipHTML: summary.join("") + (items.length > 0 ? `<ul>${items.join("")}</ul>` : ""),
   };
 };
+
+/** 内訳の1行。「集中 +2（判定値）」。金額を出せないときは効果名と修正先だけ */
+const breakdownLine = (entry: AttributedChange, showAmount: boolean): string => {
+  // 効果名は利用者の自由入力なのでエスケープする（cleanHTMLは通るが素性を揃えておく）
+  const name = foundry.utils.escapeHTML(entry.effectName);
+  const aspect = _loc(`EMOKLORE.Effect.Aspect.${entry.aspect}`);
+  return showAmount && entry.amount !== null
+    ? `<li>${_loc("EMOKLORE.Effect.Breakdown.Line", { name, amount: signed(entry.amount), aspect })}</li>`
+    : `<li>${_loc("EMOKLORE.Effect.Breakdown.LineNoAmount", { name, aspect })}</li>`;
+};
+
+/**
+ * 系統や能力値など、行をまたぐ適用先ひとつぶんの修正表示。掛かっていなければ null。
+ *
+ * 色を付ける場所を「効果が掛かっている対象」に揃えるためのもの — 系統に掛かる効果は
+ * 系統の見出しに、能力値に掛かる効果は能力値アイコンに出す。行ごとの数字は効果込みの
+ * 値になるが、色は付けない（全行が光ると、どこに掛かった効果なのかが読めなくなる）。
+ *
+ * 行の内訳（`buildRowMod`）と違い、突き合わせる実測の差分が無い。数値化できた寄与は
+ * そのまま金額を出す
+ */
+export const buildScopeMod = (
+  changes: AttributedChange[],
+  target: ModifierTarget,
+): ScopeMod | null => {
+  const entries = filterByTarget(changes, target);
+  const direction = resolveDirection(entries);
+  if (!direction) return null;
+
+  return {
+    direction,
+    tooltipHTML: `<ul>${entries.map((entry) => breakdownLine(entry, true)).join("")}</ul>`,
+  };
+};
+
+/**
+ * 能力値ひとつに掛かっている効果の表示。能力値の一覧（サイドバー、NPCのグリッド）が
+ * アイコンに色を付けるのに使う。技能の行のアイコンと同じ判断になる
+ */
+export const buildCharacteristicMod = (changes: AttributedChange[], key: string): ScopeMod | null =>
+  buildScopeMod(changes, { kind: "collection", collection: "characteristics", key });
