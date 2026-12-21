@@ -106,7 +106,7 @@ export class EmokloreNpcSheet extends EmokloreActorSheet {
     if (!isBaseSkillKey(key)) return;
 
     const shown = new Set(this.actor.system.shownBaseSkills);
-    if ((target as HTMLInputElement).checked) shown.add(key);
+    if (target instanceof HTMLInputElement && target.checked) shown.add(key);
     else shown.delete(key);
 
     await this.actor.update({ "system.shownBaseSkills": [...shown] });

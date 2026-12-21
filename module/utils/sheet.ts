@@ -44,9 +44,8 @@ export const getEmbeddedDocument = (
 ): EmbeddedSheetDocument | null => {
   // 要素名は問わない。アイテムタブと効果タブは li だが、技能タブの行は
   // 技能一覧の subgrid に載るため li にできない
-  const docRow = target.closest("[data-document-class]") as HTMLElement & {
-    dataset: DOMStringMap;
-  };
+  const docRow = target.closest<HTMLElement>("[data-document-class]");
+  if (!docRow) return null;
 
   // ClientDocumentMixin 由来のメンバーを使うため、コレクションから取り出す境界で1回だけ絞る
   const asSheetDocument = (doc: unknown): EmbeddedSheetDocument | null =>

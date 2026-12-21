@@ -29,24 +29,23 @@ export function preLocalize(
 /** 登録済みのパスをまとめて翻訳する。`i18nInit` から1回だけ呼ぶ */
 export function performPreLocalization(config: Record<string, unknown>) {
   for (const [keyPath, settings] of Object.entries(registrations)) {
-    const target = foundry.utils.getProperty(config, keyPath);
+    const target: Record<string, unknown> | undefined = foundry.utils.getProperty(config, keyPath);
     if (!target) continue;
-    localizeObject(target as Record<string, unknown>, settings.keys);
+    localizeObject(target, settings.keys);
   }
 }
 
 function localizeObject(obj: Record<string, unknown>, keys?: string[]): void {
   for (const [k, v] of Object.entries(obj)) {
-    const type = typeof v;
-    if (type === "string") {
-      obj[k] = _loc(v as string);
+    if (typeof v === "string") {
+      obj[k] = _loc(v);
       continue;
     }
 
-    if (type !== "object") {
+    if (typeof v !== "object" || v === null) {
       console.error(
         new Error(
-          `emoklore | 事前ローカライズの対象は文字列かオブジェクトのみ。"${k}" は ${type} でした`,
+          `emoklore | 事前ローカライズの対象は文字列かオブジェクトのみ。"${k}" は ${typeof v} でした`,
         ),
       );
       continue;
@@ -59,9 +58,9 @@ function localizeObject(obj: Record<string, unknown>, keys?: string[]): void {
     }
 
     for (const key of keys) {
-      const value = foundry.utils.getProperty(v as Record<string, unknown>, key);
+      const value = foundry.utils.getProperty(v, key);
       if (typeof value !== "string") continue;
-      foundry.utils.setProperty(v as Record<string, unknown>, key, _loc(value));
+      foundry.utils.setProperty(v, key, _loc(value));
     }
   }
 }
