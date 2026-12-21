@@ -48,7 +48,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       page,
       async (tag) => {
         const sheet = window.__actor(`${tag}_npc`, "npc").sheet;
-        await sheet.render(true);
+        await window.__openSheet(sheet);
         await window.__waitFor(
           () => sheet.rendered && sheet.element?.querySelector("[data-roll-type=skill]"),
           { label: "npcシートの描画" },
@@ -96,7 +96,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       page,
       async (tag) => {
         const sheet = window.__actor(`${tag}_kai`, "kai").sheet;
-        await sheet.render(true);
+        await window.__openSheet(sheet);
         await window.__waitFor(
           () => sheet.rendered && sheet.element?.querySelector(".em-actor-header"),
           { label: "kaiシートの描画" },
@@ -143,9 +143,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       page,
       async (tag) => {
         const kai = window.__actor(`${tag}_kai`, "kai");
-        const msg = (await kai.useKaiAttack(0))!;
-        const id = msg.id!;
-        await window.__waitFor(() => game.messages.get(id), { label: "怪異の攻撃カードの作成" });
+        const { id } = await window.__posted(kai.useKaiAttack(0), "kaiAttack");
 
         // 出した時点では何も振っていない。押す前に判定のボタンだけが出ている
         const fresh = window.__card(id, "kaiAttack").system;
@@ -157,23 +155,9 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         }
 
         // update のたびにモデルは作り直されるので、毎回メッセージから取り直す
-        await window.__cardAction(game.messages.get(id), "rollAttack");
-        const afterAttack = await window.__waitFor(
-          () => {
-            const sys = window.__card(id, "kaiAttack").system;
-            return sys.successCount === null ? null : sys;
-          },
-          { soft: true, label: "判定の成功数" },
-        );
-        if (!afterAttack) return { ok: false, detail: "判定のあとも successCount が null" };
+        const { system: afterAttack } = await window.__rollAttack(id, "kaiAttack");
 
-        await window.__cardAction(game.messages.get(id), "rollDamage");
-        await window.__waitFor(() => window.__card(id, "kaiAttack").system.damageTotal !== null, {
-          soft: true,
-          label: "ダメージの反映",
-        });
-
-        const card = window.__card(id, "kaiAttack");
+        const card = await window.__rollDamage(id, "kaiAttack");
         // alwaysHit（出目1）なので各D4=1。ダメージ式 @successd4+3 は成功数個のD4＋3になり、
         // damageTotal === 成功数 + 3 が成り立てば @success の差し替えと D4 の評価が効いている
         const ok =
@@ -196,9 +180,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       page,
       async (tag) => {
         const kai = window.__actor(`${tag}_kai`, "kai");
-        const msg = (await kai.useKaiAttack(1))!;
-        const id = msg.id!;
-        await window.__waitFor(() => game.messages.get(id), { label: "怪異の攻撃カードの作成" });
+        const { id } = await window.__posted(kai.useKaiAttack(1), "kaiAttack");
 
         // judgeless は振るものが無いので、固定成功数3が最初から入って出る
         const fresh = window.__card(id, "kaiAttack").system;
@@ -209,13 +191,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
           };
         }
 
-        await window.__cardAction(game.messages.get(id), "rollDamage");
-        await window.__waitFor(() => window.__card(id, "kaiAttack").system.damageTotal !== null, {
-          soft: true,
-          label: "ダメージの反映",
-        });
-
-        const card = window.__card(id, "kaiAttack");
+        const card = await window.__rollDamage(id, "kaiAttack");
         // ダメージ "1" の1本だけが載る。判定を振っていないので rolls[0] はダメージで、
         // 位置で解釈すると判定として読まれる。描いた見出しと、番号を決める getter の両方を見る
         const headings = [
@@ -241,17 +217,9 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       page,
       async (tag) => {
         const kai = window.__actor(`${tag}_kai`, "kai");
-        const msg = (await kai.useKaiAttack(2))!;
-        const id = msg.id!;
-        await window.__waitFor(() => game.messages.get(id), { label: "怪異の攻撃カードの作成" });
+        const { id } = await window.__posted(kai.useKaiAttack(2), "kaiAttack");
 
-        await window.__cardAction(game.messages.get(id), "rollAttack");
-        await window.__waitFor(() => window.__card(id, "kaiAttack").system.successCount !== null, {
-          soft: true,
-          label: "判定の成功数",
-        });
-
-        const card = window.__card(id, "kaiAttack");
+        const card = await window.__rollAttack(id, "kaiAttack");
         const ok = card.system.successCount! > 0 && !card.system.buttons.canRollDamage;
         return {
           ok,
@@ -269,17 +237,9 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       page,
       async (tag) => {
         const kai = window.__actor(`${tag}_kai`, "kai");
-        const msg = (await kai.useKaiAttack(0))!;
-        const id = msg.id!;
-        await window.__waitFor(() => game.messages.get(id), { label: "怪異の攻撃カードの作成" });
+        const { id } = await window.__posted(kai.useKaiAttack(0), "kaiAttack");
 
-        await window.__cardAction(game.messages.get(id), "rollAttack");
-        await window.__waitFor(() => window.__card(id, "kaiAttack").system.successCount !== null, {
-          soft: true,
-          label: "判定の成功数",
-        });
-
-        const card = window.__card(id, "kaiAttack");
+        const card = await window.__rollAttack(id, "kaiAttack");
         const ok = card.system.successCount! <= 0 && !card.system.buttons.canRollDamage;
         return {
           ok,
@@ -316,27 +276,14 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         };
 
         // まだ振っていないカード。〔判定〕を持つのはこの段だけ
-        const freshMsg = (await kai.useKaiAttack(0))!;
-        await window.__waitFor(() => game.messages.get(freshMsg.id!), { label: "カードの作成" });
-        const fresh = window.__card(freshMsg.id, "kaiAttack");
+        const fresh = await window.__posted(kai.useKaiAttack(0), "kaiAttack");
         const freshOwner = actionsOf(render(fresh, true));
         const freshOther = render(fresh, false);
 
         // 振り終わったカード。適用は権限が足りなければGMへ委譲するので落とさない
-        const doneMsg = (await kai.useKaiAttack(0))!;
-        const id = doneMsg.id!;
-        await window.__waitFor(() => game.messages.get(id), { label: "カードの作成" });
-        await window.__cardAction(game.messages.get(id), "rollAttack");
-        await window.__waitFor(() => window.__card(id, "kaiAttack").system.successCount !== null, {
-          soft: true,
-          label: "判定の成功数",
-        });
-        await window.__cardAction(game.messages.get(id), "rollDamage");
-        await window.__waitFor(() => window.__card(id, "kaiAttack").system.damageTotal !== null, {
-          soft: true,
-          label: "ダメージの反映",
-        });
-        const done = window.__card(id, "kaiAttack");
+        const { id } = await window.__posted(kai.useKaiAttack(0), "kaiAttack");
+        await window.__rollAttack(id, "kaiAttack");
+        const done = await window.__rollDamage(id, "kaiAttack");
         const doneOther = actionsOf(render(done, false));
 
         const ok =
@@ -491,8 +438,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       page,
       async (tag) => {
         const sheet = window.__actor(`${tag}_kai`, "kai").sheet;
-        if (!sheet.rendered) await sheet.render(true);
-        await window.__setMode(sheet, "play");
+        await window.__openSheet(sheet, "play");
         const el = sheet.element;
         const hasButton = !!el.querySelector("[data-action=requestResonance]");
         const emotionsText = el.querySelector(".em-kai__emotions")?.textContent.trim() ?? "";
@@ -512,7 +458,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       page,
       async (tag) => {
         const sheet = window.__actor(`${tag}_npc`, "npc").sheet;
-        if (!sheet.rendered) await sheet.render(true);
+        await window.__openSheet(sheet);
         // 組込技能の行だけを数える（共鳴者と同じ行partial）。閲覧モードは基本技能も
         // 同じ行の形で並ぶので判定の引き方で絞り、編集モードの行はロールの口を
         // 持たないので行のクラスで数える
@@ -535,7 +481,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       page,
       async (tag) => {
         const sheet = window.__actor(`${tag}_npc`, "npc").sheet;
-        if (!sheet.rendered) await sheet.render(true);
+        await window.__openSheet(sheet);
 
         const tabs = [...sheet.element.querySelectorAll<HTMLElement>("nav.tabs [data-tab]")].map(
           (el) => el.dataset.tab,
@@ -563,7 +509,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       async (tag) => {
         const actor = window.__actor(`${tag}_npc`, "npc");
         const sheet = actor.sheet;
-        if (!sheet.rendered) await sheet.render(true);
+        await window.__openSheet(sheet);
         // 装備は卓中の操作なので、閲覧モードのまま通す
         await window.__setMode(sheet, "play");
         sheet.changeTab("items", "primary");
@@ -613,7 +559,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       async (tag) => {
         const actor = window.__actor(`${tag}_npc`, "npc");
         const sheet = actor.sheet;
-        if (!sheet.rendered) await sheet.render(true);
+        await window.__openSheet(sheet);
         // 区分の帯は、編集モードでは3つとも出す（作成の ＋ を置く場所）。閲覧モードでは
         // 中身のある区分だけを出すので、空の帯が残っていないことを見る
         const sectionEls = () => [
@@ -628,21 +574,23 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
           (el) => !el.querySelector(".em-data-table__row"),
         ).length;
 
-        const [effect] = await actor.createEmbeddedDocuments("ActiveEffect", [
+        const disabled = await window.__withEffect(
+          actor,
           { name: `${tag}_npc効果`, img: "icons/svg/aura.svg" },
-        ]);
-        const row = () =>
-          sheet.element.querySelector(`.em-data-table__row[data-effect-id="${effect!.id}"]`);
-        await window.__waitFor(() => row(), { label: "効果の行の描画" });
-
-        row()!.querySelector<HTMLElement>("[data-action=toggleEffect]")!.click();
-        await window.__waitFor(() => actor.effects.get(effect!.id)?.disabled, {
-          soft: true,
-          label: "無効化の反映",
-        });
-        const disabled = actor.effects.get(effect!.id)?.disabled === true;
-
-        await actor.deleteEmbeddedDocuments("ActiveEffect", [effect!.id]);
+          async (effect) => {
+            const row = await window.__waitFor(
+              () =>
+                sheet.element.querySelector(`.em-data-table__row[data-effect-id="${effect.id}"]`),
+              { label: "効果の行の描画" },
+            );
+            row.querySelector<HTMLElement>("[data-action=toggleEffect]")!.click();
+            await window.__waitFor(() => actor.effects.get(effect.id)?.disabled, {
+              soft: true,
+              label: "無効化の反映",
+            });
+            return actor.effects.get(effect.id)?.disabled === true;
+          },
+        );
         sheet.changeTab("skills", "primary");
 
         const ok =
@@ -664,7 +612,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       async (tag) => {
         const actor = window.__actor(`${tag}_npc`, "npc");
         const sheet = actor.sheet;
-        if (!sheet.rendered) await sheet.render(true);
+        await window.__openSheet(sheet);
         sheet.changeTab("skills", "primary");
         await window.__setMode(sheet, "edit");
 
@@ -709,7 +657,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       page,
       async (tag) => {
         const sheet = window.__actor(`${tag}_kai`, "kai").sheet;
-        if (!sheet.rendered) await sheet.render(true);
+        await window.__openSheet(sheet);
 
         const tabs = [...sheet.element.querySelectorAll<HTMLElement>("nav.tabs [data-tab]")].map(
           (el) => el.dataset.tab,
@@ -737,7 +685,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       async (tag) => {
         const actor = window.__actor(`${tag}_kai`, "kai");
         const sheet = actor.sheet;
-        if (!sheet.rendered) await sheet.render(true);
+        await window.__openSheet(sheet);
         sheet.changeTab("attacks", "primary");
 
         // 追加と削除は組み立ての操作なので編集モードで
@@ -797,7 +745,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       async (tag) => {
         const actor = window.__actor(`${tag}_kai`, "kai");
         const sheet = actor.sheet;
-        if (!sheet.rendered) await sheet.render(true);
+        await window.__openSheet(sheet);
         // 区分の帯は、編集モードでは3つとも出す（作成の ＋ を置く場所）。閲覧モードでは
         // 中身のある区分だけを出すので、空の帯が残っていないことを見る
         const sectionEls = () => [
@@ -812,15 +760,16 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
           (el) => !el.querySelector(".em-data-table__row"),
         ).length;
 
-        const [effect] = await actor.createEmbeddedDocuments("ActiveEffect", [
+        const rendered = await window.__withEffect(
+          actor,
           { name: `${tag}_kai効果`, img: "icons/svg/aura.svg" },
-        ]);
-        const row = () =>
-          sheet.element.querySelector(`.em-data-table__row[data-effect-id="${effect!.id}"]`);
-        await window.__waitFor(() => row(), { label: "効果の行の描画" });
-        const rendered = !!row();
-
-        await actor.deleteEmbeddedDocuments("ActiveEffect", [effect!.id]);
+          async (effect) =>
+            !!(await window.__waitFor(
+              () =>
+                sheet.element.querySelector(`.em-data-table__row[data-effect-id="${effect.id}"]`),
+              { label: "効果の行の描画" },
+            )),
+        );
         sheet.changeTab("status", "primary");
 
         const ok =
@@ -841,8 +790,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         const results = [];
         for (const type of ["npc", "kai"] as const) {
           const sheet = window.__actor(`${tag}_${type}`, type).sheet;
-          if (!sheet.rendered) await sheet.render(true);
-          await window.__setMode(sheet, "play");
+          await window.__openSheet(sheet, "play");
 
           // 卓中に減っていく値なので、閲覧モードでも入力でなければならない
           const inputs = ["hp", "mp"].map((key) =>
@@ -866,7 +814,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       page,
       async (tag) => {
         const sheet = window.__actor(`${tag}_kai`, "kai").sheet;
-        if (!sheet.rendered) await sheet.render(true);
+        await window.__openSheet(sheet);
         const maxInput = () =>
           !!sheet.element.querySelector('input[name="system.resources.hp.max"]');
 
@@ -888,7 +836,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       async (tag) => {
         const actor = window.__actor(`${tag}_npc`, "npc");
         const sheet = actor.sheet;
-        if (!sheet.rendered) await sheet.render(true);
+        await window.__openSheet(sheet);
         const before = [...actor.system.shownBaseSkills];
 
         try {
@@ -928,7 +876,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       page,
       async (tag) => {
         const sheet = window.__actor(`${tag}_npc`, "npc").sheet;
-        if (!sheet.rendered) await sheet.render(true);
+        await window.__openSheet(sheet);
         const el = sheet.element;
         const hp = !!el.querySelector(".em-actor-header__resource-icon.fa-heart");
         const mp = !!el.querySelector(".em-actor-header__resource-icon.fa-wand-magic-sparkles");
@@ -1003,7 +951,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
           ["kai", "section.tab.active"],
         ] as const) {
           const sheet = window.__actor(`${tag}_${type}`, type).sheet;
-          if (!sheet.rendered) await sheet.render(true);
+          await window.__openSheet(sheet);
           // 編集モードは全項目が出て確実にはみ出す。枠を小さくして溢れさせる
           await window.__setMode(sheet, "edit");
           await sheet.setPosition({ height: 220 });
@@ -1041,8 +989,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
           ["kai", [".em-stat-tile"]],
         ] as const) {
           const sheet = window.__actor(`${tag}_${type}`, type).sheet;
-          if (!sheet.rendered) await sheet.render(true);
-          await window.__setMode(sheet, "edit");
+          await window.__openSheet(sheet, "edit");
 
           for (const selector of targets) {
             for (const row of sheet.element.querySelectorAll<HTMLElement>(selector)) {
@@ -1078,8 +1025,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       async (tag) => {
         const actor = window.__actor(`${tag}_npc`, "npc");
         const sheet = actor.sheet;
-        if (!sheet.rendered) await sheet.render(true);
-        await window.__setMode(sheet, "edit");
+        await window.__openSheet(sheet, "edit");
         sheet.changeTab("items", "primary");
 
         const item = actor.itemTypes.weapon![0]!;
