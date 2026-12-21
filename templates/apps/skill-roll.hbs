@@ -2,13 +2,13 @@
     form.elements.namedItem で引くインターフェースなので変えない }}
 <div class="form-group">
   <label for="bonus">{{localize "EMOKLORE.RollOptions.DiceBonus"}}</label>
-  <input name="bonus" id="bonus" type="number" step="1" value="{{bonus}}" autofocus>
+  <input name="bonus" id="bonus" type="number" step="1" value="0" autofocus>
   <p class="hint">{{localize "EMOKLORE.RollOptions.DiceBonusHint"}}</p>
 </div>
 
 <div class="form-group">
   <label for="success">{{localize "EMOKLORE.RollOptions.SuccessMod"}}</label>
-  <input name="success" id="success" type="number" step="1" value="{{success}}">
+  <input name="success" id="success" type="number" step="1" value="0">
 </div>
 
 <div class="form-group">
@@ -16,7 +16,7 @@
   <select name="requirement" id="requirement">
     <option value="">{{localize "EMOKLORE.RollOptions.NoRequirement"}}</option>
     {{#each requirements}}
-      <option value="{{this.value}}" {{#if this.selected}}selected{{/if}}>{{this.label}}</option>
+      <option value="{{this.value}}">{{this.label}}</option>
     {{/each}}
   </select>
 </div>

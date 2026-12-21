@@ -11,7 +11,7 @@ import { EmokloreRoll, type EmokloreRollOptions } from "../dice/emoklore-roll";
 import { type ResonanceMatch, resolveResonanceRoll } from "../rules/resonance-roll";
 import { resolveMpBoundary } from "../rules/resource-boundary";
 import { resolveSkillRoll } from "../rules/skill-roll";
-import { type ModifierSet, NO_MODIFIER, type RollSpec, sumModifiers } from "../rules/types";
+import { type ModifierSet, NO_MODIFIER, type RollSpec } from "../rules/types";
 import { calculateAppliedDamage } from "../rules/weapon-damage";
 import { getSetting } from "../settings";
 import { buildCharSheetImport, type CharSheetJSON } from "../utils/charsheet-importer";
@@ -199,8 +199,6 @@ export class EmokloreActor extends Actor {
   async rollResonance(
     intensity: number,
     emotionMatch: ResonanceMatch,
-    options: CheckOptions = {},
-    situational: ModifierSet = NO_MODIFIER,
   ): Promise<ChatMessage | undefined> {
     // 共鳴判定は共鳴者だけが持つ（〈∞共鳴〉値がダイス数になる）。入口は共鳴者シートに
     // しかないので、ここへ他種別で来るのは呼び出し側の誤り。黙って変な判定を振らせない
@@ -213,11 +211,10 @@ export class EmokloreActor extends Actor {
       resonanceValue: this.system.resources.resonance.value,
       intensity,
       emotionMatch,
-      // 〈∞共鳴〉に乗った効果と、その場の修正を合わせる
-      mod: sumModifiers(this.system.resources.resonance.mod, situational),
+      mod: this.system.resources.resonance.mod,
     });
 
-    return this.#postRoll(spec, resonanceSkillName(), options);
+    return this.#postRoll(spec, resonanceSkillName());
   }
 
   /**
@@ -344,18 +341,14 @@ export class EmokloreActor extends Actor {
   }
 
   /** 判定内容からRollを作り、チャットに流す。判定の種類によらず共通 */
-  async #postRoll(
-    spec: RollSpec,
-    skillName: string,
-    options: CheckOptions,
-  ): Promise<ChatMessage | undefined> {
+  async #postRoll(spec: RollSpec, skillName: string): Promise<ChatMessage | undefined> {
     const messageMode = currentMessageMode();
 
     return createRollMessage(
       {
         actor: this,
         flavor: formatRollFlavor(skillName),
-        roll: await this.#buildRoll(spec, options, messageMode),
+        roll: await this.#buildRoll(spec, {}, messageMode),
       },
       { messageMode },
     );
