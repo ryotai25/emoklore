@@ -7,8 +7,8 @@
 //
 // 動的な修飾子（`em-meter--{{color}}` など）は check:i18n と同じく静的な部分を
 // 前方一致のパターンとして扱う。書き換えれば追従し、当たらなくなれば孤児として落ちる
-import { readdirSync, readFileSync } from "node:fs";
-import path from "node:path";
+import { readFileSync } from "node:fs";
+import { listFiles } from "./files.ts";
 
 // 規則もフックも持たないことが意図的なクラス。グリッドに並ぶ見分けのつかない
 // 兄弟を区別している（docs/ui-design.md「クラスを置く粒度」の例外）。
@@ -21,15 +21,6 @@ const HOOKLESS_ALLOWED = new Set([
   "em-effect-change__priority",
   "em-skill-row__spec",
 ]);
-
-const walk = (dir: string, exts: string[], files: string[] = []): string[] => {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const entryPath = path.posix.join(dir, entry.name);
-    if (entry.isDirectory()) walk(entryPath, exts, files);
-    else if (exts.some((ext) => entry.name.endsWith(ext))) files.push(entryPath);
-  }
-  return files;
-};
 
 // コメントの中の言及は定義でも使用でもない。クラス名を文章で説明しているだけの
 // 箇所を拾うと、消えた規則が「使われている」ことになってしまう
@@ -47,7 +38,7 @@ const TOKEN = /(?<![a-z0-9_-])em-[a-z0-9_-]+/g;
 // --- CSS側: 定義されているクラス --------------------------------------------
 
 const defined = new Map<string, Set<string>>(); // クラス → Set<ファイル>
-for (const file of walk("css", [".css"])) {
+for (const file of listFiles("css", [".css"])) {
   for (const [, name] of stripCss(readFileSync(file, "utf-8")).matchAll(/\.(em-[a-z0-9_-]+)/g)) {
     if (name === undefined) continue;
     const files = defined.get(name) ?? new Set();
@@ -73,7 +64,7 @@ const collectTokens = (text: string, onToken?: (token: string) => void) => {
   }
 };
 
-for (const file of walk("templates", [".hbs"])) {
+for (const file of listFiles("templates", [".hbs"])) {
   const src = stripHbs(readFileSync(file, "utf-8"));
   collectTokens(src, (token) => {
     if (!templateTokens.has(token)) templateTokens.set(token, file);
@@ -81,10 +72,10 @@ for (const file of walk("templates", [".hbs"])) {
   // {{...}} を取り除いて連結した形。`em-x{{#if m}}--mod{{/if}}` から em-x--mod を復元する
   collectTokens(src.replace(/\{\{[^}]*\}\}/g, ""));
 }
-for (const file of walk("module", [".ts"])) {
+for (const file of listFiles("module", [".ts"])) {
   collectTokens(stripTs(readFileSync(file, "utf-8")), (token) => moduleTokens.add(token));
 }
-for (const file of walk("tests", [".ts"])) {
+for (const file of listFiles("tests", [".ts"])) {
   collectTokens(stripTs(readFileSync(file, "utf-8")), (token) => testTokens.add(token));
 }
 
