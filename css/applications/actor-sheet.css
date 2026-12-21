@@ -26,6 +26,11 @@
     margin-block-start: var(--emoklore-section-gap);
   }
 
+  /* 表（em-data-table）は区分を li として中に抱えるので、その間も同じ間隔で離す */
+  .emoklore.sheet.actor section.tab > .em-data-table > li + li {
+    margin-block-start: var(--emoklore-section-gap);
+  }
+
   /* 見出しの直後は離さない。見出しとその中身はひとまとまりで、間隔は見出しが持つ */
   .emoklore.sheet.actor section.tab > :is(.em-section-title, .em-section-head) + * {
     margin-block-start: 0;
@@ -118,26 +123,8 @@
     .em-data-table__head,
     .em-data-table__row {
       grid-template-columns:
-        minmax(0, 1.6fr) minmax(0, 1.5fr) minmax(6.75rem, 0.8fr) 48px
-        var(--em-data-table-controls, 70px);
-    }
-
-    /* ダメージ式は途中で折り返すと読めなくなるので、切り詰めて全文はツールチップに任せる */
-    .em-data-table__cell {
-      min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      display: block;
-      text-align: center;
-    }
-
-    /* 装備チェックボックスの列。切り詰め用の block 上書きのままでは中央に置けない */
-    .em-data-table__cell--toggle {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      overflow: visible;
+        minmax(0, 1.6fr) minmax(0, 1.5fr) minmax(6.75rem, 0.8fr) 3rem
+        var(--em-data-table-controls, 4.5rem);
     }
   }
 }

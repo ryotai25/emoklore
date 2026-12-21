@@ -1,11 +1,11 @@
-/* 見出し行と明細行を同じグリッドで揃える表。ActiveEffect の一覧で使う */
+/* 見出し行と明細行を同じグリッドで揃える表。アイテムタブ（武器・防具）と
+   効果タブ（ハウリング・効果の区分）で使う。区分は1つの表の中に li として並ぶ */
 
 @layer components {
   .em-data-table {
     list-style: none;
     margin: 0;
     padding: 0;
-    overflow-y: auto;
   }
 
   .em-data-table__body {
@@ -14,14 +14,15 @@
     padding: 0;
   }
 
-  /* 見出しと明細で列がずれないよう、同じ定義を共有する。
+  /* 見出しと明細で列がずれないよう、同じ定義を共有する。左右の余白も持たない
+     （片方だけが持つと列がずれる）。
      末尾は操作（切り替え・編集・削除）の列で、幅は並ぶ操作の数で決まる。
      既定は3つぶん。少ないときは下の修飾子で詰める — 幅を固定したままだと、
      操作が減ったぶんだけ表の右が空いて見える */
   .em-data-table__head,
   .em-data-table__row {
     display: grid;
-    grid-template-columns: 2fr 1fr 1fr var(--em-data-table-controls, 70px);
+    grid-template-columns: 2fr 1fr 1fr var(--em-data-table-controls, 4.5rem);
     align-items: center;
   }
 
@@ -43,9 +44,8 @@
   /* 高さは下限だけ決める。`height` で固めると、ユーザーが文字を大きくしたときに
      見出しがはみ出す（文字が入る箱に固定寸法を使わない） */
   .em-data-table__head {
-    min-height: 28px;
-    margin: var(--spacer-2) 0;
-    padding: 0;
+    min-height: 1.75rem;
+    margin-block-end: var(--spacer-2);
     background: var(--emoklore-surface-sunken);
     font-weight: bold;
     border-radius: var(--emoklore-box-radius);
@@ -57,7 +57,6 @@
   }
 
   .em-data-table__row {
-    padding: 0 var(--spacer-2);
     border-bottom: 1px solid var(--color-border);
   }
 
@@ -65,27 +64,50 @@
     border-bottom: none;
   }
 
-  /* 標準のセルは中央寄せ */
+  /* 標準のセルは中央寄せで1行。ダメージ式のように途中で折り返すと読めなくなる値が
+     入るので、はみ出したら切り詰めて、全文は置く側がツールチップで見せる */
   .em-data-table__cell {
-    display: flex;
-    justify-content: center;
+    min-width: 0;
+    overflow: hidden;
+    text-align: center;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
-  /* 複数の要素が入るセル（ハウリングの回復条件など）は詰めずに折り返す */
+  /* 複数の要素が入るセル（ハウリングの回復条件など）は切り詰めずに折り返す */
   .em-data-table__cell--wrap {
+    display: flex;
     flex-wrap: wrap;
+    justify-content: center;
     gap: var(--spacer-4);
     font-size: var(--font-size-12);
+    white-space: normal;
   }
 
-  /* 名前だけは左寄せで、はみ出したら切る */
+  /* チェックボックスが入るセル（装備）。切り詰める文字が無く、枠線を欠けさせない */
+  .em-data-table__cell--toggle {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow: visible;
+  }
+
+  /* 名前だけは左寄せ。画像の右に置く */
   .em-data-table__name {
     display: flex;
     align-items: center;
-    margin: 0;
-    overflow: hidden;
+    gap: var(--spacer-4);
+    min-width: 0;
     font-size: var(--font-size-13);
     text-align: left;
+  }
+
+  /* 画像の隣の名前（リンクか素の文字）も、はみ出したら切り詰める */
+  .em-data-table__image + * {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .em-data-table__head .em-data-table__name {
@@ -103,11 +125,9 @@
     margin: 0 var(--spacer-4);
   }
 
+  /* 枠の決まりごとは em-avatar が持つ。行の高さを抑える大きさだけ決める */
   .em-data-table__image {
-    flex: 0 0 30px;
-    height: 30px;
-    background-size: 30px;
-    border: none;
-    margin-right: var(--spacer-4);
+    --em-avatar-size: 1.875rem;
+    flex: none;
   }
 }
