@@ -88,10 +88,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       page,
       async (tag) => {
         const sheet = window.__actor(`${tag}_char`, "character").sheet;
-        await sheet.render(true);
-        await window.__waitFor(() => sheet.rendered, { label: "シートの描画" });
-
-        await window.__setMode(sheet, "play");
+        await window.__openSheet(sheet, "play");
         // 閲覧: どの区分も同じ行の形で並ぶ。通常・エクストラは Lv の段を持ち、
         // ベースはレベルを持たないので段が無い。区別はそこで付ける
         const playRows = sheet.element.querySelectorAll(
@@ -272,7 +269,8 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         const item = actor.itemTypes.skill!.find((i) => i.name === `${tag}_忍術`)!;
 
         const before = (await actor.buildSkillRoll({ kind: "custom", id: item.id })).roll.dmFormula;
-        const [effect] = await actor.createEmbeddedDocuments("ActiveEffect", [
+        const after = await window.__withEffect(
+          actor,
           {
             name: `${tag}_忍術+3`,
             changes: [
@@ -283,9 +281,8 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
               },
             ],
           },
-        ]);
-        const after = (await actor.buildSkillRoll({ kind: "custom", id: item.id })).roll.dmFormula;
-        await effect!.delete();
+          async () => (await actor.buildSkillRoll({ kind: "custom", id: item.id })).roll.dmFormula,
+        );
 
         const ok = !before.includes("+3") && after.includes("+3");
         return { ok, detail: ok ? `${before} → ${after}` : `変わらない: ${before} → ${after}` };
@@ -300,20 +297,17 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       async (tag) => {
         const actor = window.__actor(`${tag}_char`, "character");
         const item = actor.itemTypes.skill!.find((i) => i.name === `${tag}_忍術`)!;
-        const [effect] = await actor.createEmbeddedDocuments("ActiveEffect", [
+        const values = await window.__withEffectSheet(
+          actor,
           { name: `${tag}_選択肢`, changes: [{ key: "", mode: 2, value: "" }] },
-        ]);
-
-        await effect!.sheet.render(true);
-        await window.__waitFor(
-          () => effect!.sheet.element?.querySelector("select[data-change-key-part=target]"),
-          { label: "効果シートの描画" },
+          "select[data-change-key-part=target]",
+          (element) =>
+            [
+              ...element.querySelectorAll<HTMLOptionElement>(
+                "select[data-change-key-part=target] option",
+              ),
+            ].map((o) => o.value),
         );
-
-        const select = effect!.sheet.element.querySelector("select[data-change-key-part=target]")!;
-        const values = [...select.querySelectorAll("option")].map((o) => o.value);
-        await effect!.sheet.close();
-        await effect!.delete();
 
         const expected = `customSkills.${item.id}`;
         const ok = values.includes(expected);
