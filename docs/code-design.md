@@ -84,9 +84,8 @@ export const isSkillKey = (value: string): value is SkillKey => Object.hasOwn(sk
 **組み合わせが有り得ない状態を型で作れないようにする。** 技能判定を `(skill: string, { base: boolean })` の組で渡すと、「`base: true` に通常技能のキー」という存在しない組み合わせが型のうえで書けてしまう。判別可能unionにすれば、種別とキーが必ず対応する。
 
 ```ts
-export type SkillRef =
-  | { kind: "skill"; key: SkillKey }
-  | { kind: "base"; key: BaseSkillKey };
+export type TableSkillRef =
+  { kind: "skill"; key: SkillKey } | { kind: "base"; key: BaseSkillKey };
 ```
 
 戻り値も同じ。`{ valid: boolean; data?: T; error?: string }` は、`valid` を確かめたあとも `data` が任意のままなので、呼び出し側が `data!` と書くしかない。`valid` で判別できる形にすれば、分岐した時点でどちらがあるか決まる。
@@ -97,7 +96,7 @@ export type SkillRef =
 |---|---|---|
 | `module/types/*.d.ts` | アンビエント宣言・本体へのモジュール拡張 | `emoklore.d.ts`（`CONFIG.EMOKLORE`）、`foundry-shim.d.ts`、`css.d.ts` |
 | 層ごとの `types.ts` | その層の複数ファイルが共有する型 | `rules/types.ts`、`applications/types.ts` |
-| 定義したファイルの中 | その型を作る・返す関数と同じ場所 | `config/*.ts` の `*Config`、`data/character.ts` の `SkillRef` |
+| 定義したファイルの中 | その型を作る・返す関数と同じ場所 | `config/*.ts` の `*Config`、`data/character-like.ts` の `SkillRef` |
 
 **迷ったら定義したファイルに置く。** `types.ts` は「複数のファイルが実際に共有している」ことが分かってから作る。型だけを集めたファイルは、どの型がどこで使われているかを追いにくくする。
 

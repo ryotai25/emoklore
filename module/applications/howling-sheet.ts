@@ -3,7 +3,7 @@ import type { HowlingDataModel } from "../data/item-models";
 import type { EmokloreItem } from "../documents/item";
 import { localizeHowlingCategory } from "../utils/howling";
 import { enrichDocumentHTML } from "../utils/sheet";
-import { formatSkillRefs } from "../utils/skill";
+import { formatSkillRefs } from "../utils/skill-ref";
 import { EmokloreItemSheet } from "./item-sheet";
 import type { EmokloreRenderOptions, HowlingContext } from "./types";
 

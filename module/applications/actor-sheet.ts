@@ -1,6 +1,4 @@
 import type { ApplicationRenderContext, ApplicationTab } from "@client/applications/_types.mjs";
-import { isBaseSkillKey } from "../config/base-skills";
-import { isSkillKey } from "../config/skills";
 import { systemPath } from "../constants";
 import type { SkillRef } from "../data/character-like";
 import type { EmokloreActor } from "../documents/actor";
@@ -10,6 +8,7 @@ import {
   getEmbeddedDocument,
   resolveEmbeddedDocumentClass,
 } from "../utils/sheet";
+import { resolveSkillRef } from "../utils/skill-ref";
 import { promptCreateSkill } from "./dialogs/create-skill-dialog";
 import EmokloreDocumentSheetMixin from "./document-sheet-mixin";
 import { resolveSegmentValue } from "./helpers";
@@ -388,11 +387,6 @@ export class EmokloreActorSheet extends EmokloreDocumentSheetMixin(
     event.preventDefault();
     const { dataset } = target;
 
-    // dataset は生の文字列なので、技能キーとして通ることをここで確かめる。
-    // as SkillKey と名乗るだけでは綴り間違いが素通りし、CONFIG を引いた先の
-    // 分割代入で TypeError になる
-    const skill = dataset.skill ?? "";
-
     // 既定は「素のクリックで即ロール、修飾キー付きで尋ねる」。ほとんどの判定に修正は
     // 付かないので、毎回ダイアログを挟むと手数が増えるだけになる。毎回尋ねたい人は
     // 設定で切り替えられる（手元の好みなので client スコープ）
@@ -403,11 +397,11 @@ export class EmokloreActorSheet extends EmokloreDocumentSheetMixin(
 
     switch (dataset.rollType) {
       case "skill":
-        if (!isSkillKey(skill)) return undefined;
-        return roll({ kind: "skill", key: skill });
-      case "base-skill":
-        if (!isBaseSkillKey(skill)) return undefined;
-        return roll({ kind: "base", key: skill });
+      case "base-skill": {
+        const kind = dataset.rollType === "base-skill" ? "base" : "skill";
+        const ref = resolveSkillRef({ kind, key: dataset.skill });
+        return ref ? roll(ref) : undefined;
+      }
       case "custom-skill": {
         // 固定表が無いので綴りは確かめようがない。判定が読むのはアクター側のミラーなので、
         // アイテムではなくそちらに居ることを確かめる（消した直後のクリックはここで止まる）。
