@@ -1,4 +1,4 @@
-// FoundryVTT本体の起動とログイン。
+// FoundryVTT本体の起動とログイン、そして後始末まで。
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -11,15 +11,17 @@ import {
   findCompose,
   zipPath,
 } from "../../../tools/foundry-compose.ts";
-import type { Page } from "./cdp.ts";
+import { closeBrowser, ensureChrome, openPage, type Page } from "./cdp.ts";
 import { DEV_DATA, FOUNDRY_APP, ORIGIN, PORT, USER, WORLD } from "./config.ts";
+import { installPageHelpers, messageOf } from "./harness.ts";
+import { type Mark, markCreated, sweepMarked } from "./marks.ts";
 
 /**
  * 前提が整っているかを先に見る。
  *
  * 足りないまま進むと、Chromeのタイムアウトなど遠い場所で失敗して原因が分からなくなる。
  */
-export function preflight() {
+function preflight() {
   const problems = FOUNDRY_APP ? nativeProblems(FOUNDRY_APP) : composeProblems();
   if (PORT === 30000) {
     problems.push("FVTT_PORT が 30000。メイン環境のポートなので使わない");
@@ -78,19 +80,19 @@ function composeProblems() {
   return problems;
 }
 
-export function build() {
+function build() {
   const result = spawnSync("npm", ["run", "build"], {
     encoding: "utf-8",
     shell: process.platform === "win32",
   });
   if (result.status !== 0) {
     console.error(result.stdout ?? "", result.stderr ?? "");
-    console.error("ビルドに失敗したので検証を中止する");
+    console.error("ビルドに失敗したので中止する");
     process.exit(1);
   }
 }
 
-export async function startFoundry() {
+async function startFoundry() {
   return FOUNDRY_APP ? startNative(FOUNDRY_APP) : startCompose();
 }
 
@@ -167,7 +169,7 @@ async function startCompose() {
   );
 }
 
-export async function joinAsUser(page: Page) {
+async function joinAsUser(page: Page) {
   await page.nav(`${ORIGIN}/join`);
 
   // ユーザー選択の欄はビルドで形が変わる。14.366 は <input name=username> の自由入力
@@ -199,4 +201,66 @@ export async function joinAsUser(page: Page) {
     await new Promise((r) => setTimeout(r, 200));
   }
   throw new Error(`${USER} でログインできない（その名前のユーザーが無いか、アクセスキーが要る）`);
+}
+
+/**
+ * 本体を立ち上げてゲームに入り、`body` を走らせて、作ったものを消して畳む。
+ *
+ * `body` が投げたらその内容を返す。**ここでは終了コードを決めない。** 途中まで通ったぶんを
+ * どう報告するかは、検証と採取で違う。
+ */
+export async function withFoundry(
+  { mark, prefix }: { mark: Mark; prefix?: string },
+  body: (page: Page) => Promise<void>,
+): Promise<string | null> {
+  const log = (msg: string) => console.log(msg);
+
+  preflight();
+  if (process.env.SKIP_BUILD !== "1") {
+    log("ビルド中…");
+    build();
+  }
+
+  log(`Foundryを起動中… ${ORIGIN}（world=${WORLD}）`);
+  const foundryProc = await startFoundry();
+
+  let page: Page | undefined;
+  let joined = false;
+  let aborted: string | null = null;
+
+  try {
+    await ensureChrome();
+    page = await openPage();
+
+    const who = await joinAsUser(page);
+    joined = true;
+    log(`${who} でログインした`);
+
+    await installPageHelpers(page);
+    const swept = await sweepMarked(page, mark, prefix);
+    if (swept.length > 0) log(`前回の残骸を削除: ${swept.join(", ")}`);
+    await markCreated(page, mark);
+
+    await body(page);
+  } catch (error) {
+    aborted = messageOf(error);
+  } finally {
+    // 消すのはページ越しなので、ページ → Chrome → 本体の順に畳む
+    if (page && joined) {
+      try {
+        const removed = await sweepMarked(page, mark, prefix);
+        log(`\n作ったデータを削除: ${removed.join(", ") || "なし"}`);
+      } catch (error) {
+        console.error(`作ったデータの後始末に失敗した（手で消すこと）: ${messageOf(error)}`);
+      }
+    } else {
+      // まだ何も作っていない。ここで消しに行くと必ず失敗して「手で消すこと」が誤報になる
+      log("\nゲームに入れていないので何も作られていない（後始末なし）");
+    }
+    page?.close();
+    await closeBrowser();
+    foundryProc.kill();
+  }
+
+  return aborted;
 }
