@@ -50,9 +50,7 @@ npm run build:packs   # packs/src → dist/packs
 
 `npm run build` / `dev` / `watch` はこれを先に走らせるので、普段は個別に叩かなくてよい。
 
-- パック名は `system.json` の `packs[].name` と揃える。揃っていないとFoundryが空のパックを開く
-- 各JSONには **`_key` が要る**（`!items!<id>` / `!tables!<id>`、埋め込みは `!items.effects!<親id>.<id>` / `!tables.results!<親id>.<id>`）。`_key` の無いJSONはコンパイラが黙って飛ばして「1件も入らないのにビルドは成功する」形になる
-- どちらも壊れたまま通り抜けないよう、**ビルドがコンパイル前に検査して落とす**（名前の不一致と `_key` の欠け）
+- パック名は `system.json` の `packs[].name` と揃え、各JSONには `_key` を持たせる。欠けたままだとFoundryは黙って空のパックを開くので、ビルドが先に検査して落とす（`_key` の形は `tools/build-packs.mjs` の先頭にある）
 - ドキュメント間の参照は `Compendium.emoklore.<パック名>.<種別>.<id>` の形。`_id` を固定しているのはこのため
 - **Foundryを起動したままだとビルドが失敗する。** LevelDBのロックは排他で、パックを開いているプロセスがあると `NotOpenError` になる。Foundryを止めてから叩くこと
 
@@ -119,9 +117,9 @@ feat: add resonance roll dialog
 
 ### 自動チェック
 
-- **pre-commitフック**: `npm install` 時に [lefthook](https://lefthook.dev/) がgitフックを自動セットアップし、コミット時にstagedファイルへBiomeが適用される（修正は自動でstageされる）。`.hbs` を触れば `check:templates`、`lang/*.json` を触れば `check:lang`、`system.json` を触れば `check:manifest-urls`、`package.json` を触れば `check:biome-version` も走る。翻訳キーと参照側の突き合わせ（`check:i18n`）は、`lang/*.json` / `.hbs` / `module/**/*.ts` / `system.json` のどれを触っても走る。スキーマ表とconfigのテーブルの突き合わせ（`check:schema-doc`）は、`module/config/` / `docs/data-model.md` / `docs/active-effect.md` / `lang/ja.json` のどれを触っても走る。層とimportの方向の検査（`check:layers`。仕様は[コード設計の規約](/code-design)の表）は、`module/**/*.ts` か `docs/code-design.md` を触ると走る。CSSの規則とクラスの突き合わせ（`check:css`）は、`css/` / `.hbs` / `module/` / `tests/` のどれを触っても走る。ロードマップとIssue状態の突き合わせ（`check:roadmap`）は `docs/roadmap.md` を触ると走り、コメントとdocs本文のIssue参照の検査（`check:issue-refs`）はコード・docs・設定のどれを触ってもほぼ走る（どちらもGitHub APIに到達できないときは落とさず通す）。`check:*` の配線そのもの（pre-commitとCIの両方にあること）は `check:wiring` が見る。緊急時は `git commit --no-verify` でスキップできるが非推奨
-- **pre-pushフック**: pushの前に `npm test` と `npm run typecheck` が走る（合わせて1.5秒）。本体ソース（`foundry/`）が無い環境では型チェックだけ黙って飛ばす。CIの型チェックが動かない場合の受け皿でもある（下記）。`git push --no-verify` でスキップできるが非推奨
-- **CI**: pushとPRで GitHub Actions が Biome・テスト・ビルド・型チェック・翻訳/テンプレート/スキーマ表/配布URL/Biomeバージョン/層のimport方向/ロードマップ/Issue参照/チェック配線/CSSクラスの整合チェックを実行する（`.github/workflows/ci.yml`）。マージにはCIが通ることが必要。Biomeは lockfile が入れたものを `npx` で呼ぶので、手元とCIで同一のバイナリが走る
+- **pre-commitフック**: `npm install` 時に [lefthook](https://lefthook.dev/) が自動でセットアップする。何を触ると何が走るかは `lefthook.yml`、各チェックが見るものは `tools/check-*` の先頭コメントにある。Biomeの修正は自動でstageされる。GitHub APIに出るチェックは、到達できないときは落とさず通す。`git commit --no-verify` でスキップできるが非推奨
+- **pre-pushフック**: pushの前に `npm test` と `npm run typecheck` が走る。本体ソース（`foundry/`）が無い環境では型チェックだけ黙って飛ばす。CIの型チェックが動かない場合の受け皿でもある（下記）。`git push --no-verify` でスキップできるが非推奨
+- **CI**: マージには `.github/workflows/ci.yml` が通ることが必要
   - 型チェックジョブは本体ソース（`client/` + `common/`）をActions cacheで保持し、キャッシュミス時のみ `tools/fetch-foundry.mjs` がsecrets（`FOUNDRY_USERNAME` / `FOUNDRY_PASSWORD`）でfoundryvtt.comからNode配布版を取得する。本体のビルド番号は `ci.yml` の `FOUNDRY_BUILD` でピン留めしてあり（キャッシュキーもここから作られる）、ローカルのFoundryを更新したら合わせて上げる
   - **secretsはフォークからのPRとDependabotのPRには渡らない**（Dependabotは専用のsecret storeを見る）。cacheの復元自体はフォークPRからでもできるので、ヒットすれば型チェックは走る。ミスして取得もできないときはジョブを落とさず警告だけ出して飛ばす（手元の pre-push が受け皿）。Actions cacheは7日アクセスが無いと消えるため、週2回のscheduleで触って延命している。scheduleのときは型チェック以外のジョブは回らない
   - **publicリポジトリのscheduled workflowは60日間リポジトリ活動が無いと自動で止まる。** 止まったらActionsの画面で再有効化する
@@ -160,14 +158,7 @@ feat: add resonance roll dialog
 
 ### 配布URLの決まり（`manifest` と `download`）
 
-役割が違うので方式も違う。どちらも間違えても手元では何も起きず、配ったあとに壊れる。`npm run check:manifest-urls` が両方を機械で見ている。
-
-| フィールド | 値 | なぜ |
-|---|---|---|
-| `manifest` | `releases/latest/download/system.json`（**動くポインタ**） | Foundryが更新確認で引くのは、**インストール済みの** `system.json` に書いてある `manifest`。タグ固定にすると、そのバージョンを入れた人は同じ中身をいつまでも見ることになり、更新が永久に届かない |
-| `download` | `releases/download/<version>/dist.zip`（**タグ固定**） | zipのURLは**リモートのマニフェスト**から読まれる。両方 `latest` だと latest を別々に2回解決するので、そのあいだに新しいReleaseが出ると「古いマニフェストで新しいzipを入れる」がありうる |
-
-更新確認の実装は本体の `dist/packages/system.mjs` の `System#getUpdateNotification()` と、`dist/packages/views.mjs` の `installPackage()` にある。前者が `this.manifest` をfetchして `isNewerVersion` で比べ、後者が**リモート側の** `download` を `FileDownloader` に渡す。
+**`manifest` は `releases/latest/download/` を指す動くポインタ、`download` は `<version>` に固定する。** 逆にしても手元では何も起きず、配ったあとに壊れる（`manifest` を固定すると、そのバージョンを入れた人に更新が永久に届かない）。`npm run check:manifest-urls` が両方を見ていて、詳しい理由はその先頭コメントにある。
 
 参考システムも `manifest` は全て動くポインタで、dnd5e は `raw.githubusercontent.com/.../master/system.json`、draw-steel と ryuutama は `latest`。タグ固定にしているものは1つも無い。
 
@@ -195,6 +186,7 @@ feat: add resonance roll dialog
 
 ドキュメントは**いまの姿の説明**であって、作業の記録ではない。記録はgitとPRが持つ。
 
+- **コードを見れば分かることは書かない**。書くのは、なぜそうしたか、採らなかった案、踏むと壊れる前提、外からは見えない決まり。ファイル構成の列挙・スキーマの写し・関数の説明は、コードと先頭コメントが正
 - **現在形で書く**。「解消した」「以前は」「〜済み」の物語を本文に置かない。過去の事故を理由に挙げたいときは「Xすると壊れる」という現在形の条件文に直す。同じ情報で、古くならない
 - **設計判断は、いまの形の説明として残す**。採らなかった代替案は「なぜ採らないか」と再検討の条件を現在形で書く。[アーキテクチャ](/architecture)の「検討して見送ったもの」と、[コード設計の規約](/code-design)の厳格フラグの見送り表がその形
 - **実測値のスナップショットを本文に写さない**。数えられるものはコード・CI・コマンドが正。「一覧は `tsconfig.json` にある」の形で参照する
