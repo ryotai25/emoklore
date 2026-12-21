@@ -1,9 +1,8 @@
 import { createRollMessage } from "../../chat/message";
 import { systemPath } from "../../constants";
-import { resolveSkillRef, type SkillRef } from "../../data/character-like";
 import type { EmokloreActor } from "../../documents/actor";
 import { normalizeReduction } from "../../rules/weapon-damage";
-import { buildSkillRefGroups, parseSkillRefValue } from "../../utils/skill";
+import { buildSkillRefGroups, resolveSkillRefValue } from "../../utils/skill-ref";
 import { fieldOf, formOf, promptForm } from "./form";
 
 export type DamageReductionInput = {
@@ -76,7 +75,7 @@ async function rollDefense(defender: EmokloreActor | null, button: HTMLElement):
 
   const form = formOf(button);
   const selected = fieldOf(form, "defenseSkill", HTMLSelectElement).value;
-  const ref = parseSkillValue(selected);
+  const ref = resolveSkillRefValue(selected);
   if (!ref) return;
 
   // 連打で二重に振らせない。カードのボタンと同じ扱い
@@ -93,13 +92,6 @@ async function rollDefense(defender: EmokloreActor | null, button: HTMLElement):
   } finally {
     if (el) el.disabled = false;
   }
-}
-
-/** select の値（`skill:endurance` / `base:athletic`）を検証して SkillRef へ */
-function parseSkillValue(value: string): SkillRef | null {
-  const { kind, key } = parseSkillRefValue(value);
-
-  return resolveSkillRef(key, { base: kind === "base" });
 }
 
 /** チェックボックス1つぶんの防具。value に防御力を持たせ、readInput が合計する */
