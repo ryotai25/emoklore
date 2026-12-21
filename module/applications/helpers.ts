@@ -118,17 +118,15 @@ export const getEmotionRows = (
   resonantEmotions: Record<string, ResonantEmotionConfig>,
   emotionAttributes: Record<string, EmotionAttributeConfig>,
 ): Record<EmotionKey, EmotionRow> => {
-  const rows = {} as Record<EmotionKey, EmotionRow>;
-
-  for (const key of EMOTION_KEYS) {
+  const rowOf = (key: EmotionKey): EmotionRow => {
     const emotionKey = emotions[key];
     const emotion = emotionKey ? resonantEmotions[emotionKey] : undefined;
     const attribute = emotion ? emotionAttributes[emotion.attribute] : undefined;
 
-    rows[key] = { label: emotion?.label ?? "", attribute: attribute?.label ?? "" };
-  }
+    return { label: emotion?.label ?? "", attribute: attribute?.label ?? "" };
+  };
 
-  return rows;
+  return { surface: rowOf("surface"), hidden: rowOf("hidden"), root: rowOf("root") };
 };
 
 /**

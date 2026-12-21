@@ -9,12 +9,7 @@
  * `CONFIG` を読まないので単体テストできる。
  */
 
-import {
-  composeTargetId,
-  MODIFIER_ASPECTS,
-  type ModifierAspect,
-  type ModifierTarget,
-} from "./effect-keys";
+import { composeTargetId, type ModifierAspect, type ModifierTarget } from "./effect-keys";
 
 /** 効果のchange 1件を、行への寄与として読み替えたもの */
 export type AttributedChange = {
@@ -66,18 +61,23 @@ export const attributeRowModifiers = (
   const scopeIds = new Set(scopes.map(composeTargetId));
   const entries = changes.filter((change) => scopeIds.has(composeTargetId(change.target)));
 
-  const amountShown = Object.fromEntries(
-    MODIFIER_ASPECTS.map((aspect) => {
-      let sum: number | null = 0;
-      for (const entry of entries) {
-        if (entry.aspect !== aspect) continue;
-        sum = sum === null || entry.amount === null ? null : sum + entry.amount;
-      }
-      return [aspect, sum !== null && sum === totals[aspect]];
-    }),
-  ) as Record<ModifierAspect, boolean>;
+  const matches = (aspect: ModifierAspect): boolean => {
+    let sum: number | null = 0;
+    for (const entry of entries) {
+      if (entry.aspect !== aspect) continue;
+      sum = sum === null || entry.amount === null ? null : sum + entry.amount;
+    }
+    return sum !== null && sum === totals[aspect];
+  };
 
-  return { entries, amountShown };
+  return {
+    entries,
+    amountShown: {
+      bonus: matches("bonus"),
+      success: matches("success"),
+      target: matches("target"),
+    },
+  };
 };
 
 /** 修正の向き。シートは上がっているか下がっているかを色で分ける */

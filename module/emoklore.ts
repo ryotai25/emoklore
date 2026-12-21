@@ -249,8 +249,7 @@ Hooks.on("renderChatInput", (_chat: unknown, elements: Record<string, HTMLElemen
 Hooks.once("i18nInit", () => {
   // CONFIG.EMOKLORE のラベル（i18nキー）をその場で翻訳文字列に置き換える。
   // スキーマのラベルは LOCALIZATION_PREFIXES 経由で本体が処理するため、ここでは触らない
-  // biome-ignore lint: CONFIG.EMOKLORE は具体型なので汎用の Record へは素の as では通らない
-  performPreLocalization(CONFIG.EMOKLORE as unknown as Record<string, unknown>);
+  performPreLocalization(CONFIG.EMOKLORE);
 });
 
 // 開発時に決まったアクターのシートを自動で開くための仕込み。
