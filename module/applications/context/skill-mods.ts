@@ -129,10 +129,6 @@ export const buildRowMod = (
       totals.bonus,
     ),
     target: spec.target,
-    baseTarget: params.baseTarget,
-    bonusApplies: totals.bonus !== 0,
-    diceCount: spec.diceCount,
-    successMod: spec.successMod,
   };
   if (!modified) return { ...base, tooltipHTML: "" };
 
