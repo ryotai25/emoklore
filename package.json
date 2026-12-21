@@ -14,7 +14,7 @@
     "vite": "^8.3.4",
     "vite-plugin-static-copy": "^4.1.1",
     "vitepress": "2.0.0-alpha.19",
-    "vitest": "^4.1.10"
+    "vitest": "^5.1.2"
   },
   "scripts": {
     "build": "npm run build:packs && vite build",
