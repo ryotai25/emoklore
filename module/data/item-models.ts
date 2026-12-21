@@ -8,6 +8,7 @@ import { type CharacteristicKey, characteristicChoices } from "../config/charact
 import { type HowlingCategory, howlingCategoryChoices } from "../config/howling-categories";
 import { type SkillCategory, skillCategoryChoices } from "../config/skill-categories";
 import { type SkillGroupKey, skillGroupChoices } from "../config/skill-groups";
+import { resolveCustomSkill } from "../rules/custom-skill";
 import { SKILL_LEVEL_MAX, SKILL_LEVEL_MIN } from "../rules/limits";
 import { skillRefChoices } from "../utils/skill";
 import { resolveAttackSkill } from "../utils/weapon";
@@ -192,23 +193,18 @@ export class SkillDataModel extends EmokloreSystemDataModel {
   static override LOCALIZATION_PREFIXES = ["EMOKLORE.Item.skill"];
 
   /**
-   * 区分から導ける値をまとめて置く。
+   * 区分と参照能力値から導ける値をまとめて置く。
    *
-   * `characteristic` の整合もここで取る。作者が参照能力値を絞ったあとも古い値が
-   * 残っていると、アクター側が持たない能力値を引いて TypeError になる。
-   * スキーマの choices は「8種のどれか」しか見ておらず、options の範囲までは見ない
+   * スキーマの choices は「8種のどれか」しか見ないので、`characteristic` が
+   * `characteristicOptions` に収まることはここで保証する
    */
   override prepareDerivedData() {
     super.prepareDerivedData();
 
-    this.isBase = this.category === "base";
-    this.isExtra = this.category === "extra";
-
-    if (!this.characteristicOptions.has(this.characteristic)) {
-      // 集合が空になることは required で防いでいるが、値が無ければ既定に戻す
-      const [fallback] = this.characteristicOptions;
-      this.characteristic = fallback ?? "physical";
-    }
+    const { isBase, isExtra, characteristic } = resolveCustomSkill(this);
+    this.isBase = isBase;
+    this.isExtra = isExtra;
+    this.characteristic = characteristic;
   }
 }
 
