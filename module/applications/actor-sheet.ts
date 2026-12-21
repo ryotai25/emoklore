@@ -3,6 +3,7 @@ import { systemPath } from "../constants";
 import type { SkillRef } from "../data/character-like";
 import type { EmokloreActor } from "../documents/actor";
 import { getSetting } from "../settings";
+import { isItemDocument } from "../utils/documents";
 import {
   createDocumentData,
   getEmbeddedDocument,
@@ -182,10 +183,9 @@ export class EmokloreActorSheet extends EmokloreDocumentSheetMixin(
     // カスタム技能のレベルはアイテム側が正。段の name はアクター側のミラー
     // （保存しない枠）を指しているので、フォームの送信に任せると値がどこにも残らない。
     // 組込技能・能力値は name がそのまま保存先なので、書き込みはフォームに任せる
-    const itemId = input.closest<HTMLElement>("[data-item-id]")?.dataset.itemId;
-    const item = itemId ? this.actor.items.get(itemId) : undefined;
+    const item = getEmbeddedDocument(input, this.actor);
 
-    if (item?.isSkill()) {
+    if (isItemDocument(item) && item.isSkill()) {
       const next = resolveSegmentValue(value, item.system.level, clearTo);
       if (next === null || next === item.system.level) return;
 
@@ -224,9 +224,10 @@ export class EmokloreActorSheet extends EmokloreDocumentSheetMixin(
         : null;
 
     if (select) {
-      const itemId = select.closest<HTMLElement>("[data-item-id]")?.dataset.itemId;
-      const item = itemId ? this.actor.items.get(itemId) : undefined;
-      if (item?.isSkill()) void item.update({ "system.characteristic": select.value });
+      const item = getEmbeddedDocument(select, this.actor);
+      if (isItemDocument(item) && item.isSkill()) {
+        void item.update({ "system.characteristic": select.value });
+      }
       return;
     }
 
