@@ -90,9 +90,5 @@
     .em-kai__attack-name-input {
       flex: 1 1 100%;
     }
-
-    .em-kai__mutation-input {
-      width: 100%;
-    }
   }
 }

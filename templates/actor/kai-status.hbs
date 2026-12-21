@@ -72,8 +72,9 @@
     {{#if isPlay}}
       <div>{{{mutationHTML}}}</div>
     {{else}}
-      {{formInput systemFields.mutation value=system.mutation elementType="textarea" rows=3
-        classes="em-kai__mutation-input"}}
+      {{! アイテムの備考と同じく、HTMLのフィールドは本体の既定の入力（prose-mirror）で編集する。
+          textarea にすると、保存してあるHTMLのタグがそのまま見える }}
+      {{formInput systemFields.mutation value=system.mutation}}
     {{/if}}
   </section>
 </section>
