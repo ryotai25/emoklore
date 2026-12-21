@@ -8,12 +8,10 @@
 
 import type { EmokloreActor } from "../../documents/actor";
 import type { EmokloreItem } from "../../documents/item";
+import { isItemDocument } from "../../utils/documents";
 import { prepareActiveEffectCategories } from "../../utils/effects";
 import { formatDamagePreview, formatRangeLabel } from "../../utils/weapon";
 import type { ArmorRow, WeaponRow } from "../types";
-
-/** `sort` はスキーマ由来で本体JSDocの型に出ないため、並べ替えの場面だけ足す */
-type SortableItem = EmokloreItem & { sort: number };
 
 /**
  * 所持アイテムを種別で絞り、`sort` の順に並べる。
@@ -27,7 +25,7 @@ type SortableItem = EmokloreItem & { sort: number };
  * `sort` を書くだけで表示に出ない。
  */
 export const itemsOfType = (actor: EmokloreActor, type: string): EmokloreItem[] =>
-  ((actor.itemTypes[type] ?? []) as SortableItem[]).toSorted((a, b) => a.sort - b.sort);
+  (actor.itemTypes[type] ?? []).filter(isItemDocument).toSorted((a, b) => a.sort - b.sort);
 
 /**
  * アイテムタブ。
@@ -78,6 +76,6 @@ export const buildEffectCategories = (
   prepareActiveEffectCategories(
     [...actor.allApplicableEffects()].filter(
       (effect) =>
-        !excludeHowlingSources || (effect.parent as { type?: string } | null)?.type !== "howling",
+        !(excludeHowlingSources && isItemDocument(effect.parent) && effect.parent.isHowling()),
     ),
   );

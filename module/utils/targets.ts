@@ -7,20 +7,12 @@
  */
 
 import type { EmokloreActor } from "../documents/actor";
+import { isActorDocument } from "./documents";
 
-/** 盤面のトークンのうち、実際に使うメンバーだけを交差型で補う */
-type TargetToken = { actor?: EmokloreActor | null };
-
-/**
- * 本体の型に出ないメンバーだけを補う。
- *
- * トークンレイヤーは canvas の準備が済むまで存在しないので任意で受ける
- * （シーンを開いていない卓では最後まで生えない）。
- */
-type TokenBoard = { tokens?: { controlled: TargetToken[] } };
-
-/** 同上。判定を振る側を決めるのに使うメンバーだけ */
-type ActingUser = { character?: EmokloreActor | null; isGM: boolean };
+/** トークンのアクターを、重複を除いて集める。アクターの消えたトークンは飛ばす */
+const collectActors = (tokens: Iterable<{ actor: Actor | null }>): EmokloreActor[] => [
+  ...new Set([...tokens].map((token) => token.actor).filter(isActorDocument)),
+];
 
 /**
  * ダメージなどを当てる対象のアクターを集める。
@@ -43,14 +35,7 @@ type ActingUser = { character?: EmokloreActor | null; isGM: boolean };
  * アクターなのでそれぞれ数える。
  */
 export function resolveTargetActors(): EmokloreActor[] {
-  const targeted = Array.from(game.user?.targets ?? []) as TargetToken[];
-
-  const actors = new Set<EmokloreActor>();
-  for (const token of targeted) {
-    if (token.actor) actors.add(token.actor);
-  }
-
-  return Array.from(actors);
+  return collectActors(game.user?.targets ?? []);
 }
 
 /**
@@ -74,19 +59,17 @@ export function resolveTargetActors(): EmokloreActor[] {
  * @returns 決まらなければ undefined。呼び出し側が何を選ばせたいかを通知する
  */
 export function resolveActingActor(): EmokloreActor | undefined {
-  const board = canvas as TokenBoard | null | undefined;
-  const fromToken = board?.tokens?.controlled.find((token) => token.actor)?.actor;
+  const [fromToken] = collectActors(canvas?.tokens?.controlled ?? []);
   if (fromToken) return fromToken;
 
-  const user = game.user as ActingUser | null | undefined;
-  if (user?.character) return user.character;
+  if (game.user?.character) return game.user.character;
 
-  if (user?.isGM) return undefined;
+  if (game.user?.isGM) return undefined;
 
   // 怪異は技能判定を持たないので、候補から外して数える
-  const owned = (game.actors?.filter(
-    (actor) => actor.isOwner && (actor as EmokloreActor).isCharacterLike(),
-  ) ?? []) as EmokloreActor[];
+  const owned = (game.actors?.contents ?? [])
+    .filter(isActorDocument)
+    .filter((actor) => actor.isOwner && actor.isCharacterLike());
 
   return owned.length === 1 ? owned[0] : undefined;
 }
@@ -99,15 +82,10 @@ export function resolveActingActor(): EmokloreActor | undefined {
  * PLが自分のトークンを1つ選んでいるだけなら結果は1体で、単数の入口と変わらない。
  */
 export function resolveActingActors(): EmokloreActor[] {
-  const board = canvas as TokenBoard | null | undefined;
-  const controlled = board?.tokens?.controlled ?? [];
-
-  // 同じアクターのトークンを2つ選んでいても1回だけ振る
-  const actors = new Set<EmokloreActor>();
-  for (const token of controlled) {
-    if (token.actor) actors.add(token.actor);
-  }
-  if (actors.size > 0) return Array.from(actors);
+  // 同じアクターのトークンを2つ選んでいても1回だけ振る。トークンレイヤーは canvas の
+  // 準備が済むまで無く、シーンを開いていない卓では最後まで生えない
+  const actors = collectActors(canvas?.tokens?.controlled ?? []);
+  if (actors.length > 0) return actors;
 
   const single = resolveActingActor();
   return single ? [single] : [];
