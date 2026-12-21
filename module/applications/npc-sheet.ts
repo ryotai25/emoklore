@@ -1,11 +1,9 @@
 import { isBaseSkillKey } from "../config/base-skills";
 import { systemPath } from "../constants";
-import type { NpcDataModel } from "../data/npc";
-import type { EmokloreActor } from "../documents/actor";
 import { EmokloreActorSheet } from "./actor-sheet";
 import { buildItemsContext, buildPlainEffectsContext } from "./context/actor";
 import { buildNpcSkillsContext } from "./context/npc";
-import type { EmokloreRenderOptions, NpcSheetContext } from "./types";
+import type { EmokloreRenderOptions, NpcActor, NpcSheetContext } from "./types";
 
 /**
  * 人間NPCのシート。
@@ -17,7 +15,7 @@ import type { EmokloreRenderOptions, NpcSheetContext } from "./types";
  */
 export class EmokloreNpcSheet extends EmokloreActorSheet {
   // type: "npc" にしか登録しないので actor は人間NPCに絞れる
-  declare actor: EmokloreActor & { system: NpcDataModel };
+  declare actor: NpcActor;
 
   static override DEFAULT_OPTIONS = {
     ...super.DEFAULT_OPTIONS,
