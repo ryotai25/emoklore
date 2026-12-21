@@ -6,15 +6,10 @@
  * 持たないこと（`skillPointSum` / `skillPointMax` を積まない）。
  */
 
-import type { NpcDataModel } from "../../data/npc";
-import type { EmokloreActor } from "../../documents/actor";
 import { typedEntries } from "../../utils/object";
-import type { NpcSheetContext } from "../types";
+import type { NpcActor, NpcSheetContext } from "../types";
 import { buildCharacteristicMod, collectModifierChanges } from "./skill-mods";
 import { buildSkillsContext } from "./skills";
-
-/** このシートは type: "npc" にしか登録しないので、アクターは人間NPCに絞れる */
-type NpcActor = EmokloreActor & { system: NpcDataModel };
 
 /** 技能タブ。能力値のグリッドと、基本技能の表示選択もこのパートが持つ */
 export const buildNpcSkillsContext = (

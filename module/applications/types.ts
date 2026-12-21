@@ -3,6 +3,7 @@ import type { HandlebarsRenderOptions } from "@client/applications/api/handlebar
 import type { SchemaField } from "@common/data/fields.mjs";
 import type { BaseSkillKey } from "../config/base-skills";
 import type { CharacterDataModel } from "../data/character";
+import type { CharacterLikeDataModel } from "../data/character-like";
 import type {
   ArmorDataModel,
   HowlingDataModel,
@@ -17,6 +18,16 @@ import type { prepareActiveEffectCategories } from "../utils/effects";
 import type { HowlingRow } from "../utils/howling";
 import type { SkillDisplay } from "../utils/skill";
 import type { ValueSegment } from "./helpers";
+
+/**
+ * 種別まで絞ったアクター。シートは種別ごとに登録するので、`actor` はこの形に絞れる。
+ * 実体を確かめるのは `EmokloreActor#isCharacter` などの型述語が持つ
+ */
+export type CharacterActor = EmokloreActor & { system: CharacterDataModel };
+export type NpcActor = EmokloreActor & { system: NpcDataModel };
+export type KaiActor = EmokloreActor & { system: KaiDataModel };
+/** 能力値と技能を持つアクター。共鳴者と人間NPC */
+export type CharacterLikeActor = EmokloreActor & { system: CharacterLikeDataModel };
 
 export type EmotionKey = "surface" | "hidden" | "root";
 
