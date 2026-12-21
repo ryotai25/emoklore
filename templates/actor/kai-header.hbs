@@ -2,7 +2,8 @@
     あるので、タブの外の独立パートにする。見た目はNPCのヘッダと揃える。違いは最大値で、
     怪異の最大値は派生ではなく手入力なので、編集モードでは入力になる }}
 <header class="em-kai__header">
-  <img class="em-avatar" src="{{document.img}}" data-edit="img" alt="" />
+  <img class="em-avatar" src="{{document.img}}" data-edit="img"
+    {{#unless isPlay}}data-action="editImage"{{/unless}} alt="" />
   {{#if isPlay}}
     <h1 class="em-kai__name">{{document.name}}</h1>
   {{else}}
