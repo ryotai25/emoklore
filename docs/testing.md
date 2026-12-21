@@ -147,7 +147,7 @@ node <FOUNDRY_APP>/main.mjs --dataPath=<FVTT_DEV_DATA> --port=30014
 
 ### CIで回さない理由
 
-**技術的にできないからではない。** CIはすでに `tools/fetch-foundry.mjs` で本体を落としており（`typecheck` ジョブ）、Chromeも `ubuntu-latest` に入っている。そのうえで見送っている。
+**技術的にできないからではない。** CIはすでに `tools/fetch-foundry.ts` で本体を落としており（`typecheck` ジョブ）、Chromeも `ubuntu-latest` に入っている。そのうえで見送っている。
 
 - **secretsが要るジョブはフォークPRで動かない。** `typecheck` は同じ制約をcacheで回避している（公開リポジトリのActions cacheはフォークからrestoreできる）が、実機検証はライセンスの問題で同じ手が使えない。実機検証の価値が最も高いのは事情を知らない人が触ったときで、それがまさに動かないケースになる。**ゲートとして機能しないうえ、CIが緑なので「検証済み」と誤解される**
 - **ダウンロードと起動は別物。** 型チェックは `client/` と `common/` のソースを読むだけだが、サーバの起動にはアクティベート済みの `Config/license.json` が要る。つまりライセンスキーをGitHub secretsに置くことになり、**ライセンス的に微妙**
@@ -169,7 +169,7 @@ npm run shots:live -- --out after
 **合否を持たない。** 見た目の良し悪しは機械で判定しないので、実機検証とは別の口にしてある。
 するのは「決めた条件で撮って、撮れなかったら落ちる」ところまでで、良し悪しは人がPNGを見て決める。
 
-PNGは `shots/<名前>/<テーマ>/`（git管理外）に出る。環境は実機検証と同じものを使い、CIでは回さない。対象とフラグは `tests/live/shots.mjs` にある。
+PNGは `shots/<名前>/<テーマ>/`（git管理外）に出る。環境は実機検証と同じものを使い、CIでは回さない。対象とフラグは `tests/live/shots.ts` にある。
 
 `--probe` が要るのは、本体が `_updatePosition` で位置をCSSの `min-width` に丸めるため。
 打ち消さないと「いまの下限が下限だ」としか観測できず、**実際にどこで破綻するかが分からない**。
