@@ -72,8 +72,10 @@ export const skillGroups: Record<SkillGroupKey, SkillGroupsConfig> = definitions
 型述語は表の隣に置く。
 
 ```ts
-export const isSkillKey = (value: string): value is SkillKey => value in skills;
+export const isSkillKey = (value: string): value is SkillKey => Object.hasOwn(skills, value);
 ```
+
+`value in skills` では書かない。`in` はプロトタイプまで見るので、`"constructor"` や `"toString"` がキーとして通る。
 
 `as SkillKey` と名乗るだけでは、綴り間違いが型を素通りして、その先で `CONFIG` を引いた結果を分割代入したところで `TypeError` になる。検証は文字列が入ってくる場所で1回だけ行い、そこから先は型が保証する。
 

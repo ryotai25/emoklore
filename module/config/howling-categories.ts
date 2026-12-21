@@ -32,7 +32,8 @@ export type HowlingCategory = keyof typeof definitions;
 export const howlingCategories: Record<HowlingCategory, HowlingCategoryConfig> = definitions;
 
 /** 分類キーかどうか。フォームの入力など、外から来た文字列を絞るときに通す */
-export const isHowlingCategory = (value: string): value is HowlingCategory => value in definitions;
+export const isHowlingCategory = (value: string): value is HowlingCategory =>
+  Object.hasOwn(definitions, value);
 
 /**
  * スキーマの choices に渡す表。値は翻訳済み文字列ではなくi18nキー。
