@@ -305,4 +305,28 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       TAG,
     ),
   );
+
+  await check("攻撃力を空にして保存できる", () =>
+    assertInPage(
+      page,
+      async (tag) => {
+        const a = window.__actor(`${tag}_char`, "character");
+        const id = a.items.getName(`${tag}_手榴弾`)!.id;
+        const power = () => {
+          const item = a.items.get(id);
+          if (!item?.isWeapon()) throw new Error("武器が無い");
+          return item.system.attackPower;
+        };
+        const before = power();
+
+        await a.items.get(id)!.update({ "system.attackPower": "" });
+        const cleared = power();
+        await a.items.get(id)!.update({ "system.attackPower": before });
+
+        const ok = before !== "" && cleared === "" && power() === before;
+        return { ok, detail: `${before} → ${JSON.stringify(cleared)} → ${power()}` };
+      },
+      TAG,
+    ),
+  );
 };
