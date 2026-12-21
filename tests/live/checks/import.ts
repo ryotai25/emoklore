@@ -15,19 +15,10 @@ const submitJson = async (page: Page, json: string) =>
       const open = a.sheet.options.actions?.importCharacter;
       if (typeof open !== "function") return { error: "importCharacter アクションが無い" };
 
-      await a.sheet.render(true);
-      await window.__waitFor(() => a.sheet.rendered, { label: "取り込み先シートの描画" });
-      await open.call(a.sheet, new PointerEvent("click"), a.sheet.element);
-
-      const dlg = await window.__waitFor(
-        () =>
-          [...foundry.applications.instances.values()].find(
-            (x) => x.constructor.name === "CharSheetImportDialog",
-          ),
-        { soft: true, label: "取り込みダイアログ" },
+      await window.__openSheet(a.sheet);
+      const dlg = await window.__opened("CharSheetImportDialog", () =>
+        open.call(a.sheet, new PointerEvent("click"), a.sheet.element),
       );
-      if (!dlg) return { error: "取り込みダイアログが開かない" };
-
       const ta = dlg.element.querySelector("textarea")!;
       const btn = [...dlg.element.querySelectorAll("button")].find(
         (b) => b.dataset.action === "import",

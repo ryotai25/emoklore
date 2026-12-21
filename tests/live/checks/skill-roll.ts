@@ -143,19 +143,9 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         // クリックからダイアログまで。強度と一致度は rules/ への入力なので、
         // 答えを得ずに振ってしまうと共鳴値も目標値も嘘になる
         const beforeCancel = game.messages.size;
-        el.click();
-        const findDialog = () =>
-          [...foundry.applications.instances.values()].find((x) =>
-            x.constructor.name.includes("Dialog"),
-          );
-        const dlg = await window.__waitFor(findDialog, {
-          soft: true,
-          label: "共鳴判定のダイアログ",
-        });
-        if (dlg) {
-          await dlg.close();
-          await window.__waitFor(() => !findDialog(), { soft: true, label: "ダイアログが閉じる" });
-        }
+        const dialog = await window.__opened("Dialog", () => el.click());
+        await dialog.close();
+        await window.__closed(dialog);
         // キャンセル後の判定は非同期に着弾するので、その場で数えると競合する。
         // 「増えないこと」の確認なので、増えるのを待って時間切れになるのが正常
         const cancelled =
@@ -168,12 +158,12 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         const before = game.messages.size;
         await a.rollResonance(3, "none");
         const m = window.__messages().at(-1)!;
-        const ok = Boolean(dlg) && cancelled === 0 && game.messages.size === before + 1;
+        const ok = cancelled === 0 && game.messages.size === before + 1;
         return {
           ok,
           detail: ok
             ? `ダイアログ→キャンセルで0件→${window.__roll(m).formula}`
-            : `dialog=${Boolean(dlg)} キャンセル時${cancelled}件 増分${game.messages.size - before}`,
+            : `キャンセル時${cancelled}件 増分${game.messages.size - before}`,
         };
       },
       TAG,
@@ -188,26 +178,15 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         const el = a.sheet.element.querySelector("[data-roll-type=skill][data-skill=search]");
         if (!el) return { ok: false, detail: "〈検索〉の判定ボタンが無い" };
 
-        const findDialog = () =>
-          [...foundry.applications.instances.values()].find((x) =>
-            x.constructor.name.includes("Dialog"),
-          );
-
         const before = game.messages.size;
-        el.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
-        const dlg = await window.__waitFor(findDialog, {
-          soft: true,
-          label: "判定オプションのダイアログ",
-        });
-        const inputs = dlg
-          ? [...dlg.element.querySelectorAll<HTMLInputElement>("[name]")]
-              .map((i) => i.name)
-              .join(",")
-          : "";
-        if (dlg) {
-          await dlg.close();
-          await window.__waitFor(() => !findDialog(), { soft: true, label: "ダイアログが閉じる" });
-        }
+        const dialog = await window.__opened("Dialog", () =>
+          el.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true })),
+        );
+        const inputs = [...dialog.element.querySelectorAll<HTMLInputElement>("[name]")]
+          .map((i) => i.name)
+          .join(",");
+        await dialog.close();
+        await window.__closed(dialog);
 
         // キャンセル後の判定は非同期に着弾するので、その場で数えると競合する。
         // 「増えないこと」の確認なので、増えるのを待って時間切れになるのが正常
@@ -217,12 +196,10 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
             { soft: true, timeout: 1000, label: "キャンセル後の判定" },
           )) ?? 0;
 
-        const ok = Boolean(dlg) && inputs === "bonus,success,requirement" && rolled === 0;
+        const ok = inputs === "bonus,success,requirement" && rolled === 0;
         return {
           ok,
-          detail: ok
-            ? `入力=${inputs} キャンセルで0件`
-            : `dialog=${Boolean(dlg)} 入力=${inputs} ${rolled}件`,
+          detail: ok ? `入力=${inputs} キャンセルで0件` : `入力=${inputs} ${rolled}件`,
         };
       },
       TAG,
@@ -293,10 +270,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       async (tag) => {
         const a = window.__actor(`${tag}_char`, "character");
         const m = (await a.rollSkill({ kind: "skill", key: "search" }))!;
-        const shown = await window.__waitFor(
-          () => document.querySelector(`[data-message-id="${m.id}"] .dice-roll`),
-          { label: "判定カードの描画" },
-        );
+        const shown = await window.__cardElement(m.id, ".dice-roll");
         const row = shown.querySelector(".em-requirement");
         return {
           ok: window.__roll(m).requirementLabel === "" && !row,
