@@ -140,7 +140,8 @@ export function registerSystemSettings(): void {
 }
 
 export function getSetting<K extends keyof EmokloreSettings>(key: K): EmokloreSettings[K] {
-  return game.settings.get(SYSTEM_ID, key) as EmokloreSettings[K];
+  const value: EmokloreSettings[K] = game.settings.get(SYSTEM_ID, key);
+  return value;
 }
 
 export async function setSetting<K extends keyof EmokloreSettings>(

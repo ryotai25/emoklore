@@ -235,8 +235,10 @@ Hooks.once("init", () => {
 // チャットカードのボタンを繋ぐ。本体のチャットログは自前のアクション表しか見ないので、
 // システム側のボタンはメッセージが描かれるたびに自分で拾う必要がある
 Hooks.on("renderChatMessageHTML", (message: ChatMessage, html: HTMLElement) => {
-  const system = (message as { system?: { addListeners?: (html: HTMLElement) => void } }).system;
-  system?.addListeners?.(html);
+  const { system } = message;
+  if ("addListeners" in system && typeof system.addListeners === "function") {
+    system.addListeners(html);
+  }
 });
 
 // チャット欄にDL用のボタンを差す。v14は入力欄まわりの要素をこのフックで渡してくる
@@ -259,8 +261,7 @@ Hooks.once("ready", () => {
   const actorId = getSetting("developerActorId");
   if (!actorId) return;
 
-  // CONFIG.Actor.documentClass に EmokloreActor を登録しているが、コレクションの型は基底のまま
-  const actor = game.actors.get(actorId) as EmokloreActor | undefined;
+  const actor = game.actors.get(actorId);
   if (!actor) {
     console.warn(`emoklore | developerActorId のアクターが見つかりません: ${actorId}`);
     return;

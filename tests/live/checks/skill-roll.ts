@@ -25,7 +25,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         return {
           ok,
           detail: ok
-            ? `${m.flavor} ${m.rolls[0].formula}`
+            ? `${m.flavor} ${window.__roll(m).formula}`
             : `増分${game.messages.size - before} flavor=${m?.flavor}`,
         };
       },
@@ -79,10 +79,11 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
             soft: true,
             label: "判定のメッセージ",
           });
-          results.push(window.__messages().at(-1)?.rolls[0]?.terms[0]?.number);
+          const term = window.__messages().at(-1)?.rolls[0]?.terms[0];
+          results.push(term instanceof foundry.dice.terms.DiceTerm ? (term.number ?? 0) : 0);
         }
         // レベルが上がればダイスが増える。ここが動かないと判定の根幹が壊れている
-        const ok = results[0] < results[1];
+        const ok = results[0]! < results[1]!;
         return {
           ok,
           detail: ok
@@ -164,7 +165,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         return {
           ok,
           detail: ok
-            ? `ダイアログ→キャンセルで0件→${m.rolls[0].formula}`
+            ? `ダイアログ→キャンセルで0件→${window.__roll(m).formula}`
             : `dialog=${Boolean(dlg)} キャンセル時${cancelled}件 増分${game.messages.size - before}`,
         };
       },
@@ -233,7 +234,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
           {},
           { bonus: 3, success: 1, target: -1 },
         ))!;
-        const roll = m.rolls[0];
+        const roll = window.__roll(m);
         const ok =
           roll.dmFormula.startsWith(`(${level}+3)DM≦(`) &&
           roll.dmFormula.endsWith("-1)") &&
@@ -261,12 +262,12 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         );
 
         const ok =
-          /達成$/.test(met.rolls[0].requirementLabel) &&
-          /未達$/.test(missed.rolls[0].requirementLabel) &&
+          /達成$/.test(window.__roll(met).requirementLabel) &&
+          /未達$/.test(window.__roll(missed).requirementLabel) &&
           Boolean(shown);
         return {
           ok,
-          detail: `${met.rolls[0].requirementLabel} / ${missed.rolls[0].requirementLabel} 描画=${Boolean(shown)}`,
+          detail: `${window.__roll(met).requirementLabel} / ${window.__roll(missed).requirementLabel} 描画=${Boolean(shown)}`,
         };
       },
       TAG,
@@ -285,7 +286,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         );
         const row = shown.querySelector(".em-requirement");
         return {
-          ok: m.rolls[0].requirementLabel === "" && !row,
+          ok: window.__roll(m).requirementLabel === "" && !row,
           detail: row ? `余計な行: ${row.textContent.trim()}` : "行なし",
         };
       },
@@ -304,7 +305,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
           () => document.querySelector(`[data-message-id="${m.id}"] .em-success-count`),
           { soft: true, label: "成功数の描画" },
         );
-        const count = m.rolls[0].successCount;
+        const count = window.__roll(m).successCount;
         const text = shown?.textContent.trim() ?? "";
         return {
           ok: count > 0 && text.includes(String(count)),
