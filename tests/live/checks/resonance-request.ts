@@ -26,12 +26,11 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         kai.sheet.element.querySelector<HTMLElement>("[data-action=requestResonance]")!.click();
 
         const dlg = await window.__waitFor(findDialog, { label: "要求作成ダイアログ" });
-        const form = (dlg.element.querySelector("form") ?? dlg.element) as HTMLFormElement;
         // 怪異のプリセット（強度5・上昇1・自己顕示）が初期値に入っている
         const preset = {
-          intensity: (form.elements.namedItem("intensity") as HTMLInputElement).value,
-          rise: (form.elements.namedItem("rise") as HTMLInputElement).value,
-          emotions: (form.elements.namedItem("emotions") as HTMLInputElement).value,
+          intensity: window.__input(dlg.element, "intensity").value,
+          rise: window.__input(dlg.element, "rise").value,
+          emotions: window.__input(dlg.element, "emotions").value,
         };
 
         const before = game.messages.size;
@@ -155,9 +154,8 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
 
         document.querySelector<HTMLElement>("#chat-controls .em-request-resonance")!.click();
         const dlg = await window.__waitFor(findDialog, { label: "要求作成ダイアログ" });
-        const form = (dlg.element.querySelector("form") ?? dlg.element) as HTMLFormElement;
-        (form.elements.namedItem("intensity") as HTMLInputElement).value = "9";
-        (form.elements.namedItem("rise") as HTMLInputElement).value = "1d3";
+        window.__input(dlg.element, "intensity").value = "9";
+        window.__input(dlg.element, "rise").value = "1d3";
 
         let before = game.messages.size;
         dlg.element.querySelector<HTMLElement>("button[data-action=ok]")!.click();
@@ -220,11 +218,10 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
 
         document.querySelector<HTMLElement>("#chat-controls .em-request-resonance")!.click();
         const dlg = await window.__waitFor(findDialog, { label: "要求作成ダイアログ" });
-        const form = (dlg.element.querySelector("form") ?? dlg.element) as HTMLFormElement;
         // 強度1なら出目1のクリティカルだけが通る。上昇値は読まれないはず
-        (form.elements.namedItem("intensity") as HTMLInputElement).value = "9";
-        (form.elements.namedItem("rise") as HTMLInputElement).value = "3";
-        (form.elements.namedItem("possessionMode") as HTMLInputElement).checked = true;
+        window.__input(dlg.element, "intensity").value = "9";
+        window.__input(dlg.element, "rise").value = "3";
+        window.__input(dlg.element, "possessionMode").checked = true;
 
         let before = game.messages.size;
         dlg.element.querySelector<HTMLElement>("button[data-action=ok]")!.click();
