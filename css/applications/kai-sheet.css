@@ -22,10 +22,9 @@
       grid-template-rows: auto auto minmax(0, 1fr);
     }
 
+    /* 余白とスクロールは全アクターシート共通（applications/actor-sheet.css） */
     section.tab {
       grid-row: 3;
-      overflow: auto;
-      padding-right: var(--spacer-4);
     }
 
     .em-kai__header {
@@ -63,7 +62,6 @@
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
       gap: var(--spacer-8);
-      padding: var(--spacer-8) 0;
     }
 
     /* 並べ方は applications/actor-sheet.css がNPCシートと共有している。

@@ -10,6 +10,27 @@
    `applications/` のクラス名を `components/` から名指しすると依存が逆向きになる。 */
 
 @layer applications {
+  /* --- タブの中身の余白（全アクターシート共通） ---
+
+     タブの中身は、タブ自身の余白で囲う。タブ直下の部品は外周の余白を持たない —
+     部品ごとに持たせると、置く部品によって左端の位置が変わる。
+
+     タブ直下に並ぶ区分どうしは、同じ間隔で離す。区分の頭は em-section-title か、
+     表の見出し行（em-data-table__head）で始まる */
+  .emoklore.sheet.actor section.tab {
+    overflow: auto;
+    padding: var(--emoklore-tab-padding);
+  }
+
+  .emoklore.sheet.actor section.tab > * + * {
+    margin-block-start: var(--emoklore-section-gap);
+  }
+
+  /* 見出しの直後は離さない。見出しとその中身はひとまとまりで、間隔は見出しが持つ */
+  .emoklore.sheet.actor section.tab > :is(.em-section-title, .em-section-head) + * {
+    margin-block-start: 0;
+  }
+
   /* ラベルと値を1行に詰める。項目の詰め方をNPC・怪異の2シートで揃えるために共有する */
   .em-npc__resource,
   .em-npc__resource-edit,

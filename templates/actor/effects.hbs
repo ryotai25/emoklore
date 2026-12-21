@@ -7,12 +7,12 @@
   {{#if (or editable acquiredEmotionRows.length)}}
     <section class="em-acquired">
       <header class="em-section-head">
-        <h3 class="em-acquired__title">{{localize "EMOKLORE.EmotionPicker.AcquiredSection"}}</h3>
+        <h3 class="em-section-title">{{localize "EMOKLORE.EmotionPicker.AcquiredSection"}}</h3>
         {{#if editable}}
-          <button type="button" class="em-button em-button--inline" data-action="pickAcquiredEmotions">
+          <a class="em-rollable em-section-head__action" data-action="pickAcquiredEmotions">
             <i class="fa-solid fa-heart-circle-plus" inert></i>
             <span>{{localize "EMOKLORE.EmotionPicker.OpenAcquired"}}</span>
-          </button>
+          </a>
         {{/if}}
       </header>
       {{#if acquiredEmotionRows.length}}
