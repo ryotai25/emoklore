@@ -3,7 +3,7 @@
   <header class="em-section-head">
     <h3 class="em-section-title">{{localize "EMOKLORE.Actor.kai.Attacks"}}</h3>
     {{#unless isPlay}}
-      <a class="em-rollable em-section-head__action" data-action="addAttack"
+      <a class="em-section-head__action" data-action="addAttack"
         data-tooltip='{{localize "DOCUMENT.Create" type=""}}'>
         <i class="fa-solid fa-plus" inert></i>
       </a>
@@ -16,7 +16,7 @@
   <ul class="em-kai__attack-list em-kai__attack-list--play">
     {{#each attackRows}}
       <li class="em-kai__attack" data-attack-index="{{@index}}">
-        <a class="em-rollable em-kai__attack-name" data-action="useAttack">{{name}}</a>
+        <a class="em-rollable" data-action="useAttack">{{name}}</a>
         <span class="em-kai__attack-dice">{{dice}}</span>
         {{! 判定を持たない攻撃は判定値が無い。空の枠は出さず、セルだけ置く }}
         {{#if (eq target null)}}<span></span>{{else}}<span class="em-target">{{target}}</span>{{/if}}
