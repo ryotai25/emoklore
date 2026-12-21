@@ -11,7 +11,7 @@ import type { AppliedTarget, DamageAppliedState } from "../data/messages/damage-
 import type { EmokloreActor } from "../documents/actor";
 import { resolveHpBoundary } from "../rules/resource-boundary";
 import { getSetting } from "../settings";
-import { createCardMessage, type MessageMode } from "./message";
+import { createCardMessage, currentMessageMode, type MessageMode } from "./message";
 
 const TEMPLATE = systemPath("templates/chat/damage-applied.hbs");
 
@@ -93,9 +93,9 @@ const resolveVisibility = (): MessageMode | undefined => {
   switch (getSetting("damageResultVisibility")) {
     case "gm":
       return "gm";
-    // チャット欄のモード選択に従う。本体の applyMode が既定で読むのと同じ設定
+    // チャット欄のモード選択に従う
     case "mode":
-      return game.settings.get("core", "messageMode");
+      return currentMessageMode();
     default:
       return undefined;
   }

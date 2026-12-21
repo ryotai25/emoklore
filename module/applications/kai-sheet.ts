@@ -1,14 +1,13 @@
 import { systemPath } from "../constants";
 import type { KaiAttack, KaiDataModel } from "../data/kai";
 import type { EmokloreActor } from "../documents/actor";
-import { formatEmotion } from "../utils/emotion";
 import { fieldsOf } from "../utils/schema";
 import { enrichDocumentHTML } from "../utils/sheet";
 import { formatSuccessFormula } from "../utils/weapon";
 import { EmokloreActorSheet } from "./actor-sheet";
 import { buildEffectCategories } from "./context/actor";
 import { EmotionPicker } from "./emotion-picker";
-import { buildEmotionColumns } from "./helpers";
+import { buildEmotionColumns, buildEmotionTags } from "./helpers";
 import { requestResonanceCheck } from "./requests";
 import type { EmokloreRenderOptions, KaiSheetContext } from "./types";
 
@@ -84,13 +83,10 @@ export class EmokloreKaiSheet extends EmokloreActorSheet {
       case "status": {
         // 表示は「感情（属性）」。並びはピッカーの列と同じ属性順にする
         const selected = new Set<string>(system.emotions);
-        context.selectedEmotions = buildEmotionColumns(
-          CONFIG.EMOKLORE.resonantEmotions,
-          CONFIG.EMOKLORE.emotionAttributes,
-        ).flatMap((column) =>
-          column.emotions
-            .filter((emotion) => selected.has(emotion.key))
-            .map((emotion) => ({ key: emotion.key, label: formatEmotion(emotion.key) })),
+        context.selectedEmotions = buildEmotionTags(
+          buildEmotionColumns(CONFIG.EMOKLORE.resonantEmotions, CONFIG.EMOKLORE.emotionAttributes)
+            .flatMap((column) => column.emotions.map(({ key }) => key))
+            .filter((key) => selected.has(key)),
         );
         context.mutationHTML = await enrichDocumentHTML(this.actor, system.mutation);
         context.resonanceTableLink = system.resonanceTable

@@ -6,7 +6,7 @@ import {
 } from "../../rules/success";
 import type { ModifierSet } from "../../rules/types";
 import { formatSuccessRequirement } from "../../utils/requirement";
-import { fieldOf, promptForm } from "./form";
+import { fieldOf, numberOf, promptForm } from "./form";
 
 export type SkillRollInput = {
   /** その場かぎりの修正。`resolveSkillRoll` の5系統目に入る */
@@ -59,19 +59,18 @@ export async function promptSkillRoll({
  *
  * **ここでは弾かない。** 本体の `_onSubmit` は `(await callback()) ?? button.action` と
  * 書かれており、callback が null を返すと結果が文字列 `"ok"` にすり替わる。
- * 空欄の数値入力は NaN になるので0に倒し、必ずオブジェクトを返す。
+ * 空欄の数値入力は0に倒し（`numberOf`）、必ずオブジェクトを返す。
  */
 function readInput(form: HTMLFormElement): SkillRollInput {
-  const read = (name: string) => {
-    const value = fieldOf(form, name, HTMLInputElement).valueAsNumber;
-    return Number.isNaN(value) ? 0 : value;
-  };
-
   const requirement = fieldOf(form, "requirement", HTMLSelectElement).value;
 
   return {
     // 判定値修正はこのダイアログでは尋ねないので0のまま
-    situational: { bonus: read("bonus"), success: read("success"), target: 0 },
+    situational: {
+      bonus: numberOf(fieldOf(form, "bonus", HTMLInputElement)),
+      success: numberOf(fieldOf(form, "success", HTMLInputElement)),
+      target: 0,
+    },
     // 選択肢の value は SuccessRequirement か空文字。空なら要求なし（0）
     requiredSuccess: isRequirement(requirement) ? requiredSuccesses(requirement) : 0,
   };
