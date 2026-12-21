@@ -71,3 +71,10 @@ declare module "@client/helpers/client-settings.mjs" {
     get(namespace: "core", key: "messageMode"): MessageMode;
   }
 }
+
+// 本体は label を options から動的に載せる（common/data/fields.mjs の `_defaults`）
+declare module "@common/data/fields.mjs" {
+  export interface DataField {
+    label: string;
+  }
+}

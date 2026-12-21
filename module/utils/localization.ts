@@ -27,7 +27,7 @@ export function preLocalize(
 }
 
 /** 登録済みのパスをまとめて翻訳する。`i18nInit` から1回だけ呼ぶ */
-export function performPreLocalization(config: Record<string, unknown>) {
+export function performPreLocalization(config: object) {
   for (const [keyPath, settings] of Object.entries(registrations)) {
     const target: Record<string, unknown> | undefined = foundry.utils.getProperty(config, keyPath);
     if (!target) continue;
