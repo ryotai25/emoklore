@@ -63,11 +63,6 @@
       }
     }
 
-    /* 押せることの示し方は em-rollable が持つ。太さは技能名と揃える */
-    .em-kai__attack-name {
-      font-weight: 600;
-    }
-
     /* 技能の行のLvにあたる。右に寄せて判定値の枠にくっつける */
     .em-kai__attack-dice {
       text-align: right;
