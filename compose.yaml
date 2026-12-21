@@ -7,13 +7,13 @@
 # （tools/foundry-compose.mjs が FOUNDRY_VERSION を読んで zip を探す）。
 services:
   foundry:
-    image: felddy/foundryvtt:14.370.0
+    image: felddy/foundryvtt:14.371.0
     # ライセンスの署名はホスト名に結びつく。変えると再署名（EULAの同意）が要る
     hostname: emoklore-dev
     ports:
       - "${FVTT_PORT:-30014}:30000"
     environment:
-      FOUNDRY_VERSION: "14.370"
+      FOUNDRY_VERSION: "14.371"
       CONTAINER_CACHE: /cache
       FOUNDRY_LICENSE_KEY: ${FOUNDRY_LICENSE_KEY:-}
       FOUNDRY_WORLD: ${FVTT_WORLD:-emoklore-test}
