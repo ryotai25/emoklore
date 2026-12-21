@@ -10,8 +10,8 @@
 
 import { isResonantEmotionKey } from "../../config/resonant-emotions";
 import { systemPath } from "../../constants";
-import { formatEmotion } from "../../utils/emotion";
 import { EmotionPicker } from "../emotion-picker";
+import { buildEmotionTags } from "../helpers";
 import { fieldOf, formOf } from "./form";
 
 const TAGS_TEMPLATE = systemPath("templates/apps/partials/emotion-tags.hbs");
@@ -37,12 +37,6 @@ export const loadEmotionFieldPartials = (): Promise<unknown[]> =>
 /** hidden の値から感情キーを取り出す。保存値・前回の選択なので型述語を通す */
 export const readEmotions = (form: HTMLFormElement): string[] =>
   fieldOf(form, "emotions", HTMLInputElement).value.split(SEPARATOR).filter(isResonantEmotionKey);
-
-/** テンプレートに渡すタグの並び。ピッカー側と同じ形 */
-export const buildEmotionTags = (
-  emotions: Iterable<string>,
-): Array<{ key: string; label: string }> =>
-  [...emotions].map((key) => ({ key, label: formatEmotion(key) }));
 
 /**
  * ピッカーを開いて感情を選び直す。

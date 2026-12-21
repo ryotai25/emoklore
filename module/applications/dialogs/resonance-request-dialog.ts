@@ -1,14 +1,15 @@
 import { systemPath } from "../../constants";
 import type { ResonanceRequestState } from "../../data/messages/resonance-request";
+import { normalizeIntensity } from "../../rules/resonance-roll";
 import { resolveActingActors } from "../../utils/targets";
+import { buildEmotionTags } from "../helpers";
 import {
-  buildEmotionTags,
   loadEmotionFieldPartials,
   pickEmotionsInto,
   readEmotions,
   removeEmotionFrom,
 } from "./emotion-field";
-import { fieldOf, promptForm } from "./form";
+import { fieldOf, numberOf, promptForm } from "./form";
 
 const TEMPLATE = systemPath("templates/apps/resonance-request.hbs");
 
@@ -64,10 +65,8 @@ function readInput(
   targets: ResonanceRequestState["targets"],
   kaiUuid: string | null,
 ): ResonanceRequestState {
-  const intensity = Number(fieldOf(form, "intensity", HTMLInputElement).value);
-
   return {
-    intensity: Number.isFinite(intensity) && intensity > 0 ? intensity : 1,
+    intensity: normalizeIntensity(numberOf(fieldOf(form, "intensity", HTMLInputElement))),
     rise: fieldOf(form, "rise", HTMLInputElement).value.trim(),
     emotions: readEmotions(form),
     forcedMatch: fieldOf(form, "forcedMatch", HTMLSelectElement).value,
