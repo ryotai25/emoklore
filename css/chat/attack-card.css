@@ -1,10 +1,18 @@
-/* 攻撃カード（武器・怪異）で共通のボタン列。
+/* 攻撃カード（武器・怪異）で共通の骨組みとボタン列。
 
    どちらも chat 層に閉じているので部品は作らず、セレクタを並べる
    （docs/ui-design.md「重複をどこに寄せるか」）。ここに置くのは、
    片方のカードのファイルにもう片方のクラス名を書かせないため */
 
 @layer chat {
+  /* 見出し・ロール・ボタンを縦に積む。間隔はここだけが持ち、中の要素は margin を持たない */
+  .em-weapon-card,
+  .em-kai-attack-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacer-8);
+  }
+
   /* メタ行の区切り。主役より一段引かせる */
   .em-weapon-card__sep,
   .em-kai-attack-card__sep {
