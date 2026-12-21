@@ -317,8 +317,7 @@ export function buildCharSheetImport(jsonData: CharSheetJSON): CharSheetImport {
  * `data!` と書くしかなくなる。
  */
 export type CharSheetValidation =
-  | { valid: true; data: CharSheetJSON }
-  | { valid: false; error: string };
+  { valid: true; data: CharSheetJSON } | { valid: false; error: string };
 
 /**
  * 貼り付けられた文字列が保管所のJSONとして妥当かを調べる

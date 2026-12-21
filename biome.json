@@ -11,6 +11,11 @@
     "indentStyle": "space",
     "lineWidth": 100
   },
+  "markdown": {
+    "formatter": {
+      "enabled": false
+    }
+  },
   "linter": {
     "enabled": true,
     "rules": {
