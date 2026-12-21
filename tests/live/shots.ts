@@ -67,7 +67,7 @@ const WIDTHS: { width: number; probe?: boolean }[] = [
 
 const CHARACTER = { actor: SHOT_NAMES.character };
 const TABS = ["skills", "biography", "items", "effects"];
-const MODES = ["play", "edit"];
+const MODES = ["play", "edit"] as const;
 
 /** タブを持つ軽量シート。既定寸法のまま、タブ×モードで撮る */
 const TABBED_SHEETS = [

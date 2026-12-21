@@ -55,7 +55,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         );
 
         const leaked = new Set();
-        for (const mode of ["play", "edit"]) {
+        for (const mode of ["play", "edit"] as const) {
           await window.__setMode(sheet, mode);
           for (const key of window.__findUnresolvedKeys(sheet.element)) leaked.add(key);
         }
@@ -103,7 +103,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         );
 
         const leaked = new Set();
-        for (const mode of ["play", "edit"]) {
+        for (const mode of ["play", "edit"] as const) {
           await window.__setMode(sheet, mode);
           for (const key of window.__findUnresolvedKeys(sheet.element)) leaked.add(key);
         }

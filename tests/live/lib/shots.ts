@@ -11,7 +11,7 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import type { Page } from "./cdp.ts";
 import { SHOT_FLAG } from "./config.ts";
-import type { ActorOf } from "./harness.ts";
+import type { ActorOf, Mode } from "./harness.ts";
 
 type Rect = { x: number; y: number; width: number; height: number };
 
@@ -20,7 +20,7 @@ export type SheetSpec = { actor: string; item?: string };
 
 /** 撮る直前に整える姿 */
 type Layout = {
-  mode?: string;
+  mode?: Mode;
   tab?: string;
   width?: number;
   height?: number;

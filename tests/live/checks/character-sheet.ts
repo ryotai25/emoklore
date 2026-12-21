@@ -120,7 +120,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
           const icon = ["fa-user-lock", "fa-user-pen"].filter((c) => button.classList.contains(c));
           return `${icon.join("+") || "アイコンなし"} ${button.dataset.tooltip}`;
         };
-        const switchAndRead = async (mode: string, wanted: string) => {
+        const switchAndRead = async (mode: "play" | "edit", wanted: string) => {
           await window.__setMode(sheet, mode);
           await window.__waitFor(() => face() === wanted, { soft: true, label: `${mode}の表示` });
           return face();
