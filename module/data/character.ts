@@ -3,8 +3,9 @@ import { normalizeResonance } from "../rules/derived-values";
 import type { OwnedEmotions } from "../rules/emotion-match";
 import type { ModifierSet } from "../rules/types";
 import { CharacterLikeDataModel, defineResourcesSchema } from "./character-like";
+import { resonantEmotionsField } from "./fields";
 
-const { HTMLField, SchemaField, SetField, StringField } = foundry.data.fields;
+const { HTMLField, SchemaField, StringField } = foundry.data.fields;
 
 /**
  * 共鳴者（PC）のデータモデル。
@@ -60,13 +61,7 @@ export class CharacterDataModel extends CharacterLikeDataModel {
 
         // 共振や怪異の付与で後から増える枠。3枠と違って枚数が決まらないので Set で持つ。
         // 感情マッチングは3枠とこれを合わせて見る。編集は効果タブの感情ピッカーが行う
-        acquired: new SetField(
-          new StringField({
-            required: true,
-            blank: false,
-            choices: Object.keys(CONFIG.EMOKLORE.resonantEmotions),
-          }),
-        ),
+        acquired: resonantEmotionsField(),
       }),
 
       biography: new SchemaField({

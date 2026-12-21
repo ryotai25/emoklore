@@ -1,14 +1,11 @@
 import type { CardActions } from "../../utils/chat-card";
+import { type ActorTarget, actorTargetField } from "../fields";
 import { type CardIdentity, ChatCardModel } from "./card-model";
 
-const { ArrayField, DocumentUUIDField, NumberField, SchemaField, StringField } =
-  foundry.data.fields;
+const { ArrayField, NumberField } = foundry.data.fields;
 
-/** リマインダ1体ぶん。アクターを消したあとも読めるよう名前を焼き込む */
-export type SurvivalTarget = {
-  actorUuid: string | null;
-  name: string;
-};
+/** リマインダ1体ぶん */
+export type SurvivalTarget = ActorTarget;
 
 /** カードに焼き込む内容。スキーマと同じ形 */
 export type SurvivalReminderState = {
@@ -19,12 +16,7 @@ export type SurvivalReminderState = {
 const defineSurvivalReminderSchema = () => {
   return {
     round: new NumberField({ required: true, integer: true, min: 0, initial: 0 }),
-    targets: new ArrayField(
-      new SchemaField({
-        actorUuid: new DocumentUUIDField({ type: "Actor", nullable: true, initial: null }),
-        name: new StringField({ required: true, blank: true, initial: "" }),
-      }),
-    ),
+    targets: new ArrayField(actorTargetField()),
   };
 };
 

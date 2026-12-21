@@ -1,4 +1,5 @@
 import type { ResonantEmotionKey } from "../config/resonant-emotions";
+import { diceFormulaField, resonantEmotionsField } from "./fields";
 import { EmokloreSystemDataModel } from "./system-model";
 
 const {
@@ -8,7 +9,6 @@ const {
   HTMLField,
   NumberField,
   SchemaField,
-  SetField,
   StringField,
 } = foundry.data.fields;
 
@@ -35,14 +35,6 @@ export type KaiAttack = {
   fixedSuccess: number;
 };
 
-// ダメージ式が妥当なRoll式かを確かめる。空は許す。成功数の @success は本体の validate が
-// @参照を1に置き換えて評価するので、そのまま通る（差し替えは rules/kai-attack が行う）。
-// 攻撃カードが同じ式を焼き込むので、そちらからも引ける形にしてある
-export const diceFormulaValidator = (value: unknown) => {
-  if (typeof value === "string" && value !== "" && !foundry.dice.Roll.validate(value)) return false;
-  return undefined;
-};
-
 const defineKaiDataModelSchema = () => ({
   resources: new SchemaField({
     // 怪異のHP/MPは能力値からの派生ではなく、シナリオが直接与える固定値。
@@ -64,15 +56,8 @@ const defineKaiDataModelSchema = () => ({
   // 非既定の基準（@characteristics.X.value）では解決できないが、基準はDLが選ぶので許容する
   initiative: new NumberField({ required: true, integer: true, initial: 0 }),
 
-  // 共鳴感情（複数）。編集は怪異シートの感情ピッカーが行う。
-  // 保存されるのは感情キー。ラベルは CONFIG.EMOKLORE から引く
-  emotions: new SetField(
-    new StringField({
-      required: true,
-      blank: false,
-      choices: Object.keys(CONFIG.EMOKLORE.resonantEmotions),
-    }),
-  ),
+  // 共鳴感情（複数）。編集は怪異シートの感情ピッカーが行う
+  emotions: resonantEmotionsField(),
 
   // 共鳴判定のプリセット。怪異シートの「共鳴判定を要求」がこの値で要求カードを出す
   resonance: new SchemaField({
@@ -80,13 +65,7 @@ const defineKaiDataModelSchema = () => ({
     intensity: new NumberField({ required: true, integer: true, min: 1, initial: 5 }),
     // 上昇値。成功時の〈∞共鳴〉上昇量。ダイス式も受ける（公式シナリオに 上昇1D3 の例）。
     // ここは値を保持するだけで、上昇の適用は applications/requests.ts の raiseResonance が行う
-    rise: new StringField({
-      required: true,
-      blank: true,
-      initial: "1",
-      validate: diceFormulaValidator,
-      validationError: "is not a valid dice formula",
-    }),
+    rise: diceFormulaField("1"),
   }),
 
   // 使用する共鳴表への参照。ハウリングが起きたら共鳴結果カードのボタンがここを引く。
@@ -104,13 +83,7 @@ const defineKaiDataModelSchema = () => ({
       diceCount: new NumberField({ required: true, integer: true, min: 0, initial: 1 }),
       target: new NumberField({ required: true, integer: true, min: 0, initial: 7 }),
       // 公式シナリオに D4 が出るため、武器の DamageDie 列挙には収めず自由式にする
-      damage: new StringField({
-        required: true,
-        blank: true,
-        initial: "",
-        validate: diceFormulaValidator,
-        validationError: "is not a valid dice formula",
-      }),
+      damage: diceFormulaField(),
       mpCost: new NumberField({ required: true, integer: true, min: 0, initial: 0 }),
       // 判定なし・固定成功数の行動を表す（妖精の夜の夢「判定なし：成功数1」）
       judgeless: new BooleanField({ required: true, initial: false }),
