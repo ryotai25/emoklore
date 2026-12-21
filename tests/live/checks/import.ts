@@ -1,9 +1,11 @@
 // キャラクター取り込み。貼り付けたJSONが欠けていても壊れないかを見る。
 import type { Page } from "../lib/cdp.ts";
-import { IMPORTED_NAME, TAG } from "../lib/config.ts";
+import { TAG } from "../lib/config.ts";
 import type { CheckModule } from "../lib/harness.ts";
 
 export const title = "取り込み";
+
+const IMPORTED_NAME = "パラム無し";
 
 /** 取り込みダイアログを開き、JSONを貼って実行する。結果は呼び出し側が見る */
 const submitJson = async (page: Page, json: string) =>

@@ -1,8 +1,9 @@
-// 検証用データの作成と後片付け。
+// 検証用データの作成。
 //
-// ワールドの手作りデータに依存すると、他人の環境で落ちる。毎回自分で作って自分で消す。
+// ワールドの手作りデータに依存すると、他人の環境で落ちる。毎回自分で作って自分で消す
+// （消すのは marks.ts）。
 import type { Page } from "./cdp.ts";
-import { IMPORTED_NAME, TAG } from "./config.ts";
+import { TAG } from "./config.ts";
 
 export const createFixtures = (page: Page) =>
   page.eval(async (tag) => {
@@ -112,19 +113,16 @@ export const createFixtures = (page: Page) =>
     made.push(kai.name);
 
     // ダメージ適用はターゲット（トークン）を経由するので、シーンとトークンが要る
-    let scene: foundry.documents.Scene | undefined = game.scenes.getName(`${tag}_scene`);
-    if (!scene) {
-      scene = (await foundry.documents.Scene.implementation.create({
-        name: `${tag}_scene`,
-        width: 1000,
-        height: 1000,
-      })) as foundry.documents.Scene;
-    }
-    await scene!.activate();
-    await window.__waitFor(() => canvas?.ready && canvas.scene?.id === scene!.id, {
+    const scene = (await foundry.documents.Scene.implementation.create({
+      name: `${tag}_scene`,
+      width: 1000,
+      height: 1000,
+    })) as foundry.documents.Scene;
+    await scene.activate();
+    await window.__waitFor(() => canvas?.ready && canvas.scene?.id === scene.id, {
       label: "シーンの有効化",
     });
-    await scene!.createEmbeddedDocuments("Token", [
+    await scene.createEmbeddedDocuments("Token", [
       { name: target.name, actorId: target.id, x: 500, y: 500, disposition: -1 },
     ]);
     // トークンはDocumentが出来てから canvas に描かれるので、描画側まで待つ
@@ -135,27 +133,3 @@ export const createFixtures = (page: Page) =>
 
     return made;
   }, TAG);
-
-export const removeFixtures = (page: Page) =>
-  page.eval(
-    async (tag, importedName) => {
-      const removed = [];
-      for (const actor of game.actors.contents.filter((a) => a.name.startsWith(tag))) {
-        removed.push(actor.name);
-        await actor.delete();
-      }
-      // 取り込みの検証でアクター名が変わるので、印では拾えない。名前で消す
-      const stray = game.actors.getName(importedName);
-      if (stray) {
-        removed.push(importedName);
-        await stray.delete();
-      }
-      for (const scene of game.scenes.contents.filter((s) => s.name.startsWith(tag))) {
-        removed.push(scene.name);
-        await scene.delete();
-      }
-      return removed;
-    },
-    TAG,
-    IMPORTED_NAME,
-  );

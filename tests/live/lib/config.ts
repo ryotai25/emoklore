@@ -52,8 +52,11 @@ export const WORLD = process.env.FVTT_WORLD ?? "emoklore-test";
 export const USER = process.env.FVTT_USER ?? "Gamemaster";
 export const ORIGIN = `http://localhost:${PORT}`;
 
-/** 検証用に作るものの印。後片付けでこれを頼りに消す */
+/** 検証用に作るものの名前の接頭辞 */
 export const TAG = "__verify";
+
+/** 検証が作るものに付ける印。名前を持たないカードと戦闘も、これで後片付けできる */
+export const VERIFY_FLAG = { scope: "emoklore", key: "verifyFixture" };
 
 /**
  * スクリーンショット採取用に作るものの印（`npm run shots:live`）。
@@ -66,6 +69,3 @@ export const TAG = "__verify";
  * もう片方を巻き込まないため。
  */
 export const SHOT_FLAG = { scope: "emoklore", key: "shotFixture" };
-
-/** 取り込みの検証でアクター名がこれに変わる。後片付けで拾うために名前を共有する */
-export const IMPORTED_NAME = "パラム無し";
