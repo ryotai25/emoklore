@@ -945,6 +945,53 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     ),
   );
 
+  // 画像の選択は本体の editImage アクションが開く。`data-edit` だけでは押しても何も起きない
+  await check("npc・怪異の立ち絵を押すと画像を選び直せる", () =>
+    assertInPage(
+      page,
+      async (tag) => {
+        const { FilePicker } = foundry.applications.apps;
+        const chosen = "icons/svg/aura.svg";
+        const results = [];
+        for (const type of ["npc", "kai"] as const) {
+          const actor = window.__actor(`${tag}_${type}`, type);
+          const sheet = actor.sheet;
+          if (!sheet.rendered) await sheet.render(true);
+          await window.__setMode(sheet, "edit");
+
+          sheet.element.querySelector<HTMLElement>("img[data-edit=img]")!.click();
+          const picker = await window.__waitFor(
+            () =>
+              [...foundry.applications.instances.values()].find(
+                (app) => app instanceof FilePicker && app.rendered,
+              ),
+            { soft: true, timeout: 3000, label: "画像の選択" },
+          );
+          if (!(picker instanceof FilePicker)) {
+            await window.__setMode(sheet, "play");
+            return { ok: false, detail: `${type}: 押しても画像の選択が開かない` };
+          }
+
+          // 選んだあとの保存まで見る。フォームの送信は本体のコールバックが行う
+          const img = () => foundry.utils.getProperty(actor, "img");
+          const before = img();
+          picker.callback?.(chosen, picker);
+          await picker.close();
+          const saved = await window.__waitFor(() => img() === chosen, {
+            soft: true,
+            label: "画像の保存",
+          });
+          await actor.update({ img: before });
+          await window.__setMode(sheet, "play");
+          if (!saved) return { ok: false, detail: `${type}: 選んだ画像が保存されない` };
+          results.push(type);
+        }
+        return { ok: true, detail: `${results.join("・")} とも、選択が開いて保存される` };
+      },
+      TAG,
+    ),
+  );
+
   await check("npc・kaiのシート本体がスクロールできる", () =>
     assertInPage(
       page,

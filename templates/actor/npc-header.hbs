@@ -2,7 +2,8 @@
     クラス名の `em-npc__` は、ブロック根（.em-npc）をタブ化で失ったあとも変えていない —
     CSSと実機検証のフックを揃えたまま保つほうが、名前の整合より価値がある }}
 <header class="em-npc__header">
-  <img class="em-avatar em-npc__avatar" src="{{document.img}}" data-edit="img" alt="" />
+  <img class="em-avatar em-npc__avatar" src="{{document.img}}" data-edit="img"
+    {{#unless isPlay}}data-action="editImage"{{/unless}} alt="" />
   {{#if isPlay}}
     <h1 class="em-npc__name">{{document.name}}</h1>
   {{else}}
