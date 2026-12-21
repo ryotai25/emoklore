@@ -14,27 +14,12 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       async (tag) => {
         // カードを起こして 攻撃→ダメージ まで進める（ページ側で完結させるため毎回組む）
         const a = window.__actor(`${tag}_char`, "character");
-        const msg = (await a.items.getName(`${tag}_刀`)!.use())!;
-        const id = msg.id!;
-        await window.__waitFor(() => game.messages.get(id), { label: "武器カードの作成" });
-        await window.__cardAction(game.messages.get(id), "rollAttack");
-        await window.__waitFor(() => window.__card(id, "weapon").system.successCount !== null, {
-          soft: true,
-          label: "攻撃判定",
-        });
-        await window.__cardAction(game.messages.get(id), "rollDamage");
-        await window.__waitFor(() => window.__card(id, "weapon").system.damageTotal !== null, {
-          soft: true,
-          label: "ダメージ",
-        });
-        const damage = window.__card(id, "weapon").system.damageTotal!;
+        const { id } = await window.__posted(a.items.getName(`${tag}_刀`)!.use(), "weapon");
+        await window.__rollAttack(id, "weapon");
+        const damage = (await window.__rollDamage(id, "weapon")).system.damageTotal!;
 
         const world = window.__actor(`${tag}_target`, "character");
-        const token = window.__tokenOf(world)!;
-        token.object.setTarget(true, { releaseOthers: true });
-        await window.__waitFor(() => window.__user().targets.size > 0, {
-          label: "ターゲットの設定",
-        });
+        const token = await window.__target(world);
 
         // ちょうど0で止まるHPから撃つ。ダメージが最大HPを超えていても 0 には落ちる
         const max = token.actor.system.resources.hp.max;
@@ -87,11 +72,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         const damage = card.system.damageTotal!;
 
         const world = window.__actor(`${tag}_target`, "character");
-        const token = window.__tokenOf(world)!;
-        token.object.setTarget(true, { releaseOthers: true });
-        await window.__waitFor(() => window.__user().targets.size > 0, {
-          label: "ターゲットの設定",
-        });
+        const token = await window.__target(world);
 
         const max = token.actor.system.resources.hp.max;
         if (damage >= max) {
