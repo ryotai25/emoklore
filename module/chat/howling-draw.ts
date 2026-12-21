@@ -5,27 +5,15 @@
  * （`resolveResonanceTable`）は `utils/howling.ts` にある。
  */
 
-import type { HowlingCategory } from "../config/howling-categories";
 import { systemPath } from "../constants";
 import type { HowlingDrawState } from "../data/messages/howling-draw";
 import type { EmokloreActor } from "../documents/actor";
+import { isItemDocument } from "../utils/documents";
 import { localizeHowlingCategory, type TableResult } from "../utils/howling";
 import { formatSkillRefs } from "../utils/skill";
 import { createCardMessage } from "./message";
 
 const TEMPLATE = systemPath("templates/chat/howling-draw.hbs");
-
-/** 反応アイテムのうち、カードに写すぶんだけ */
-type HowlingReaction = {
-  name?: string;
-  img?: string;
-  type?: string;
-  system?: {
-    category: HowlingCategory;
-    effect: string;
-    recovery: { note: string; skills: Set<string> };
-  };
-};
 
 /**
  * 引いた結果を、カードに焼き込む形へ写す。
@@ -50,11 +38,11 @@ export const buildHowlingDrawState = async (
 
   if (result.type !== "document" || !result.documentUuid) return base;
 
-  const item = (await foundry.utils.fromUuid(result.documentUuid)) as HowlingReaction | null;
+  const item = await foundry.utils.fromUuid(result.documentUuid);
 
   // 反応アイテム以外を指している表もありうる（GMが自分で組むため）。その場合は
   // リンクとして名前だけ出し、適用のボタンは出さない
-  if (item?.type !== "howling" || !item.system) return base;
+  if (!isItemDocument(item) || !item.isHowling()) return base;
 
   return {
     ...base,

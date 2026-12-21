@@ -1,12 +1,12 @@
 import type { EffectChangeData } from "@common/documents/_types.mjs";
 import { systemPath } from "../constants";
-import type { EmokloreItem } from "../documents/item";
+import { isActorDocument } from "../utils/documents";
 import {
   composeModifierKey,
   composeTargetId,
   GLOBAL_TARGET_ID,
+  isModifierAspect,
   MODIFIER_ASPECTS,
-  type ModifierAspect,
   type ModifierCollection,
   parseModifierKey,
   parseTargetId,
@@ -48,10 +48,9 @@ type ChangeRenderContext = {
  * 選択肢に出ないだけで、キーを直接指定する逃げ道（RAW_KEY_TARGET_ID）は残る。
  */
 const buildCustomSkillOptions = (effect: { parent?: unknown }): Option[] => {
-  const parent = effect.parent as { documentName?: string; items?: Iterable<EmokloreItem> };
-  if (parent?.documentName !== "Actor") return [];
+  if (!isActorDocument(effect.parent)) return [];
 
-  return [...(parent.items ?? [])]
+  return [...effect.parent.items]
     .filter((item) => item.isSkill())
     .map((item) => ({
       value: composeTargetId({ kind: "collection", collection: "customSkills", key: item.id! }),
@@ -253,11 +252,11 @@ export class EmokloreActiveEffectConfig extends foundry.applications.sheets.Acti
 
     const parsedTarget = parseTargetId(target.value);
     // 選択肢は自分で作っているので通らないはずだが、通らなければキーを触らない
-    if (!parsedTarget) return;
+    if (!parsedTarget || !isModifierAspect(aspect.value)) return;
 
     key.value = composeModifierKey({
       target: parsedTarget,
-      aspect: aspect.value as ModifierAspect,
+      aspect: aspect.value,
     });
   }
 }
