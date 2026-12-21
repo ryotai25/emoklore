@@ -1,9 +1,9 @@
 // 総合。ここまでの操作でエラーや警告が出ていないかを最後にまとめて見る。
-import { assertInPage } from "../lib/harness.mjs";
+import { assertInPage, type CheckModule } from "../lib/harness.ts";
 
 export const title = "総合";
 
-export async function run({ page, check }) {
+export const run: CheckModule["run"] = async ({ page, check }) => {
   await check("コンソールエラーと警告通知が無い", () =>
     assertInPage(page, () => {
       // 通知で説明のつくものは差し引く。ui.notifications.error() は本体が
@@ -23,4 +23,4 @@ export async function run({ page, check }) {
       };
     }),
   );
-}
+};

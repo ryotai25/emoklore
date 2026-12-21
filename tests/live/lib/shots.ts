@@ -3,13 +3,50 @@
 // **合否を持たない。** 見た目の良し悪しは機械で判定しないので、ここがするのは
 // 「決めた条件で撮って、撮れなかったら落ちる」ところまで。判断は人がPNGを見て行う。
 //
-// ページ側の道具は `window.__shot` にまとめて仕込む（`harness.mjs` の
+// ページ側の道具は `window.__shot` にまとめて仕込む（`harness.ts` の
 // `installPageHelpers` と同じ形）。`page.eval` は関数のソースを送って評価するだけで
 // クロージャを持てないので、寸法などの定数は引数で渡す。
 
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
-import { SHOT_FLAG } from "./config.mjs";
+import type { Page } from "./cdp.ts";
+import { SHOT_FLAG } from "./config.ts";
+import type { ActorOf } from "./harness.ts";
+
+type Rect = { x: number; y: number; width: number; height: number };
+
+/** 撮る対象。`item` があればそのアイテムのシート */
+export type SheetSpec = { actor: string; item?: string };
+
+/** 撮る直前に整える姿 */
+type Layout = {
+  mode?: string;
+  tab?: string;
+  width?: number;
+  height?: number;
+  /** シートの min-width を打ち消す */
+  probe?: boolean | undefined;
+};
+
+/** 見本のアクター。種別はどれでもよい場所と、決まっている場所の両方から引く */
+type SampleKind = "character" | "npc" | "kai";
+
+declare global {
+  interface Window {
+    __shot: {
+      actor: <K extends SampleKind = SampleKind>(name: string, type?: K) => ActorOf<K>;
+      theme: (name: string) => string;
+      open: (spec: SheetSpec) => Promise<string>;
+      close: (spec: SheetSpec) => Promise<boolean>;
+      layout: (
+        spec: SheetSpec,
+        layout: Layout & { tabGroup: string; left: number; top: number },
+      ) => Promise<Rect>;
+      openChat: () => Promise<{ wasExpanded: boolean; width: number }>;
+      cardRect: (messageId: string) => Promise<Rect>;
+    };
+  }
+}
 
 /** 出力の倍率。等倍だと文字の詰まりが読めず、密度の判断に使えない */
 const SCALE = 2;
@@ -26,10 +63,10 @@ const MIN_BYTES = 2000;
 /**
  * ページ側に採取の道具を仕込む。
  *
- * `installPageHelpers`（`harness.mjs`）が先に済んでいる前提で、`__waitFor` と
+ * `installPageHelpers`（`harness.ts`）が先に済んでいる前提で、`__waitFor` と
  * `__setMode` を使う。
  */
-export const installShotHelpers = (page) =>
+export const installShotHelpers = (page: Page) =>
   page.eval((flag) => {
     /**
      * 対象のApplicationを引く。
@@ -40,15 +77,16 @@ export const installShotHelpers = (page) =>
      * **見つからなければ投げる。** 空振りしたまま撮ると、前に撮ったシートが写った
      * PNGが「別の対象のもの」として残り、撮れていないことに気付けない。
      */
-    const findActor = (name) => {
-      const found = game.actors.contents.find(
-        (a) => a.name === name && a.flags?.[flag.scope]?.[flag.key] === true,
+    const findActor = <K extends SampleKind>(name: string, type?: K) => {
+      const found = (game.actors.contents as ActorOf<SampleKind>[]).find(
+        (a) => a.name === name && a.getFlag(flag.scope, flag.key) === true,
       );
       if (!found) throw new Error(`見本のアクターが見つからない: ${name}`);
-      return found;
+      if (type && found.type !== type) throw new Error(`見本の種別が ${type} でない: ${name}`);
+      return found as ActorOf<K>;
     };
 
-    const resolve = ({ actor, item }) => {
+    const resolve = ({ actor, item }: SheetSpec) => {
       const found = findActor(actor);
       if (!item) return found.sheet;
 
@@ -57,13 +95,13 @@ export const installShotHelpers = (page) =>
       return embedded.sheet;
     };
 
-    const rectOf = (el) => {
+    const rectOf = (el: Element): Rect => {
       const { x, y, width, height } = el.getBoundingClientRect();
       return { x, y, width, height };
     };
 
     window.__shot = {
-      /** 見本のアクター。カードを作るシーン（`shot-scenes.mjs`）からも使う */
+      /** 見本のアクター。カードを作るシーン（`shot-scenes.ts`）からも使う */
       actor: findActor,
 
       /** テーマを当てる。body のクラスが入れ替わるので、シートもチャット欄も追従する */
@@ -110,10 +148,16 @@ export const installShotHelpers = (page) =>
         // スタイルシートに勝つので、これで実際の破綻点を観測できる
         sheet.element.style.minWidth = probe ? "0px" : "";
 
-        sheet.setPosition({ width, height, left, top });
+        // 省いた幅と高さは undefined のまま渡す。本体は今の矩形から測り直す
+        sheet.setPosition({
+          width,
+          height,
+          left,
+          top,
+        } as Partial<foundry.applications.types.ApplicationPosition>);
 
         // 幅を変えると中身が折り返して高さが動く。落ち着くまで1フレーム待つ
-        await new Promise((r) => requestAnimationFrame(() => r()));
+        await new Promise<void>((r) => requestAnimationFrame(() => r()));
 
         const rect = rectOf(sheet.element);
         if (rect.width < 1 || rect.height < 1) {
@@ -157,7 +201,7 @@ export const installShotHelpers = (page) =>
         // 有効なワールドでは、ダイスの演出が終わるまでロールのカードが隠される
         const el = await window.__waitFor(
           () => {
-            const card = document.querySelector(
+            const card = document.querySelector<HTMLElement>(
               `#chat .chat-message[data-message-id="${messageId}"]`,
             );
             return card && card.offsetHeight > 0 ? card : null;
@@ -165,7 +209,7 @@ export const installShotHelpers = (page) =>
           { label: `カードの描画 ${messageId}` },
         );
         el.scrollIntoView({ block: "center" });
-        await new Promise((r) => requestAnimationFrame(() => r()));
+        await new Promise<void>((r) => requestAnimationFrame(() => r()));
 
         const rect = rectOf(el);
 
@@ -191,7 +235,7 @@ export const installShotHelpers = (page) =>
   }, SHOT_FLAG);
 
 /** ビューポートからはみ出さない範囲で、矩形を余白ぶん広げる */
-const withBleed = ({ x, y, width, height }) => ({
+const withBleed = ({ x, y, width, height }: Rect) => ({
   x: Math.max(0, x - BLEED),
   y: Math.max(0, y - BLEED),
   width: width + BLEED * 2,
@@ -206,7 +250,7 @@ const withBleed = ({ x, y, width, height }) => ({
  * 返してくるので、バイト数の下限を置いておかないと「何も写っていない」が
  * 「全部撮れた」に化ける。
  */
-const write = async (page, path, rect) => {
+const write = async (page: Page, path: string, rect: Rect) => {
   mkdirSync(dirname(path), { recursive: true });
   const bytes = await page.shot(path, { clip: withBleed(rect) });
   if (bytes < MIN_BYTES) {
@@ -215,16 +259,22 @@ const write = async (page, path, rect) => {
   return bytes;
 };
 
-export const setTheme = (page, theme) => page.eval((name) => window.__shot.theme(name), theme);
+export const setTheme = (page: Page, theme: string) =>
+  page.eval((name) => window.__shot.theme(name), theme);
 
-export const openSheet = (page, spec) => page.eval((s) => window.__shot.open(s), spec);
+export const openSheet = (page: Page, spec: SheetSpec) =>
+  page.eval((s) => window.__shot.open(s), spec);
 
-export const closeSheet = (page, spec) => page.eval((s) => window.__shot.close(s), spec);
+export const closeSheet = (page: Page, spec: SheetSpec) =>
+  page.eval((s) => window.__shot.close(s), spec);
 
-export const openChat = (page) => page.eval(() => window.__shot.openChat());
+export const openChat = (page: Page) => page.eval(() => window.__shot.openChat());
 
 /** シートを整えて撮る。戻り値は実際に写った寸法（要求した幅と違いうる） */
-export const captureSheet = async (page, { spec, path, ...layout }) => {
+export const captureSheet = async (
+  page: Page,
+  { spec, path, ...layout }: Layout & { spec: SheetSpec; path: string },
+) => {
   const rect = await page.eval((s, o) => window.__shot.layout(s, o), spec, {
     tabGroup: "primary",
     ...ORIGIN,
@@ -235,7 +285,10 @@ export const captureSheet = async (page, { spec, path, ...layout }) => {
 };
 
 /** チャットカードを撮る */
-export const captureCard = async (page, { messageId, path }) => {
+export const captureCard = async (
+  page: Page,
+  { messageId, path }: { messageId: string; path: string },
+) => {
   const rect = await page.eval((id) => window.__shot.cardRect(id), messageId);
   await write(page, path, rect);
   return { width: Math.round(rect.width), height: Math.round(rect.height) };

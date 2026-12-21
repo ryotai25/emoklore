@@ -6,7 +6,7 @@
 // 見た目の良し悪しは機械で判定しないので、ここがするのは「決めた条件で撮って、
 // 撮れなかったら落ちる」ところまでになる。
 //
-// 環境（本体・dataPath・ワールド）は `verify:live` と共有する。設定は `lib/config.mjs`、
+// 環境（本体・dataPath・ワールド）は `verify:live` と共有する。設定は `lib/config.ts`、
 // 位置づけは `docs/testing.md` を参照。**CIでは回さない。**
 //
 // フラグ:
@@ -14,18 +14,18 @@
 //   --probe         シートの min-width を打ち消して、下限より狭い姿も撮る
 //   --matrix full   幅の変種もライト／ダークの両方で撮る（既定はライトのみ）
 
-import { closeBrowser, ensureChrome, openPage } from "./lib/cdp.mjs";
-import { ORIGIN, WORLD } from "./lib/config.mjs";
-import { build, joinAsUser, preflight, startFoundry } from "./lib/foundry.mjs";
-import { DICE, installPageHelpers, pinDice } from "./lib/harness.mjs";
+import { closeBrowser, ensureChrome, openPage, type Page } from "./lib/cdp.ts";
+import { ORIGIN, WORLD } from "./lib/config.ts";
+import { build, joinAsUser, preflight, startFoundry } from "./lib/foundry.ts";
+import { DICE, installPageHelpers, messageOf, pinDice } from "./lib/harness.ts";
 import {
   createShotFixtures,
   markShotMessages,
   messageMarker,
   SHOT_NAMES,
   sweepShotFixtures,
-} from "./lib/shot-fixtures.mjs";
-import { createCardScenes } from "./lib/shot-scenes.mjs";
+} from "./lib/shot-fixtures.ts";
+import { createCardScenes } from "./lib/shot-scenes.ts";
 import {
   captureCard,
   captureSheet,
@@ -34,14 +34,14 @@ import {
   openChat,
   openSheet,
   setTheme,
-} from "./lib/shots.mjs";
+} from "./lib/shots.ts";
 
 const args = process.argv.slice(2);
-const flag = (name, fallback) => {
+const flag = (name: string, fallback: string) => {
   const at = args.indexOf(`--${name}`);
   return at === -1 ? fallback : (args[at + 1] ?? fallback);
 };
-const has = (name) => args.includes(`--${name}`);
+const has = (name: string) => args.includes(`--${name}`);
 
 const OUT = `shots/${flag("out", "current")}`;
 const PROBE = has("probe");
@@ -59,9 +59,11 @@ const VIEWPORT = { width: 1440, height: 1600 };
 const CHARACTER_SIZE = { width: 760, height: 710 };
 
 /** 幅の変種。580 は現在の min-width、480 は下限を打ち消したときだけ撮れる */
-const WIDTHS = [580, 1000, ...(PROBE ? [{ width: 480, probe: true }] : [])].map((w) =>
-  typeof w === "number" ? { width: w } : w,
-);
+const WIDTHS: { width: number; probe?: boolean }[] = [
+  { width: 580 },
+  { width: 1000 },
+  ...(PROBE ? [{ width: 480, probe: true }] : []),
+];
 
 const CHARACTER = { actor: SHOT_NAMES.character };
 const TABS = ["skills", "biography", "items", "effects"];
@@ -81,12 +83,16 @@ const OTHER_SHEETS = [
   { name: "item-howling", spec: { actor: CHARACTER.actor, item: SHOT_NAMES.howling } },
 ];
 
-const log = (msg) => console.log(msg);
+const log = (msg: string) => console.log(msg);
 
 let shots = 0;
 
 /** 1枚撮って数える。撮れなかったら `capture` 側が投げる */
-const take = async (theme, name, capture) => {
+const take = async (
+  theme: string,
+  name: string,
+  capture: (path: string) => Promise<{ width: number; height: number }>,
+) => {
   const size = await capture(`${OUT}/${theme}/${name}.png`);
   shots += 1;
   log(`  ${name}  ${size.width}×${size.height}`);
@@ -102,12 +108,14 @@ if (process.env.SKIP_BUILD !== "1") {
 log(`Foundryを起動中… ${ORIGIN}（world=${WORLD}）`);
 const foundryProc = await startFoundry();
 
-let page;
-let failure;
+// 後始末が見る。採取のあいだは try の中の page を使う
+let opened: Page | undefined;
+let failed = false;
 
 try {
   await ensureChrome();
-  page = await openPage();
+  const page = await openPage();
+  opened = page;
 
   const who = await joinAsUser(page);
   log(`${who} でログインした`);
@@ -200,24 +208,24 @@ try {
     }
   }
 } catch (error) {
-  failure = error;
-  console.error(`\n採取が中断した: ${error.message}`);
+  failed = true;
+  console.error(`\n採取が中断した: ${messageOf(error)}`);
 } finally {
-  if (page) {
+  if (opened) {
     try {
-      const removed = await sweepShotFixtures(page);
+      const removed = await sweepShotFixtures(opened);
       log(`\n見本データを削除: ${removed.join(", ") || "なし"}`);
     } catch (error) {
-      console.error(`見本データの後始末に失敗した（手で消すこと）: ${error.message}`);
+      console.error(`見本データの後始末に失敗した（手で消すこと）: ${messageOf(error)}`);
     }
-    page.close();
+    opened.close();
   }
   await closeBrowser();
   foundryProc.kill();
 }
 
 log(`\n${"─".repeat(60)}`);
-if (failure) {
+if (failed) {
   console.error(`採取 NG: ${shots}枚まで撮って中断した`);
   process.exit(1);
 }

@@ -2,12 +2,21 @@
 //
 // statusEffects は本体既定を丸ごと置き換えている。duration のスキーマは {value, units} で、
 // rounds/turns の直指定は無い。
-import { TAG } from "../lib/config.mjs";
-import { assertInPage } from "../lib/harness.mjs";
+import { TAG } from "../lib/config.ts";
+import { assertInPage, type CheckModule } from "../lib/harness.ts";
 
 export const title = "効果";
 
-export async function run({ page, check }) {
+/** 保存されていないことを確かめる項目。無いのが正しいので、すべて省略できる形で受ける */
+type StoredSystem = {
+  mod?: unknown;
+  initiative?: unknown;
+  characteristics?: { physical?: { mod?: unknown } };
+  skills?: { search?: { mod?: unknown } };
+  resources?: { hp?: { max?: unknown } };
+};
+
+export const run: CheckModule["run"] = async ({ page, check }) => {
   await check("状態異常がエモクロアのものに置き換わっている", () =>
     assertInPage(page, () => {
       const expected = [
@@ -43,7 +52,7 @@ export async function run({ page, check }) {
         ok: problems.length === 0,
         detail:
           problems.length === 0
-            ? `${expected.length}件（${expected.map((id) => game.i18n.localize(CONFIG.statusEffects[id].name)).join("・")}）`
+            ? `${expected.length}件（${expected.map((id) => game.i18n.localize(CONFIG.statusEffects[id]!.name!)).join("・")}）`
             : problems.join(" / "),
       };
     }),
@@ -53,7 +62,7 @@ export async function run({ page, check }) {
     assertInPage(page, () => {
       // DEFEATED は明示的に "dead" へ向けている。残りは本体既定のままなので、
       // 置き換えで参照先が消えたものは「使わない」ことがはっきりしていればよい
-      const defeated = CONFIG.specialStatusEffects.DEFEATED;
+      const defeated = CONFIG.specialStatusEffects.DEFEATED!;
       const ok = !!CONFIG.statusEffects[defeated];
       const dangling = Object.entries(CONFIG.specialStatusEffects)
         .filter(([, id]) => !CONFIG.statusEffects[id])
@@ -71,7 +80,7 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const a = game.actors.getName(`${tag}_char`);
+        const a = window.__actor(`${tag}_char`, "character");
         await a.toggleStatusEffect("unconscious");
         const on = a.statuses.has("unconscious");
         await a.toggleStatusEffect("unconscious");
@@ -89,8 +98,10 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const a = game.actors.getName(`${tag}_char`);
-        const el = a.sheet.element.querySelector("[data-roll-type=skill][data-skill=search]");
+        const a = window.__actor(`${tag}_char`, "character");
+        const el = a.sheet.element.querySelector<HTMLElement>(
+          "[data-roll-type=skill][data-skill=search]",
+        );
         if (!el) return { ok: false, detail: "〈検索〉の判定ボタンが無い" };
 
         // 目標値もダイス数も他の検証で動くので、絶対値ではなく前後の差で見る
@@ -101,9 +112,9 @@ export async function run({ page, check }) {
             soft: true,
             label: "技能判定",
           });
-          return game.messages.contents.at(-1)?.rolls?.[0]?.formula ?? "";
+          return window.__messages().at(-1)?.rolls?.[0]?.formula ?? "";
         };
-        const parse = (formula) => {
+        const parse = (formula: string) => {
           const m = /^(\d+)d10em<=(-?\d+)/.exec(formula);
           return m ? { dice: Number(m[1]), target: Number(m[2]) } : null;
         };
@@ -121,7 +132,7 @@ export async function run({ page, check }) {
           },
         ]);
         const modified = await rollOnce();
-        await effect.delete();
+        await effect!.delete();
 
         const b = parse(baseline);
         const m = parse(modified);
@@ -139,9 +150,9 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const a = game.actors.getName(`${tag}_char`);
+        const a = window.__actor(`${tag}_char`, "character");
         // persisted: false なので _source には出ない。スキーマには在るので効果は乗る
-        const source = a._source.system;
+        const source = (a._source as { system: StoredSystem }).system;
         const stored = [
           source.mod !== undefined && "mod",
           source.characteristics?.physical?.mod !== undefined && "characteristics.physical.mod",
@@ -159,7 +170,7 @@ export async function run({ page, check }) {
           },
         ]);
         const applied = a.system.mod.target;
-        await effect.delete();
+        await effect!.delete();
         const cleared = a.system.mod.target;
 
         const ok = stored.length === 0 && applied === -2 && cleared === 0;
@@ -178,10 +189,10 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const a = game.actors.getName(`${tag}_char`);
+        const a = window.__actor(`${tag}_char`, "character");
         const base = a.system.initiative;
 
-        const apply = async (phase) => {
+        const apply = async (phase: string) => {
           const [effect] = await a.createEmbeddedDocuments("ActiveEffect", [
             {
               name: `${tag}_${phase}`,
@@ -189,7 +200,7 @@ export async function run({ page, check }) {
             },
           ]);
           const got = a.system.initiative;
-          await effect.delete();
+          await effect!.delete();
           return got;
         };
 
@@ -213,7 +224,7 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const a = game.actors.getName(`${tag}_char`);
+        const a = window.__actor(`${tag}_char`, "character");
         const level = a.system.skills.search.level;
         if (!level) return { ok: false, detail: "〈検索〉のレベルが0で、0との区別が付かない" };
 
@@ -234,7 +245,7 @@ export async function run({ page, check }) {
           },
         ]);
         const got = a.system.mod.bonus;
-        await effect.delete();
+        await effect!.delete();
 
         const ok = got === level * 2;
         return {
@@ -252,7 +263,7 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const a = game.actors.getName(`${tag}_char`);
+        const a = window.__actor(`${tag}_char`, "character");
         // 能力値は1〜6、技能レベルは0〜3。スキーマにあるフィールドへの効果は
         // DataField 経由で clean を通るので、はみ出しても捨てられずクランプされる。
         // docs/active-effect.md がこの挙動を前提に書いてある
@@ -281,7 +292,7 @@ export async function run({ page, check }) {
         const clamped = a.system.characteristics.physical.value;
         // mod には範囲を付けていないので、そちらは素通しで足される
         const unbounded = a.system.characteristics.physical.mod.bonus;
-        await effect.delete();
+        await effect!.delete();
 
         const ok = clamped === 6 && unbounded === 99;
         return {
@@ -301,12 +312,12 @@ export async function run({ page, check }) {
       async (tag) => {
         // 登録表ではなく、実際に効果が開くシートを見る。
         // getSheetClassesForSubType が返すのは id とラベルで、クラスではない
-        const a = game.actors.getName(`${tag}_char`);
+        const a = window.__actor(`${tag}_char`, "character");
         const [effect] = await a.createEmbeddedDocuments("ActiveEffect", [
           { name: `${tag}_sheet`, system: { changes: [] } },
         ]);
-        const name = effect.sheet?.constructor?.name;
-        await effect.delete();
+        const name = effect!.sheet?.constructor?.name;
+        await effect!.delete();
 
         const ok = name === "EmokloreActiveEffectConfig";
         return { ok, detail: ok ? name : `使われたシート=${name}` };
@@ -319,7 +330,7 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const a = game.actors.getName(`${tag}_char`);
+        const a = window.__actor(`${tag}_char`, "character");
         const [effect] = await a.createEmbeddedDocuments("ActiveEffect", [
           {
             name: `${tag}_sheet`,
@@ -336,14 +347,14 @@ export async function run({ page, check }) {
           },
         ]);
         try {
-          await effect.sheet.render(true);
-          await window.__waitFor(() => effect.sheet.element?.querySelector("[data-change-row]"), {
+          await effect!.sheet.render(true);
+          await window.__waitFor(() => effect!.sheet.element?.querySelector("[data-change-row]"), {
             label: "変更行の描画",
           });
-          const row = effect.sheet.element.querySelector("[data-change-row]");
-          const target = row.querySelector("[data-change-key-part=target]");
-          const aspect = row.querySelector("[data-change-key-part=aspect]");
-          const raw = row.querySelector("[data-change-key-part=raw]");
+          const row = effect!.sheet.element.querySelector("[data-change-row]")!;
+          const target = row.querySelector<HTMLInputElement>("[data-change-key-part=target]");
+          const aspect = row.querySelector<HTMLInputElement>("[data-change-key-part=aspect]");
+          const raw = row.querySelector<HTMLElement>("[data-change-key-part=raw]");
           const phase = row.querySelector("[name$='.phase']");
 
           const ok =
@@ -360,8 +371,8 @@ export async function run({ page, check }) {
               : `対象=${target?.value} 修正先=${aspect?.value} 生入力hidden=${raw?.hidden} 段階=${phase?.tagName}`,
           };
         } finally {
-          await effect.sheet.close();
-          await effect.delete();
+          await effect!.sheet.close();
+          await effect!.delete();
         }
       },
       TAG,
@@ -372,7 +383,7 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const a = game.actors.getName(`${tag}_char`);
+        const a = window.__actor(`${tag}_char`, "character");
         const [effect] = await a.createEmbeddedDocuments("ActiveEffect", [
           {
             name: `${tag}_sheet`,
@@ -382,14 +393,14 @@ export async function run({ page, check }) {
           },
         ]);
         try {
-          await effect.sheet.render(true);
-          await window.__waitFor(() => effect.sheet.element?.querySelector("[data-change-row]"), {
+          await effect!.sheet.render(true);
+          await window.__waitFor(() => effect!.sheet.element?.querySelector("[data-change-row]"), {
             label: "変更行の描画",
           });
-          const row = effect.sheet.element.querySelector("[data-change-row]");
-          const target = row.querySelector("[data-change-key-part=target]");
-          const aspect = row.querySelector("[data-change-key-part=aspect]");
-          const key = row.querySelector("[data-change-key]");
+          const row = effect!.sheet.element.querySelector("[data-change-row]")!;
+          const target = row.querySelector<HTMLInputElement>("[data-change-key-part=target]")!;
+          const aspect = row.querySelector<HTMLInputElement>("[data-change-key-part=aspect]")!;
+          const key = row.querySelector<HTMLInputElement>("[data-change-key]")!;
 
           const before = key.value;
           target.value = "skills.search";
@@ -401,7 +412,7 @@ export async function run({ page, check }) {
           // 生入力へ倒したら、そちらの値がそのままキーになる
           target.value = "__raw";
           target.dispatchEvent(new Event("change", { bubbles: true }));
-          const rawInput = row.querySelector("[data-change-key-part=raw]");
+          const rawInput = row.querySelector<HTMLInputElement>("[data-change-key-part=raw]")!;
           rawInput.value = "system.initiative";
           rawInput.dispatchEvent(new Event("change", { bubbles: true }));
           const rawKey = key.value;
@@ -419,8 +430,8 @@ export async function run({ page, check }) {
               : `前=${before} 後=${after} 生=${rawKey} hidden=${rawInput.hidden}`,
           };
         } finally {
-          await effect.sheet.close();
-          await effect.delete();
+          await effect!.sheet.close();
+          await effect!.delete();
         }
       },
       TAG,
@@ -431,30 +442,30 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const a = game.actors.getName(`${tag}_char`);
+        const a = window.__actor(`${tag}_char`, "character");
         const [effect] = await a.createEmbeddedDocuments("ActiveEffect", [
           { name: `${tag}_sheet`, system: { changes: [] } },
         ]);
         try {
-          await effect.sheet.render(true);
+          await effect!.sheet.render(true);
           await window.__waitFor(
-            () => effect.sheet.element?.querySelector("[data-action=addChange]"),
+            () => effect!.sheet.element?.querySelector("[data-action=addChange]"),
             {
               label: "変更タブの描画",
             },
           );
           // 本体の #onAddChange は key が空の行を足す。空を「読み取れないキー」と
           // 同じ扱いにすると、行を足すたびに生入力が出てしまう
-          effect.sheet.element.querySelector("[data-action=addChange]").click();
-          await window.__waitFor(() => effect.sheet.element?.querySelector("[data-change-row]"), {
+          effect!.sheet.element.querySelector<HTMLElement>("[data-action=addChange]")!.click();
+          await window.__waitFor(() => effect!.sheet.element?.querySelector("[data-change-row]"), {
             label: "追加した変更行",
           });
 
-          const row = effect.sheet.element.querySelector("[data-change-row]");
-          const target = row.querySelector("[data-change-key-part=target]");
-          const raw = row.querySelector("[data-change-key-part=raw]");
-          const aspect = row.querySelector("[data-change-key-part=aspect]");
-          const key = row.querySelector("[data-change-key]");
+          const row = effect!.sheet.element.querySelector("[data-change-row]")!;
+          const target = row.querySelector<HTMLInputElement>("[data-change-key-part=target]");
+          const raw = row.querySelector<HTMLElement>("[data-change-key-part=raw]");
+          const aspect = row.querySelector<HTMLElement>("[data-change-key-part=aspect]");
+          const key = row.querySelector<HTMLInputElement>("[data-change-key]");
 
           const ok =
             target?.value === "" &&
@@ -469,8 +480,8 @@ export async function run({ page, check }) {
               : `対象=${target?.value} 生入力hidden=${raw?.hidden} 修正先hidden=${aspect?.hidden} キー=${key?.value}`,
           };
         } finally {
-          await effect.sheet.close();
-          await effect.delete();
+          await effect!.sheet.close();
+          await effect!.delete();
         }
       },
       TAG,
@@ -481,7 +492,7 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const a = game.actors.getName(`${tag}_char`);
+        const a = window.__actor(`${tag}_char`, "character");
         const [effect] = await a.createEmbeddedDocuments("ActiveEffect", [
           {
             name: `${tag}_sheet`,
@@ -491,14 +502,14 @@ export async function run({ page, check }) {
           },
         ]);
         try {
-          await effect.sheet.render(true);
-          await window.__waitFor(() => effect.sheet.element?.querySelector("[data-change-row]"), {
+          await effect!.sheet.render(true);
+          await window.__waitFor(() => effect!.sheet.element?.querySelector("[data-change-row]"), {
             label: "変更行の描画",
           });
-          const row = effect.sheet.element.querySelector("[data-change-row]");
-          const target = row.querySelector("[data-change-key-part=target]");
-          const raw = row.querySelector("[data-change-key-part=raw]");
-          const aspect = row.querySelector("[data-change-key-part=aspect]");
+          const row = effect!.sheet.element.querySelector("[data-change-row]")!;
+          const target = row.querySelector<HTMLInputElement>("[data-change-key-part=target]");
+          const raw = row.querySelector<HTMLInputElement>("[data-change-key-part=raw]");
+          const aspect = row.querySelector<HTMLElement>("[data-change-key-part=aspect]");
 
           // ここを塞ぐと、載っている有効な効果が編集できなくなる
           const ok =
@@ -514,8 +525,8 @@ export async function run({ page, check }) {
               : `対象=${target?.value} 生入力=${raw?.value} hidden=${raw?.hidden}`,
           };
         } finally {
-          await effect.sheet.close();
-          await effect.delete();
+          await effect!.sheet.close();
+          await effect!.delete();
         }
       },
       TAG,
@@ -526,10 +537,10 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const a = game.actors.getName(`${tag}_char`);
+        const a = window.__actor(`${tag}_char`, "character");
         // 作成は組み立ての操作なので編集モードにしか出ない
         await window.__setMode(a.sheet, "edit");
-        const el = a.sheet.element.querySelector(
+        const el = a.sheet.element.querySelector<HTMLElement>(
           "[data-effect-type=temporary] [data-action=createDoc][data-document-class=ActiveEffect]",
         );
         if (!el) {
@@ -559,4 +570,4 @@ export async function run({ page, check }) {
       TAG,
     ),
   );
-}
+};

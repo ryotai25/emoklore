@@ -7,46 +7,53 @@
 //   npm run verify:live
 //
 // **CIでは回さない。** FoundryVTT本体（要ライセンス）とChromeがローカルに要るため。
-// 設定は lib/config.mjs、規約は docs/testing.md を参照。
+// 設定は lib/config.ts、規約は docs/testing.md を参照。
 //
 // 検証を足すときは checks/ にファイルを1つ作って CHECK_FILES に並べる。
 // 並べ忘れたファイルは黙って回らない事故になるので、着手前に突き合わせて落とす。
 
 import { readdirSync } from "node:fs";
-import { closeBrowser, ensureChrome, openPage } from "./lib/cdp.mjs";
-import { ORIGIN, WORLD } from "./lib/config.mjs";
-import { createFixtures, removeFixtures } from "./lib/fixtures.mjs";
-import { build, joinAsUser, preflight, startFoundry } from "./lib/foundry.mjs";
-import { createRunner, DICE, installPageHelpers, pinDice } from "./lib/harness.mjs";
+import { closeBrowser, ensureChrome, openPage, type Page } from "./lib/cdp.ts";
+import { ORIGIN, WORLD } from "./lib/config.ts";
+import { createFixtures, removeFixtures } from "./lib/fixtures.ts";
+import { build, joinAsUser, preflight, startFoundry } from "./lib/foundry.ts";
+import {
+  type CheckModule,
+  createRunner,
+  DICE,
+  installPageHelpers,
+  messageOf,
+  pinDice,
+} from "./lib/harness.ts";
 
 // 並び順に意味がある。土台（登録・スキーマ）から先に見て、
 // 総合（エラーの有無）は全部触ったあとで見る
 const CHECK_FILES = [
-  "registration.mjs",
-  "schema.mjs",
-  "character-sheet.mjs",
-  "skill-roll.mjs",
-  "skill-request.mjs",
-  "custom-skill.mjs",
-  "weapon.mjs",
-  "npc-kai.mjs",
-  "emotion-picker.mjs",
-  "emotion-match.mjs",
-  "resonance-request.mjs",
-  "boundary.mjs",
-  "armor.mjs",
-  "howling.mjs",
-  "active-effect.mjs",
-  "skill-mod-display.mjs",
-  "combat.mjs",
-  "import.mjs",
-  "automation.mjs",
-  "console.mjs",
+  "registration.ts",
+  "schema.ts",
+  "character-sheet.ts",
+  "skill-roll.ts",
+  "skill-request.ts",
+  "custom-skill.ts",
+  "weapon.ts",
+  "npc-kai.ts",
+  "emotion-picker.ts",
+  "emotion-match.ts",
+  "resonance-request.ts",
+  "boundary.ts",
+  "armor.ts",
+  "howling.ts",
+  "active-effect.ts",
+  "skill-mod-display.ts",
+  "combat.ts",
+  "import.ts",
+  "automation.ts",
+  "console.ts",
 ];
 
 const present = readdirSync(new URL("./checks/", import.meta.url))
   .map(String)
-  .filter((file) => file.endsWith(".mjs"));
+  .filter((file) => file.endsWith(".ts"));
 const unregistered = present.filter((file) => !CHECK_FILES.includes(file));
 const notFound = CHECK_FILES.filter((file) => !present.includes(file));
 if (unregistered.length + notFound.length > 0) {
@@ -59,9 +66,11 @@ if (unregistered.length + notFound.length > 0) {
   process.exit(1);
 }
 
-const CHECKS = await Promise.all(CHECK_FILES.map((file) => import(`./checks/${file}`)));
+const CHECKS: CheckModule[] = await Promise.all(
+  CHECK_FILES.map((file) => import(`./checks/${file}`)),
+);
 
-const log = (msg) => console.log(msg);
+const log = (msg: string) => console.log(msg);
 
 preflight();
 
@@ -74,7 +83,7 @@ log(`Foundryを起動中… ${ORIGIN}（world=${WORLD}）`);
 const foundryProc = await startFoundry();
 
 const { check, results } = createRunner({ log });
-let page;
+let page: Page | undefined;
 
 try {
   await ensureChrome();
@@ -96,14 +105,16 @@ try {
 } catch (error) {
   // 途中で落ちた場合、通ったぶんだけ報告したうえで失敗として終わる。
   // 「チェックが1件も走らなかった」を成功と見分けられなくしない
-  results.push({ name: "検証の実行", ok: false, error: error.message });
-  console.error(`\n検証が中断した: ${error.message}`);
+  results.push({ name: "検証の実行", ok: false, error: messageOf(error) });
+  console.error(`\n検証が中断した: ${messageOf(error)}`);
 } finally {
   if (page) {
     // ゲームに入る前に落ちた場合、検証データはまだ1件も作られていない。removeFixtures は
     // game を読むので必ず失敗するが、消すものが無いので「手で消すこと」は誤報になる。
     // 入れたかどうかで分ける
-    const joined = await page.eval(() => globalThis.game?.ready === true).catch(() => false);
+    const joined = await page
+      .eval(() => typeof game !== "undefined" && game?.ready === true)
+      .catch(() => false);
     if (!joined) {
       log("\nゲームに入れていないので検証データは作られていない（後始末なし）");
     } else {
@@ -111,7 +122,7 @@ try {
         const removed = await removeFixtures(page);
         log(`\n検証用データを削除: ${removed.join(", ") || "なし"}`);
       } catch (error) {
-        console.error(`検証用データの後始末に失敗した（手で消すこと）: ${error.message}`);
+        console.error(`検証用データの後始末に失敗した（手で消すこと）: ${messageOf(error)}`);
       }
     }
     page.close();

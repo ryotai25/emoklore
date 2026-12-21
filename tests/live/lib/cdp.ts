@@ -1,7 +1,7 @@
 // 最小のChrome DevTools Protocolドライバ（依存なし。Node 22+ の標準WebSocketを使う）。
 //
 // モジュールとしても、CLIとしても使える。
-//   node tests/live/lib/cdp.mjs nav <url> | eval <式> | shot <ファイル> | kill
+//   node tests/live/lib/cdp.ts nav <url> | eval <式> | shot <ファイル> | kill
 //
 // 環境変数:
 //   CHROME_BIN … Chromeの実行ファイル。未指定なら既知のパスを順に探す
@@ -21,7 +21,7 @@ const CHROME_CANDIDATES = [
   "/usr/bin/google-chrome",
   "/usr/bin/chromium",
   "/usr/bin/chromium-browser",
-].filter(Boolean);
+].filter((path): path is string => !!path);
 
 const findChrome = () => {
   const found = CHROME_CANDIDATES.find((path) => existsSync(path));
@@ -33,7 +33,7 @@ const findChrome = () => {
   return found;
 };
 
-const debuggerUp = async (port) => {
+const debuggerUp = async (port: number) => {
   try {
     await fetch(`http://127.0.0.1:${port}/json/version`);
     return true;
@@ -43,7 +43,13 @@ const debuggerUp = async (port) => {
 };
 
 /** ヘッドレスChromeを起動する。すでに上がっていれば何もしない */
-export async function ensureChrome({ port = CDP_PORT, userDataDir } = {}) {
+export async function ensureChrome({
+  port = CDP_PORT,
+  userDataDir,
+}: {
+  port?: number;
+  userDataDir?: string;
+} = {}) {
   if (await debuggerUp(port)) return false;
 
   spawn(
@@ -67,70 +73,108 @@ export async function ensureChrome({ port = CDP_PORT, userDataDir } = {}) {
   throw new Error(`Chromeのデバッガがポート${port}で起動しなかった`);
 }
 
-const rpc = async (wsUrl) => {
+/** 使っているCDPのメソッドと、その応答のうち読む分 */
+type CdpResults = {
+  "Browser.close": unknown;
+  "Emulation.clearDeviceMetricsOverride": unknown;
+  "Emulation.setDeviceMetricsOverride": unknown;
+  "Page.captureScreenshot": { data: string };
+  "Page.enable": unknown;
+  "Page.navigate": unknown;
+  "Runtime.evaluate": {
+    result: { value?: unknown };
+    exceptionDetails?: { text?: string; exception?: { description?: string } };
+  };
+};
+
+type Pending = { res: (result: unknown) => void; rej: (error: Error) => void };
+
+const rpc = async (wsUrl: string) => {
   const ws = new WebSocket(wsUrl);
-  await new Promise((res, rej) => {
-    ws.onopen = res;
+  await new Promise<void>((res, rej) => {
+    ws.onopen = () => res();
     ws.onerror = () => rej(new Error(`CDPに接続できない: ${wsUrl}`));
   });
 
   let id = 0;
-  const pending = new Map();
+  const pending = new Map<number, Pending>();
   ws.onmessage = (e) => {
     const msg = JSON.parse(e.data);
-    if (!msg.id || !pending.has(msg.id)) return;
-    const { res, rej } = pending.get(msg.id);
+    const waiting = pending.get(msg.id);
+    if (!waiting) return;
+    const { res, rej } = waiting;
     pending.delete(msg.id);
     if (msg.error) rej(new Error(msg.error.message));
     else res(msg.result);
   };
 
   return {
-    send: (method, params = {}) =>
-      new Promise((res, rej) => {
+    send: <M extends keyof CdpResults>(method: M, params: Record<string, unknown> = {}) =>
+      new Promise<CdpResults[M]>((res, rej) => {
         ws.send(JSON.stringify({ id: ++id, method, params }));
-        pending.set(id, { res, rej });
+        // 応答の形はメソッドごとにCDPが決める。ここだけで名乗る
+        pending.set(id, { res: (result) => res(result as CdpResults[M]), rej });
       }),
     close: () => ws.close(),
   };
 };
+
+/** 切り出す矩形。`scale` を上げると出力の解像度が上がる */
+export type Clip = { x: number; y: number; width: number; height: number; scale?: number };
+
+export type Page = Awaited<ReturnType<typeof openPage>>;
 
 /**
  * ページを1つ掴んで操作する口を返す。
  *
  * `eval` は関数を渡せる。文字列を組み立てるより読みやすく、引数はJSONで渡る。
  * ページ側で例外が出たら**必ず投げる**（黙って undefined を返さない）。
+ *
+ * 関数は `toString()` で送る。Nodeの型剥がしは注釈を空白に置き換えるだけなので、
+ * 送られるのは型の消えたJSになる
  */
 export async function openPage({ port = CDP_PORT } = {}) {
-  const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+  const list: { type: string; webSocketDebuggerUrl: string }[] = await (
+    await fetch(`http://127.0.0.1:${port}/json/list`)
+  ).json();
   const page = list.find((p) => p.type === "page");
   if (!page) throw new Error("操作できるページが無い");
 
   const { send, close } = await rpc(page.webSocketDebuggerUrl);
 
+  async function evaluate<A extends unknown[], R>(
+    fn: (...args: A) => R,
+    ...args: A
+  ): Promise<Awaited<R>>;
+  async function evaluate(expression: string): Promise<unknown>;
+  async function evaluate(
+    fnOrExpr: string | ((...args: never[]) => unknown),
+    ...args: unknown[]
+  ): Promise<unknown> {
+    const expression =
+      typeof fnOrExpr === "function"
+        ? `(${fnOrExpr})(${args.map((a) => JSON.stringify(a)).join(",")})`
+        : fnOrExpr;
+
+    const r = await send("Runtime.evaluate", {
+      expression,
+      awaitPromise: true,
+      returnByValue: true,
+    });
+    if (r.exceptionDetails) {
+      const d = r.exceptionDetails;
+      throw new Error(d.exception?.description ?? d.text ?? JSON.stringify(d));
+    }
+    return r.result.value;
+  }
+
   return {
-    async nav(url, { settle = 1500 } = {}) {
+    eval: evaluate,
+
+    async nav(url: string, { settle = 1500 } = {}) {
       await send("Page.enable");
       await send("Page.navigate", { url });
       await new Promise((r) => setTimeout(r, settle));
-    },
-
-    async eval(fnOrExpr, ...args) {
-      const expression =
-        typeof fnOrExpr === "function"
-          ? `(${fnOrExpr})(${args.map((a) => JSON.stringify(a)).join(",")})`
-          : fnOrExpr;
-
-      const r = await send("Runtime.evaluate", {
-        expression,
-        awaitPromise: true,
-        returnByValue: true,
-      });
-      if (r.exceptionDetails) {
-        const d = r.exceptionDetails;
-        throw new Error(d.exception?.description ?? d.text ?? JSON.stringify(d));
-      }
-      return r.result.value;
     },
 
     /**
@@ -140,7 +184,7 @@ export async function openPage({ port = CDP_PORT } = {}) {
      * 枠のぶんだけ実際の表示領域は小さくなるので、高さが要る撮影ではこちらで決める。
      * `null` を渡すと元に戻る。
      */
-    async viewport(size) {
+    async viewport(size: { width: number; height: number; scale?: number } | null) {
       if (!size) return send("Emulation.clearDeviceMetricsOverride");
       const { width, height, scale = 1 } = size;
       return send("Emulation.setDeviceMetricsOverride", {
@@ -158,7 +202,7 @@ export async function openPage({ port = CDP_PORT } = {}) {
      * Foundryの画面は body がスクロールしないので、文書座標と一致する）。`scale` を上げると
      * 出力の解像度が上がり、文字の詰まりを読めるようになる。
      */
-    async shot(path, { clip } = {}) {
+    async shot(path: string, { clip }: { clip?: Clip } = {}) {
       const r = await send("Page.captureScreenshot", {
         format: "png",
         ...(clip ? { clip: { scale: 1, ...clip } } : {}),
@@ -175,7 +219,7 @@ export async function openPage({ port = CDP_PORT } = {}) {
 /** ブラウザごと終了させる。CDPはpidを教えてくれないのでBrowser.closeを使う */
 export async function closeBrowser({ port = CDP_PORT } = {}) {
   if (!(await debuggerUp(port))) return;
-  const { webSocketDebuggerUrl } = await (
+  const { webSocketDebuggerUrl }: { webSocketDebuggerUrl: string } = await (
     await fetch(`http://127.0.0.1:${port}/json/version`)
   ).json();
   const { send, close } = await rpc(webSocketDebuggerUrl);
@@ -197,17 +241,17 @@ if (import.meta.filename === process.argv[1]) {
   } else {
     await ensureChrome();
     const page = await openPage();
-    if (cmd === "nav") {
+    if (cmd === "nav" && arg !== undefined) {
       await page.nav(arg);
       console.log("OK nav", arg);
-    } else if (cmd === "eval") {
+    } else if (cmd === "eval" && arg !== undefined) {
       console.log(JSON.stringify(await page.eval(arg)));
     } else if (cmd === "shot") {
       await page.shot(arg ?? "shot.png");
       console.log("OK shot", arg);
     } else {
       console.error(
-        "使い方: node tests/live/lib/cdp.mjs nav <url> | eval <式> | shot <ファイル> | kill",
+        "使い方: node tests/live/lib/cdp.ts nav <url> | eval <式> | shot <ファイル> | kill",
       );
       process.exitCode = 1;
     }

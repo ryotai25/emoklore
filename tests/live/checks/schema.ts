@@ -1,17 +1,27 @@
 // スキーマの中身。CONFIG.EMOKLORE と保存データが対応しているかを見る。
-import { TAG } from "../lib/config.mjs";
-import { assertInPage } from "../lib/harness.mjs";
+import { TAG } from "../lib/config.ts";
+import { assertInPage, type CheckModule } from "../lib/harness.ts";
 
 export const title = "スキーマ";
 
-export async function run({ page, check }) {
+/** 欠けがないかを確かめる側なので、項目はどれも無いかもしれない形で受ける */
+type SavedEntry = {
+  level?: number;
+  characteristic?: string;
+  mod?: { bonus?: number; success?: number; target?: number };
+  target?: number;
+  specialization?: string;
+};
+type SavedEntries = Record<string, SavedEntry | undefined>;
+
+export const run: CheckModule["run"] = async ({ page, check }) => {
   await check("スキーマのキーが CONFIG と一致する", () =>
     assertInPage(
       page,
       (tag) => {
-        const s = game.actors.getName(`${tag}_char`).system;
-        const diffs = [];
-        const compare = (label, config, saved) => {
+        const s = window.__actor(`${tag}_char`, "character").system;
+        const diffs: string[] = [];
+        const compare = (label: string, config: object, saved: object) => {
           const a = Object.keys(config).sort();
           const b = Object.keys(saved).sort();
           if (a.join() !== b.join()) {
@@ -40,22 +50,22 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       (tag) => {
-        const s = game.actors.getName(`${tag}_char`).system;
+        const s = window.__actor(`${tag}_char`, "character").system;
         const chcKeys = Object.keys(CONFIG.EMOKLORE.characteristics);
         const groupKeys = Object.keys(CONFIG.EMOKLORE.skillGroups);
         const bad = [];
 
         for (const [key, config] of Object.entries(CONFIG.EMOKLORE.skills)) {
-          const entry = s.skills[key];
-          for (const field of ["level", "characteristic", "mod", "target"]) {
+          const entry = (s.skills as SavedEntries)[key];
+          for (const field of ["level", "characteristic", "mod", "target"] as const) {
             if (entry?.[field] === undefined) bad.push(`skills.${key}.${field}`);
           }
-          for (const m of ["bonus", "success", "target"]) {
+          for (const m of ["bonus", "success", "target"] as const) {
             if (entry?.mod?.[m] === undefined) bad.push(`skills.${key}.mod.${m}`);
           }
           // 保存された能力値キーと、CONFIG側が指す技能グループの両方が実在するか。
           // 表と表のあいだの参照は型で締めてあるが、保存データは型を裏切りうる
-          if (!chcKeys.includes(entry?.characteristic)) {
+          if (!chcKeys.includes(String(entry?.characteristic))) {
             bad.push(`skills.${key}.characteristic=${entry?.characteristic}`);
           }
           if (!groupKeys.includes(config.group)) bad.push(`skills.${key}.group=${config.group}`);
@@ -65,8 +75,8 @@ export async function run({ page, check }) {
         }
 
         for (const [key, config] of Object.entries(CONFIG.EMOKLORE.baseSkills)) {
-          const entry = s.baseSkills[key];
-          for (const field of ["level", "characteristic", "mod", "target"]) {
+          const entry = (s.baseSkills as SavedEntries)[key];
+          for (const field of ["level", "characteristic", "mod", "target"] as const) {
             if (entry?.[field] === undefined) bad.push(`baseSkills.${key}.${field}`);
           }
           if (!groupKeys.includes(config.group)) {
@@ -87,7 +97,7 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const a = game.actors.getName(`${tag}_char`);
+        const a = window.__actor(`${tag}_char`, "character");
         await a.update({ "system.characteristics.physical.value": 2 });
         const low = { hp: a.system.resources.hp.max, init: a.system.initiative };
         await a.update({ "system.characteristics.physical.value": 5 });
@@ -115,7 +125,7 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const a = game.actors.getName(`${tag}_char`);
+        const a = window.__actor(`${tag}_char`, "character");
         const max = a.system.resources.hp.max;
         await a.update({ "system.resources.hp.value": max + 50 });
         const clamped = a.system.resources.hp.value;
@@ -128,4 +138,4 @@ export async function run({ page, check }) {
       TAG,
     ),
   );
-}
+};

@@ -3,8 +3,8 @@
 //
 // 回復判定の技能を「経路:キー」で持つ形が保存・choices・表示の3方向で噛み合っているか、
 // ハウリング発生から表を引いて反応を乗せるまでが一周するかを見る。
-import { TAG } from "../lib/config.mjs";
-import { assertInPage, DICE, pinDice } from "../lib/harness.mjs";
+import { TAG } from "../lib/config.ts";
+import { assertInPage, type CheckModule, DICE, pinDice, type SavedItem } from "../lib/harness.ts";
 
 export const title = "ハウリング反応";
 
@@ -44,11 +44,11 @@ const REACTION = {
   ],
 };
 
-export async function run({ page, check }) {
+export const run: CheckModule["run"] = async ({ page, check }) => {
   await check("同梱の共鳴表が2つのパックから引ける形で入っている", () =>
     assertInPage(page, async () => {
-      const reactions = game.packs.get("emoklore.howling-reactions");
-      const tables = game.packs.get("emoklore.resonance-tables");
+      const reactions = window.__pack("emoklore.howling-reactions");
+      const tables = window.__pack("emoklore.resonance-tables");
       if (!reactions || !tables) {
         return { ok: false, detail: `パックが無い（反応=${!!reactions} 表=${!!tables}）` };
       }
@@ -58,7 +58,7 @@ export async function run({ page, check }) {
       const linked = await Promise.all(
         table.results.map((result) => foundry.utils.fromUuid(result.documentUuid)),
       );
-      const broken = linked.filter((item) => item?.type !== "howling").length;
+      const broken = linked.filter((item) => (item as SavedItem | null)?.type !== "howling").length;
 
       // system.json の packs[].label はi18nキーで書いてある。本体は
       // CompendiumCollection のコンストラクタで _loc に通すが、それが走るのは
@@ -90,9 +90,9 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const actor = game.actors.getName(`${tag}_char`);
-        const source = await game.packs
-          .get("emoklore.howling-reactions")
+        const actor = window.__actor(`${tag}_char`, "character");
+        const source = await window
+          .__pack("emoklore.howling-reactions")!
           .getDocument("emokHowling0009a");
 
         const baseline = actor.system.characteristics.mentality.mod.success;
@@ -100,8 +100,8 @@ export async function run({ page, check }) {
         const withEffect = actor.system.characteristics.mentality.mod.success;
 
         // 素の changes ではなく system.changes に書けていること（互換シム頼りにしない）
-        const change = applied.effects.contents[0]?.system?.changes?.[0];
-        await applied.delete();
+        const change = applied!.effects.contents[0]?.system?.changes?.[0];
+        await applied!.delete();
         const afterDelete = actor.system.characteristics.mentality.mod.success;
 
         const ok =
@@ -125,26 +125,26 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag, reaction) => {
-        const actor = game.actors.getName(`${tag}_char`);
+        const actor = window.__actor(`${tag}_char`, "character");
         const [item] = await actor.createEmbeddedDocuments("Item", [
           { ...reaction, name: `${tag}_精神汚染` },
         ]);
 
-        await item.sheet.render(true);
-        await window.__waitFor(() => item.sheet.rendered && item.sheet.element, {
+        await item!.sheet.render(true);
+        await window.__waitFor(() => item!.sheet.rendered && item!.sheet.element, {
           label: "ハウリング反応シートの描画",
         });
-        await window.__setMode(item.sheet, "play");
+        await window.__setMode(item!.sheet, "play");
 
-        const el = item.sheet.element;
-        const expected = Object.keys(item.sheet.constructor.PARTS);
+        const el = item!.sheet.element;
+        const expected = Object.keys(item!.sheet.constructor.PARTS);
         const missing = expected.filter(
           (part) => !el.querySelector(`[data-application-part="${part}"]`),
         );
         const leaked = window.__findUnresolvedKeys(el);
         const text = el.textContent;
 
-        await item.sheet.close();
+        await item!.sheet.close();
 
         if (missing.length > 0) {
           return { ok: false, detail: `描かれていないパート: ${missing.join(", ")}` };
@@ -167,8 +167,8 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const actor = game.actors.getName(`${tag}_char`);
-        const item = actor.items.getName(`${tag}_精神汚染`);
+        const actor = window.__actor(`${tag}_char`, "character");
+        const item = actor.items.getName(`${tag}_精神汚染`)!;
 
         // 保存データは「経路:キー」のまま。キーだけでは通常技能と基本技能を区別できない
         const saved = item.toObject().system.recovery.skills;
@@ -200,8 +200,8 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const actor = game.actors.getName(`${tag}_char`);
-        const item = actor.items.getName(`${tag}_精神汚染`);
+        const actor = window.__actor(`${tag}_char`, "character");
+        const item = actor.items.getName(`${tag}_精神汚染`)!;
 
         await item.sheet.render(true);
         await window.__waitFor(() => item.sheet.rendered && item.sheet.element, {
@@ -209,7 +209,9 @@ export async function run({ page, check }) {
         });
         await window.__setMode(item.sheet, "edit");
 
-        const field = item.sheet.element.querySelector('[name="system.recovery.skills"]');
+        const field = item.sheet.element.querySelector<HTMLInputElement>(
+          '[name="system.recovery.skills"]',
+        );
         // 本体の createMultiSelectInput は value に選択中の値の配列を持つ
         const selected = field ? [...(field.value ?? [])] : [];
         const leaked = window.__findUnresolvedKeys(item.sheet.element);
@@ -238,8 +240,8 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const actor = game.actors.getName(`${tag}_char`);
-        const item = actor.items.getName(`${tag}_精神汚染`);
+        const actor = window.__actor(`${tag}_char`, "character");
+        const item = actor.items.getName(`${tag}_精神汚染`)!;
 
         let threw = false;
         try {
@@ -249,7 +251,9 @@ export async function run({ page, check }) {
         }
 
         // 拒否されるか、少なくとも表に無い値が残らないこと
-        const remains = item.system.recovery.skills.has("skill:__nope");
+        const remains = window
+          .__item(actor, item.id, "howling")
+          .system.recovery.skills.has("skill:__nope");
         const ok = !remains;
 
         return {
@@ -278,54 +282,59 @@ export async function run({ page, check }) {
           );
 
         // 配り物に近い形で組む。共鳴表はワールドのItemを document 結果で指す
-        const world = await Item.implementation.create({ ...reaction, name: `${tag}_共振` });
-        const table = await foundry.documents.RollTable.implementation.create({
+        const world = (await Item.implementation.create({
+          ...reaction,
+          name: `${tag}_共振`,
+        })) as SavedItem;
+        const table = (await foundry.documents.RollTable.implementation.create({
           name: `${tag}_共鳴表`,
           // 引き切らない表にする。1D6で何度でも引くのが共鳴表なので replacement は true
           replacement: true,
           formula: "1d1",
           results: [{ type: "document", documentUuid: world.uuid, range: [1, 1] }],
-        });
+        })) as foundry.documents.RollTable & { uuid: string };
 
-        const kai = game.actors.getName(`${tag}_kai`);
+        const kai = window.__actor(`${tag}_kai`, "kai");
         await kai.update({ "system.resonanceTable": table.uuid });
 
-        const actor = game.actors.getName(`${tag}_char`);
+        const actor = window.__actor(`${tag}_char`, "character");
         await actor.update({ "system.resources.resonance.value": 2 });
 
         // 誰で振るかを固定する。選択中のトークンが先に当たるので、担当を決めてから解除する
-        const previous = game.user.character;
-        await game.user.update({ character: actor.id });
-        for (const token of [...(canvas?.tokens?.controlled ?? [])]) token.release();
+        const previous = window.__user().character;
+        await window.__user().update({ character: actor.id });
+        for (const token of [...window.__controlled()]) token.release();
 
         // 怪異シートから要求を出すと kaiUuid が付き、結果カードから表を辿れる
         await kai.sheet.render(true);
         await window.__setMode(kai.sheet, "play");
-        kai.sheet.element.querySelector("[data-action=requestResonance]").click();
+        kai.sheet.element.querySelector<HTMLElement>("[data-action=requestResonance]")!.click();
 
         const dlg = await window.__waitFor(findDialog, { label: "要求作成ダイアログ" });
-        const form = dlg.element.querySelector("form") ?? dlg.element;
-        form.elements.namedItem("intensity").value = "9";
+        const form = (dlg.element.querySelector("form") ?? dlg.element) as HTMLFormElement;
+        (form.elements.namedItem("intensity") as HTMLInputElement).value = "9";
 
         let before = game.messages.size;
-        dlg.element.querySelector("button[data-action=ok]").click();
+        dlg.element.querySelector<HTMLElement>("button[data-action=ok]")!.click();
         await window.__waitFor(() => game.messages.size > before, { label: "要求カード" });
         await kai.sheet.close();
 
-        const request = game.messages.contents.at(-1);
+        const request = window.__messages().at(-1)!;
         const requestCard = await window.__waitFor(
           () => document.querySelector(`[data-message-id="${request.id}"] .em-resonance-request`),
           { label: "要求カードの描画" },
         );
 
         before = game.messages.size;
-        requestCard.querySelector("[data-action=rollResonance]").click();
+        requestCard.querySelector<HTMLElement>("[data-action=rollResonance]")!.click();
         await window.__waitFor(() => game.messages.size >= before + 2, { label: "判定と結果" });
 
-        const outcome = game.messages.contents.at(-1);
+        const outcome = window.__messages().at(-1)!;
         const drawButton = await window.__waitFor(
           () =>
-            document.querySelector(`[data-message-id="${outcome.id}"] [data-action=drawHowling]`),
+            document.querySelector<HTMLElement>(
+              `[data-message-id="${outcome.id}"] [data-action=drawHowling]`,
+            ),
           { label: "共鳴表を引くボタン" },
         );
 
@@ -333,12 +342,17 @@ export async function run({ page, check }) {
         drawButton.click();
         await window.__waitFor(() => game.messages.size > before, { label: "反応カード" });
 
-        const drawn = game.messages.contents.at(-1);
-        await game.user.update({ character: previous?.id ?? null });
+        const drawn = window.__messages().at(-1)!;
+        await window.__user().update({ character: previous?.id ?? null });
+        if (
+          !window.__isCard(outcome, "resonanceOutcome") ||
+          !window.__isCard(drawn, "howlingDraw")
+        ) {
+          return { ok: false, detail: `結果=${outcome.type} 反応=${drawn.type}` };
+        }
 
         const ok =
           outcome.system.howling === true &&
-          drawn.type === "howlingDraw" &&
           drawn.system.itemUuid === world.uuid &&
           drawn.system.actorUuid === actor.uuid &&
           drawn.system.category === "attunement" &&
@@ -348,7 +362,7 @@ export async function run({ page, check }) {
           ok,
           detail: ok
             ? `成功数${outcome.system.successCount} → 「${drawn.system.reactionName}」を引いた（${drawn.rolls.length}ロール添付）`
-            : `type=${drawn.type} item=${drawn.system.itemUuid} actor=${drawn.system.actorUuid} 分類=${drawn.system.category}`,
+            : `item=${drawn.system.itemUuid} actor=${drawn.system.actorUuid} 分類=${drawn.system.category}`,
         };
       },
       TAG,
@@ -360,12 +374,14 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const actor = game.actors.getName(`${tag}_char`);
-        const drawn = game.messages.contents.findLast((m) => m.type === "howlingDraw");
+        const actor = window.__actor(`${tag}_char`, "character");
+        const drawn = window.__messages().findLast((m) => m.type === "howlingDraw")!;
 
         const applyButton = await window.__waitFor(
           () =>
-            document.querySelector(`[data-message-id="${drawn.id}"] [data-action=applyHowling]`),
+            document.querySelector<HTMLElement>(
+              `[data-message-id="${drawn.id}"] [data-action=applyHowling]`,
+            ),
           { label: "適用ボタン" },
         );
 
@@ -400,7 +416,7 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const actor = game.actors.getName(`${tag}_char`);
+        const actor = window.__actor(`${tag}_char`, "character");
         const baseline = actor.system.characteristics.mentality.mod.success;
 
         // あとの検証が開いたままのシートを当てにしているので、開けた場合だけ閉じる
@@ -424,11 +440,11 @@ export async function run({ page, check }) {
         ].some((el) => el.textContent.includes(`${tag}_共振`));
 
         // 回復判定のショートカット。押せば通常の技能判定が飛ぶ
-        const shortcuts = [...row.querySelectorAll("[data-action=roll]")].map(
+        const shortcuts = [...row.querySelectorAll<HTMLElement>("[data-action=roll]")].map(
           (el) => el.dataset.rollType,
         );
 
-        row.querySelector("[data-action=deleteDoc]").click();
+        row.querySelector<HTMLElement>("[data-action=deleteDoc]")!.click();
         await window.__waitFor(
           () => !actor.items.find((i) => i.type === "howling" && i.name === `${tag}_共振`),
           { label: "反応アイテムの削除" },
@@ -463,4 +479,4 @@ export async function run({ page, check }) {
       TAG,
     ),
   );
-}
+};

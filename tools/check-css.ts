@@ -84,7 +84,7 @@ for (const file of walk("templates", [".hbs"])) {
 for (const file of walk("module", [".ts"])) {
   collectTokens(stripTs(readFileSync(file, "utf-8")), (token) => moduleTokens.add(token));
 }
-for (const file of walk("tests", [".mjs"])) {
+for (const file of walk("tests", [".ts"])) {
   collectTokens(stripTs(readFileSync(file, "utf-8")), (token) => testTokens.add(token));
 }
 

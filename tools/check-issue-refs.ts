@@ -14,7 +14,7 @@ import { fetchIssueStates } from "./issue-state.ts";
 const CODE_TREES: [dir: string, exts: string[]][] = [
   ["module", [".ts"]],
   ["tools", [".ts", ".grit"]],
-  ["tests", [".mjs", ".ts"]],
+  ["tests", [".ts"]],
   ["templates", [".hbs"]],
   ["css", [".css"]],
   [".github", [".yml", ".yaml"]],

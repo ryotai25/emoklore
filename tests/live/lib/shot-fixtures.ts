@@ -1,13 +1,15 @@
 // スクリーンショット用の見本データ。
 //
-// `verify:live` の fixture（`fixtures.mjs`）は判定の配線を見るための最小構成で、技能が
+// `verify:live` の fixture（`fixtures.ts`）は判定の配線を見るための最小構成で、技能が
 // 3本しか無い。見た目の判断は**中身が詰まっていないと写らない**（行の密度、長い名前の
 // 切り詰め、印の並び、桁の違う数値）ので、採取用には別に用意する。
 //
-// 印は名前ではなくフラグで付ける（理由は config.mjs の `SHOT_FLAG`）。
-import { SHOT_FLAG } from "./config.mjs";
+// 印は名前ではなくフラグで付ける（理由は config.ts の `SHOT_FLAG`）。
+import type { Page } from "./cdp.ts";
+import { SHOT_FLAG } from "./config.ts";
+import type { Named } from "./fixtures.ts";
 
-/** 見本データの名前。採取側（`shots.mjs` のエントリ）と共有する */
+/** 見本データの名前。採取側（`shots.ts` のエントリ）と共有する */
 export const SHOT_NAMES = {
   character: "玖珂 灯里",
   npc: "聞き込み相手",
@@ -27,19 +29,19 @@ export const SHOT_NAMES = {
  * **消すのは印の付いたものだけ。** 名前で消すと、たまたま同じ名前のアクターを
  * 手で作っていた人のデータまで巻き込む。
  */
-export const sweepShotFixtures = (page) =>
+export const sweepShotFixtures = (page: Page) =>
   page.eval(async (flag) => {
-    const marked = (doc) => doc.flags?.[flag.scope]?.[flag.key] === true;
-    const removed = [];
+    const marked = (doc: foundry.abstract.Document) => doc.getFlag(flag.scope, flag.key) === true;
+    const removed: string[] = [];
 
     // カードを先に消す。発言者の突き合わせにアクターが要る
-    const messages = game.messages.contents.filter(marked);
+    const messages = window.__messages().filter(marked);
     if (messages.length > 0) {
       await ChatMessage.implementation.deleteDocuments(messages.map((m) => m.id));
       removed.push(`カード${messages.length}件`);
     }
 
-    for (const actor of game.actors.contents.filter(marked)) {
+    for (const actor of (game.actors.contents as Named<foundry.documents.Actor>[]).filter(marked)) {
       removed.push(actor.name);
       await actor.delete();
     }
@@ -48,7 +50,8 @@ export const sweepShotFixtures = (page) =>
   }, SHOT_FLAG);
 
 /** いまチャット欄にある最後のメッセージ。ここから先に増えたぶんが採取の産物になる */
-export const messageMarker = (page) => page.eval(() => game.messages.contents.at(-1)?.id ?? null);
+export const messageMarker = (page: Page) =>
+  page.eval(() => window.__messages().at(-1)?.id ?? null);
 
 /**
  * 印を付ける前後で増えたメッセージに、まとめて印を付ける。
@@ -56,10 +59,10 @@ export const messageMarker = (page) => page.eval(() => game.messages.contents.at
  * **撮る対象だけに付けるのでは足りない。** 共鳴の連鎖は結果カードのほかに判定の
  * ロールも流すので、撮るidだけを数えると1件ずつ取り残していく。
  */
-export const markShotMessages = (page, marker) =>
+export const markShotMessages = (page: Page, marker: string | null) =>
   page.eval(
     async (flag, after) => {
-      const all = game.messages.contents;
+      const all = window.__messages();
       const start = after ? all.findIndex((m) => m.id === after) + 1 : 0;
       const produced = all.slice(start);
 
@@ -70,7 +73,7 @@ export const markShotMessages = (page, marker) =>
     marker,
   );
 
-export const createShotFixtures = (page) =>
+export const createShotFixtures = (page: Page) =>
   page.eval(
     async (flag, names) => {
       const flags = { [flag.scope]: { [flag.key]: true } };
@@ -80,7 +83,7 @@ export const createShotFixtures = (page) =>
       //
       // 能力値は「ばらけている」ことに意味がある。全部同じだと目標値の桁が揃って、
       // 列がずれる問題が写らない。上限は6（rules/limits.ts）
-      const char = await Actor.implementation.create({
+      const char = await window.__createActor({
         name: names.character,
         type: "character",
         flags,
@@ -199,7 +202,7 @@ export const createShotFixtures = (page) =>
       ]);
 
       // --- 人間NPC ------------------------------------------------------
-      const npc = await Actor.implementation.create({
+      const npc = await window.__createActor({
         name: names.npc,
         type: "npc",
         flags,
@@ -244,7 +247,7 @@ export const createShotFixtures = (page) =>
       //
       // 攻撃は判定ありと判定なしを1本ずつ。カードは押す段ごとに姿が変わるので、
       // 判定ありのほうを「出しただけ」と「押し切った」の2枚で撮る
-      const kai = await Actor.implementation.create({
+      const kai = await window.__createActor({
         name: names.kai,
         type: "kai",
         flags,

@@ -3,17 +3,18 @@
 // ここは「保存はItem、判定に効く値はアクターのミラー」という二段構えなので、
 // どちらか片方だけ見ても意味がない。作る・振る・レベルを変える・消す のそれぞれで
 // 両側が噛み合っていることを確かめる。
-import { TAG } from "../lib/config.mjs";
-import { assertInPage } from "../lib/harness.mjs";
+import type { CharacteristicKey } from "../../../module/config/characteristics";
+import { TAG } from "../lib/config.ts";
+import { assertInPage, type CheckModule } from "../lib/harness.ts";
 
 export const title = "カスタム技能";
 
-export async function run({ page, check }) {
+export const run: CheckModule["run"] = async ({ page, check }) => {
   await check("技能アイテムを作るとミラーが揃う", () =>
     assertInPage(
       page,
       async (tag) => {
-        const actor = game.actors.getName(`${tag}_char`);
+        const actor = window.__actor(`${tag}_char`, "character");
         const [item] = await actor.createEmbeddedDocuments("Item", [
           {
             name: `${tag}_忍術`,
@@ -28,7 +29,7 @@ export async function run({ page, check }) {
           },
         ]);
 
-        const entry = actor.system.customSkills[item.id];
+        const entry = actor.system.customSkills[item!.id];
         // ミラーは保存しない。保存データに出ていたら二重管理になっている
         const saved = JSON.stringify(actor.toObject().system).includes("customSkills");
         const ok =
@@ -53,7 +54,7 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const actor = game.actors.getName(`${tag}_char`);
+        const actor = window.__actor(`${tag}_char`, "character");
         // レベル3を入れてもベース区分なら無視されること
         const [item] = await actor.createEmbeddedDocuments("Item", [
           {
@@ -68,7 +69,7 @@ export async function run({ page, check }) {
           },
         ]);
 
-        const entry = actor.system.customSkills[item.id];
+        const entry = actor.system.customSkills[item!.id]!;
         const expected = actor.system.characteristics.intelligence.value;
         const ok = entry.level === 1 && entry.target === expected && entry.isBase === true;
 
@@ -87,7 +88,7 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const sheet = game.actors.getName(`${tag}_char`).sheet;
+        const sheet = window.__actor(`${tag}_char`, "character").sheet;
         await sheet.render(true);
         await window.__waitFor(() => sheet.rendered, { label: "シートの描画" });
 
@@ -125,36 +126,36 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const actor = game.actors.getName(`${tag}_char`);
+        const actor = window.__actor(`${tag}_char`, "character");
         const sheet = actor.sheet;
-        const item = actor.itemTypes.skill.find((i) => i.name === `${tag}_忍術`);
+        const item = actor.itemTypes.skill!.find((i) => i.name === `${tag}_忍術`)!;
 
         await window.__setMode(sheet, "edit");
         const radios = [
-          ...sheet.element.querySelectorAll(
+          ...sheet.element.querySelectorAll<HTMLElement>(
             `.em-skill-row--custom[data-item-id="${item.id}"] input[type=radio]`,
           ),
         ];
         if (radios.length !== 3) throw new Error(`段が3つ出ていない: ${radios.length}`);
 
         // Lv.1 に落とす
-        radios[0].click();
-        await window.__waitFor(() => actor.items.get(item.id).system.level === 1, {
+        radios[0]!.click();
+        await window.__waitFor(() => window.__item(actor, item.id, "skill").system.level === 1, {
           label: "レベルの書き込み",
         });
-        const down = actor.items.get(item.id).system.level;
+        const down = window.__item(actor, item.id, "skill").system.level;
 
         // 選択中の段をもう一度押すと未修得に戻る（組込技能と同じ操作）
         const again = [
-          ...sheet.element.querySelectorAll(
+          ...sheet.element.querySelectorAll<HTMLElement>(
             `.em-skill-row--custom[data-item-id="${item.id}"] input[type=radio]`,
           ),
         ];
-        again[0].click();
-        await window.__waitFor(() => actor.items.get(item.id).system.level === 0, {
+        again[0]!.click();
+        await window.__waitFor(() => window.__item(actor, item.id, "skill").system.level === 0, {
           label: "未修得への戻し",
         });
-        const cleared = actor.items.get(item.id).system.level;
+        const cleared = window.__item(actor, item.id, "skill").system.level;
 
         // 段の name はアクター側のミラーを指しているが、そこは保存しない枠
         const leaked = JSON.stringify(actor.toObject().system).includes("customSkills");
@@ -176,27 +177,33 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const actor = game.actors.getName(`${tag}_char`);
+        const actor = window.__actor(`${tag}_char`, "character");
         const sheet = actor.sheet;
-        const item = actor.itemTypes.skill.find((i) => i.name === `${tag}_忍術`);
+        const item = actor.itemTypes.skill!.find((i) => i.name === `${tag}_忍術`)!;
 
         await window.__setMode(sheet, "edit");
-        const select = sheet.element.querySelector(
+        const select = sheet.element.querySelector<HTMLSelectElement>(
           `.em-skill-row--custom[data-item-id="${item.id}"] select[data-skill-characteristic]`,
         );
         if (!select) throw new Error("参照能力値の選択欄が出ていない（2件以上のはず）");
 
-        const before = actor.items.get(item.id).system.characteristic;
-        const next = [...select.options].map((o) => o.value).find((v) => v !== before);
+        const before = window.__item(actor, item.id, "skill").system.characteristic;
+        // 選択肢は CONFIG.EMOKLORE.characteristics から作られる
+        const next = [...select.options]
+          .map((o) => o.value as CharacteristicKey)
+          .find((v) => v !== before)!;
 
         // 本体のフォームの change を _onChangeForm で拾う経路。actions（クリック）には載らない
         select.value = next;
         select.dispatchEvent(new Event("change", { bubbles: true }));
-        await window.__waitFor(() => actor.items.get(item.id).system.characteristic === next, {
-          label: "参照能力値の書き込み",
-        });
+        await window.__waitFor(
+          () => window.__item(actor, item.id, "skill").system.characteristic === next,
+          {
+            label: "参照能力値の書き込み",
+          },
+        );
 
-        const entry = actor.system.customSkills[item.id];
+        const entry = actor.system.customSkills[item.id]!;
         const expected = entry.level + actor.system.characteristics[next].value;
         await window.__setMode(sheet, "play");
 
@@ -216,21 +223,21 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const actor = game.actors.getName(`${tag}_char`);
+        const actor = window.__actor(`${tag}_char`, "character");
         const sheet = actor.sheet;
-        const item = actor.itemTypes.skill.find((i) => i.name === `${tag}_忍術`);
+        const item = actor.itemTypes.skill!.find((i) => i.name === `${tag}_忍術`)!;
         // 前の検証が未修得（Lv.0）にしている。閲覧モードは未修得の技能を出さないので、
         // 振れる状態に戻したうえで、行が描き直されるまで待つ。
         // update も __setMode も render の完了までは待たない
-        await actor.items.get(item.id).update({ "system.level": 2 });
+        await actor.items.get(item.id)!.update({ "system.level": 2 });
         await window.__setMode(sheet, "play");
 
         const row = () =>
-          sheet.element.querySelector(
+          sheet.element.querySelector<HTMLElement>(
             ".em-skill-row:has(.em-pips__pip) a[data-roll-type=custom-skill]",
           );
         const chip = () =>
-          sheet.element.querySelector(
+          sheet.element.querySelector<HTMLElement>(
             ".em-skill-row:not(:has(.em-pips__pip)) a[data-roll-type=custom-skill]",
           );
         await window.__waitFor(() => row() && chip(), { label: "カスタム技能の2行" });
@@ -238,20 +245,20 @@ export async function run({ page, check }) {
         const before = game.messages.size;
 
         // レベルを持つ行（エクストラ）とベースの行の両方から振る
-        row().click();
+        row()!.click();
         await window.__waitFor(() => game.messages.size === before + 1, { label: "行からの判定" });
-        chip().click();
+        chip()!.click();
         await window.__waitFor(() => game.messages.size === before + 2, {
           label: "ベースの行からの判定",
         });
 
-        const [fromRow, fromChip] = [...game.messages].slice(-2);
-        const ok = fromRow.flavor.includes("★") && fromChip.flavor.includes("＊");
+        const [fromRow, fromChip] = window.__messages().slice(-2);
+        const ok = fromRow!.flavor.includes("★") && fromChip!.flavor.includes("＊");
         return {
           ok,
           detail: ok
-            ? `${fromRow.flavor} / ${fromChip.flavor}`
-            : `印が付いていない: ${fromRow.flavor} / ${fromChip.flavor}`,
+            ? `${fromRow!.flavor} / ${fromChip!.flavor}`
+            : `印が付いていない: ${fromRow!.flavor} / ${fromChip!.flavor}`,
         };
       },
       TAG,
@@ -262,8 +269,8 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const actor = game.actors.getName(`${tag}_char`);
-        const item = actor.itemTypes.skill.find((i) => i.name === `${tag}_忍術`);
+        const actor = window.__actor(`${tag}_char`, "character");
+        const item = actor.itemTypes.skill!.find((i) => i.name === `${tag}_忍術`)!;
 
         const before = (await actor.buildSkillRoll({ kind: "custom", id: item.id })).roll.dmFormula;
         const [effect] = await actor.createEmbeddedDocuments("ActiveEffect", [
@@ -279,7 +286,7 @@ export async function run({ page, check }) {
           },
         ]);
         const after = (await actor.buildSkillRoll({ kind: "custom", id: item.id })).roll.dmFormula;
-        await effect.delete();
+        await effect!.delete();
 
         const ok = !before.includes("+3") && after.includes("+3");
         return { ok, detail: ok ? `${before} → ${after}` : `変わらない: ${before} → ${after}` };
@@ -292,22 +299,22 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const actor = game.actors.getName(`${tag}_char`);
-        const item = actor.itemTypes.skill.find((i) => i.name === `${tag}_忍術`);
+        const actor = window.__actor(`${tag}_char`, "character");
+        const item = actor.itemTypes.skill!.find((i) => i.name === `${tag}_忍術`)!;
         const [effect] = await actor.createEmbeddedDocuments("ActiveEffect", [
           { name: `${tag}_選択肢`, changes: [{ key: "", mode: 2, value: "" }] },
         ]);
 
-        await effect.sheet.render(true);
+        await effect!.sheet.render(true);
         await window.__waitFor(
-          () => effect.sheet.element?.querySelector("select[data-change-key-part=target]"),
+          () => effect!.sheet.element?.querySelector("select[data-change-key-part=target]"),
           { label: "効果シートの描画" },
         );
 
-        const select = effect.sheet.element.querySelector("select[data-change-key-part=target]");
+        const select = effect!.sheet.element.querySelector("select[data-change-key-part=target]")!;
         const values = [...select.querySelectorAll("option")].map((o) => o.value);
-        await effect.sheet.close();
-        await effect.delete();
+        await effect!.sheet.close();
+        await effect!.delete();
 
         const expected = `customSkills.${item.id}`;
         const ok = values.includes(expected);
@@ -321,14 +328,16 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const actor = game.actors.getName(`${tag}_char`);
+        const actor = window.__actor(`${tag}_char`, "character");
         const sheet = actor.sheet;
-        const item = actor.itemTypes.skill.find((i) => i.name === `${tag}_忍術`);
+        const item = actor.itemTypes.skill!.find((i) => i.name === `${tag}_忍術`)!;
         const id = item.id;
 
         await window.__setMode(sheet, "edit");
         sheet.element
-          .querySelector(`.em-skill-row--custom[data-item-id="${id}"] [data-action=deleteDoc]`)
+          .querySelector<HTMLElement>(
+            `.em-skill-row--custom[data-item-id="${id}"] [data-action=deleteDoc]`,
+          )!
           .click();
         await window.__waitFor(() => !actor.items.get(id), { label: "アイテムの削除" });
         await window.__waitFor(
@@ -347,4 +356,4 @@ export async function run({ page, check }) {
       TAG,
     ),
   );
-}
+};
