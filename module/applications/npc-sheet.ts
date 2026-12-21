@@ -30,7 +30,7 @@ export class EmokloreNpcSheet extends EmokloreActorSheet {
   };
 
   static override PARTS = {
-    header: { template: systemPath("templates/actor/npc-header.hbs") },
+    header: { template: systemPath("templates/actor/resource-header.hbs") },
     tabs: EmokloreActorSheet.TAB_NAV_PART,
     skills: {
       template: systemPath("templates/actor/npc-skills.hbs"),

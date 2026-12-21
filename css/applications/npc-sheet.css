@@ -12,49 +12,6 @@
   }
 
   .emoklore.sheet.npc {
-    /* パートは .window-content 直下に兄弟として並ぶ。ヘッダとタブナビを上に固定し、
-       3行目のセルにタブの中身を重ねる（非アクティブなタブは本体が display: none にする）。
-       3行目を minmax(0, 1fr) にしないと、中身の高さが行を押し広げて
-       タブ内の独立スクロールが効かなくなる（共鳴者シートと同じ作り） */
-    .window-content {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: auto auto minmax(0, 1fr);
-    }
-
-    /* 余白とスクロールは全アクターシート共通（applications/actor-sheet.css） */
-    section.tab {
-      grid-row: 3;
-    }
-
-    .em-npc__header {
-      display: grid;
-      grid-template-columns: auto minmax(0, 1fr);
-      grid-template-areas: "avatar name" "avatar resources";
-      align-items: center;
-      gap: var(--spacer-4) var(--spacer-8);
-      padding-bottom: var(--spacer-8);
-      border-bottom: 1px solid var(--color-border);
-    }
-
-    .em-npc__avatar {
-      grid-area: avatar;
-    }
-
-    .em-npc__name {
-      grid-area: name;
-    }
-
-    .em-npc__name-input {
-      grid-area: name;
-    }
-
-    .em-npc__resources {
-      grid-area: resources;
-      display: flex;
-      gap: var(--spacer-16);
-    }
-
     .em-npc__characteristics {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
