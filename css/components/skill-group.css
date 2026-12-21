@@ -8,7 +8,6 @@
   .em-skill-groups {
     columns: 2 12rem;
     column-gap: var(--spacer-16);
-    padding: var(--spacer-8);
   }
 
   /* 列トラックは枠が持ち、各行が subgrid で共有する。行ごとに解決させると
@@ -21,20 +20,12 @@
     grid-template-columns: 1em minmax(0, 1fr) auto auto auto var(--emoklore-row-control-size);
     column-gap: var(--spacer-4);
     break-inside: avoid;
-    margin-block-end: var(--spacer-12);
+    margin-block-end: var(--emoklore-section-gap);
   }
 
-  /* 系統の見出し。行より控えめにして、技能名のほうを先に読ませる。
-     本体の h3 が持つ余白と書体はここで外す */
+  /* 系統の見出し。見た目は em-section-title が持つ。ここは枠の全列を使わせるだけ */
   .em-skill-group__label {
     grid-column: 1 / -1;
-    margin: 0;
-    padding-block-end: var(--spacer-2);
-    border-bottom: 1px solid var(--color-border);
-    font-family: inherit;
-    font-size: var(--font-size-12);
-    font-weight: 600;
-    letter-spacing: 0.08em;
   }
 
   /* 前に何かが並んでいる見出しは、そこから間を空ける。編集モードのリストでは
@@ -42,10 +33,5 @@
      必ず枠の先頭なので当たらず、区切りは枠の下の余白が受け持つ */
   .em-skill-group__label:not(:first-child) {
     margin-block-start: var(--spacer-8);
-  }
-
-  /* 効果が掛かっていない見出しは文字を沈める。掛かっていれば em-mod-mark の色が出る */
-  .em-skill-group__label:not(.em-mod-mark) {
-    color: var(--color-text-subtle);
   }
 }

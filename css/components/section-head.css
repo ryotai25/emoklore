@@ -1,13 +1,59 @@
-/* 見出しと、その右端に置く操作を1行にする。区分の頭に使う。
+/* 区分の見出し。シートの中のまとまりは、すべてこの見出しで始める。
 
-   `em-acquired__head` / `em-npc__section-head` / `em-kai__block-head` の3コピーがあった。
-   外側の余白は置く側が持つ（怪異のブロックだけ下に間隔を足している）。 */
+   `em-section-title` は見出しそのもの。`em-section-head` は、見出しの右端に操作
+   （追加・要求）を置く1行で、下線は行のほうが持つ。操作は `em-section-head__action`。
+
+   行より控えめにして、中身（技能名や値）のほうを先に読ませる。列名を持つ表の見出し行は
+   別物で、`em-data-table__head` が受け持つ。
+
+   区分どうしの間隔は置く側が持つ（--emoklore-section-gap）。ここが持つのは、見出しと
+   その中身との間隔だけ */
 
 @layer components {
+  /* 本体の h3 が持つ余白と書体はここで外す */
+  .em-section-title {
+    margin: 0 0 var(--spacer-4);
+    padding-block-end: var(--spacer-2);
+    border-bottom: 1px solid var(--color-border);
+    font-family: inherit;
+    font-size: var(--font-size-12);
+    font-weight: 600;
+    letter-spacing: 0.08em;
+  }
+
+  /* 効果が掛かっていない見出しは文字を沈める。掛かっていれば em-mod-mark の色が出る */
+  .em-section-title:not(.em-mod-mark) {
+    color: var(--color-text-subtle);
+  }
+
+  /* 下端で揃える。操作のアイコンが見出しの文字より背が高くても、文字が下線から
+     浮かない（操作を持たない見出しと、下線までの距離が同じになる） */
   .em-section-head {
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     justify-content: space-between;
     gap: var(--spacer-8);
+    margin-block-end: var(--spacer-4);
+    padding-block-end: var(--spacer-2);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  /* 見出しの右端の操作。**枠を持たないリンクにする**（表の見出し行の ＋ と同じ）。
+     枠つきのボタンを置くと、控えめな見出しの横でボタンだけが浮いて見え、行の高さも
+     ボタンに引きずられる。文字は見出しと同じ大きさにして、同じ行に収める。
+     押せることの示し方は em-rollable を合成して付ける */
+  .em-section-head__action {
+    display: flex;
+    align-items: center;
+    gap: var(--spacer-4);
+    font-size: var(--font-size-12);
+    white-space: nowrap;
+  }
+
+  /* 行の中では、下線と余白を行に譲る */
+  .em-section-head > .em-section-title {
+    margin: 0;
+    padding: 0;
+    border: 0;
   }
 }

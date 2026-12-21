@@ -16,7 +16,6 @@
       auto;
     row-gap: var(--spacer-2);
     column-gap: var(--spacer-4);
-    padding: var(--spacer-8);
     align-content: start;
   }
 
