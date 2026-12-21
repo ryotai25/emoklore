@@ -1,6 +1,7 @@
 import type { ApplicationRenderContext, ApplicationTab } from "@client/applications/_types.mjs";
 import type { HandlebarsRenderOptions } from "@client/applications/api/handlebars-application.mjs";
 import type { SchemaField } from "@common/data/fields.mjs";
+import type { BaseSkillKey } from "../config/base-skills";
 import type { CharacterDataModel } from "../data/character";
 import type {
   ArmorDataModel,
@@ -130,7 +131,6 @@ export type SkillRow = SkillDisplay & {
   /** 編集モードの段入力に渡す。フォームの名前と段の並び */
   name: string;
   levelSegments: ValueSegment[];
-  rollMod: SkillRowMod;
 };
 
 /** 経歴の項目の定義。並び順と見せ方だけを持ち、値は持たない */
@@ -182,16 +182,14 @@ export type CustomSkillRow = SkillDisplay & {
    */
   name: string;
   levelSegments: ValueSegment[];
-  rollMod: SkillRowMod;
 };
 
-/** 基本技能の表示用データ。判定のトリガとして1行1ボタンで並べる */
+/** 基本技能の表示用データ。閲覧モードの行と、NPCの表示選択リストが使う */
 export type BaseSkillRow = SkillDisplay & {
-  key: string;
+  key: BaseSkillKey;
   /** 技能グループのキー。閲覧モードの枠の振り分けに使う */
   group: string;
   target: number;
-  rollMod: SkillRowMod;
 };
 
 /** 技能タブのコンテキスト。共鳴者とNPCで共有する（`context/skills.ts` が組む） */
