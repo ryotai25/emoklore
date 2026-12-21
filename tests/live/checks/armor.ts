@@ -12,10 +12,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         const item = window.__actor(`${tag}_target`, "character").items.getName(`${tag}_鎧`);
         if (!item) return { ok: false, detail: "防具フィクスチャが無い" };
 
-        await item.sheet.render(true);
-        await window.__waitFor(() => item.sheet.rendered && item.sheet.element, {
-          label: "防具シートの描画",
-        });
+        await window.__openSheet(item.sheet);
 
         const el = item.sheet.element;
         const expected = Object.keys(item.sheet.constructor.PARTS);
@@ -50,26 +47,11 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
 
         // カードを起こして 攻撃→ダメージ と進める
         const a = window.__actor(`${tag}_char`, "character");
-        const msg = (await a.items.getName(`${tag}_刀`)!.use())!;
-        const id = msg.id!;
-        await window.__waitFor(() => game.messages.get(id), { label: "武器カードの作成" });
-        await window.__cardAction(game.messages.get(id), "rollAttack");
-        await window.__waitFor(() => window.__card(id, "weapon").system.successCount !== null, {
-          soft: true,
-          label: "攻撃判定",
-        });
-        await window.__cardAction(game.messages.get(id), "rollDamage");
-        await window.__waitFor(() => window.__card(id, "weapon").system.damageTotal !== null, {
-          soft: true,
-          label: "ダメージ",
-        });
-        const damage = window.__card(id, "weapon").system.damageTotal!;
+        const { id } = await window.__posted(a.items.getName(`${tag}_刀`)!.use(), "weapon");
+        await window.__rollAttack(id, "weapon");
+        const damage = (await window.__rollDamage(id, "weapon")).system.damageTotal!;
 
-        const token = window.__tokenOf(world)!;
-        token.object.setTarget(true, { releaseOthers: true });
-        await window.__waitFor(() => window.__user().targets.size > 0, {
-          label: "ターゲットの設定",
-        });
+        const token = await window.__target(world);
 
         // 防具はワールド側に持たせている。合成アクターの装備合計にも波及していること
         if (token.actor.system.armor !== 2) {
@@ -117,11 +99,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       page,
       async (tag) => {
         const world = window.__actor(`${tag}_target`, "character");
-        const token = window.__tokenOf(world)!;
-        token.object.setTarget(true, { releaseOthers: true });
-        await window.__waitFor(() => window.__user().targets.size > 0, {
-          label: "ターゲットの設定",
-        });
+        const token = await window.__target(world);
 
         // 前のチェックのカード（装備は付けたまま）を使い回す
         const card = window.__lastDamageCard();
@@ -170,11 +148,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       page,
       async (tag) => {
         const world = window.__actor(`${tag}_target`, "character");
-        const token = window.__tokenOf(world)!;
-        token.object.setTarget(true, { releaseOthers: true });
-        await window.__waitFor(() => window.__user().targets.size > 0, {
-          label: "ターゲットの設定",
-        });
+        const token = await window.__target(world);
 
         const card = window.__lastDamageCard()!;
         const damage = card.system.damageTotal!;
@@ -225,11 +199,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         // 後片付けを兼ねて外す（他のチェックのHP検算に影響を残さない）
         await world.items.getName(`${tag}_鎧`)!.update({ "system.equipped": false });
 
-        const token = window.__tokenOf(world)!;
-        token.object.setTarget(true, { releaseOthers: true });
-        await window.__waitFor(() => window.__user().targets.size > 0, {
-          label: "ターゲットの設定",
-        });
+        const token = await window.__target(world);
 
         const card = window.__lastDamageCard()!;
         const damage = card.system.damageTotal!;

@@ -20,28 +20,13 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         if (!armor) return { ok: false, detail: "防具フィクスチャが無い" };
         await armor.update({ "system.equipped": true });
 
-        const token = window.__tokenOf(world)!;
-        token.object.setTarget(true, { releaseOthers: true });
-        await window.__waitFor(() => window.__user().targets.size > 0, {
-          label: "ターゲットの設定",
-        });
+        const token = await window.__target(world);
 
         // カードを起こして 攻撃→ダメージ と進める
         const a = window.__actor(`${tag}_char`, "character");
-        const msg = (await a.items.getName(`${tag}_刀`)!.use())!;
-        const id = msg.id!;
-        await window.__waitFor(() => game.messages.get(id), { label: "武器カードの作成" });
-        await window.__cardAction(game.messages.get(id), "rollAttack");
-        await window.__waitFor(() => window.__card(id, "weapon").system.successCount !== null, {
-          soft: true,
-          label: "攻撃判定",
-        });
-        await window.__cardAction(game.messages.get(id), "rollDamage");
-        await window.__waitFor(() => window.__card(id, "weapon").system.damageTotal !== null, {
-          soft: true,
-          label: "ダメージ",
-        });
-        const damage = window.__card(id, "weapon").system.damageTotal!;
+        const { id } = await window.__posted(a.items.getName(`${tag}_刀`)!.use(), "weapon");
+        await window.__rollAttack(id, "weapon");
+        const damage = (await window.__rollDamage(id, "weapon")).system.damageTotal!;
 
         await game.settings.set("emoklore", "autoArmorReduction", false);
         try {
@@ -77,11 +62,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       page,
       async (tag) => {
         const world = window.__actor(`${tag}_target`, "character");
-        const token = window.__tokenOf(world)!;
-        token.object.setTarget(true, { releaseOthers: true });
-        await window.__waitFor(() => window.__user().targets.size > 0, {
-          label: "ターゲットの設定",
-        });
+        const token = await window.__target(world);
 
         await game.settings.set("emoklore", "autoHpBoundaryNotice", false);
         try {
@@ -155,11 +136,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       page,
       async (tag) => {
         const world = window.__actor(`${tag}_target`, "character");
-        const token = window.__tokenOf(world)!;
-        token.object.setTarget(true, { releaseOthers: true });
-        await window.__waitFor(() => window.__user().targets.size > 0, {
-          label: "ターゲットの設定",
-        });
+        const token = await window.__target(world);
 
         await game.settings.set("emoklore", "damageResultVisibility", "gm");
         try {
