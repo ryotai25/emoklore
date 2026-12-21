@@ -24,24 +24,10 @@ CSS・テンプレート・ダイアログの規約と、その背後にある�
 
 ## カスケードレイヤ
 
-`css/emoklore.css` の先頭で順序を宣言し、各ファイルが自分のレイヤを自分で名乗る。
-
-```css
-/* css/emoklore.css */
-@layer tokens, base, components, applications, chat;
-```
-
-```css
-/* css/components/pips.css */
-@layer components {
-  .em-pips { ... }
-}
-```
-
-`system.json` の `styles` で `layer: "system"` を宣言してある。本体は `foundry2.css` の冒頭で `reset, variables, elements, blocks, applications, compatibility, layouts, system, modules, exceptions` を宣言していて、`system` はシステム用に空けてある。`applications` より後なので本体には勝ち、`modules` には負ける。本体側は `@import "..." layer(system)` の形で読み込む（`templates/views/layouts/main.hbs`）ため、ここで宣言した名前は `system.tokens` … という副レイヤになる。
+順序は `css/emoklore.css` の先頭で宣言し、各ファイルが自分のレイヤを自分で名乗る。`system.json` の `layer: "system"` により本体のレイヤより後に載るので、詳細度を上げなくても本体に勝つ（仕組みは `css/emoklore.css` の先頭コメント）。
 
 - **レイヤの宣言は各ファイルの中に書く。** `@import url(...) layer(...)` には寄せない。ファイルを開いた瞬間にどのレイヤか分かるほうがよく、バンドラの `@import` の扱いにも依存しない
-- **`@import` の並び順はカスケードに影響しない。** 順序を決めるのは目次の宣言のほう。ビルド後の `dist/emoklore.css` に宣言文そのものは残らないが、ミニファイアが同じレイヤの規則をまとめて宣言順に並べ替えてから落とすので、順序は保たれる
+- **レイヤ名の綴り間違いは誰も指摘しない。** 未宣言のレイヤは最後に積まれ、今より強くなる形で通ってしまう
 - dev では `tools/vite-plugin-foundry-dev.ts` が全体を `@layer system { ... }` で包む。devと本番で解決結果は一致する
 - **レイヤ名を綴り間違えても Foundry は何も言わない。** 未宣言のレイヤは最後（`exceptions` の後）に積まれるので「今より強くなる」形で通ってしまう。DevToolsのStylesペインで `system.<名前>` として出ているかを目で見ること
 
@@ -50,10 +36,6 @@ CSS・テンプレート・ダイアログの規約と、その背後にある�
 **テーマで変わる値は `.emoklore` に、変わらない値は `:root` に置く。** チャットカードは `.emoklore` の外に出るので、`.emoklore` に置いた変数はカード側から引けない。**引けない変数を書いても宣言が無効になるだけで、警告は何も出ない** — 角丸が0になって初めて気付くことになる。色はテーマ別ブロックが `.emoklore` を前提にしているのでそのまま、角丸のようにテーマと無関係な値は `:root` に置いて両方から引けるようにする。
 
 これはDOM上のどこに居るかで決まる話なので、セレクタの書き方（下記のスコープの規則）では解けない。
-
-::: tip テーマの2ブロックは触らない
-`css/variables.css` の `.theme-dark .emoklore:not(.theme-light), .emoklore.theme-dark` という形は場当たりではない。本体や dnd5e はレイヤを `general` / `specific` に分けて同じ問題を解いているが、**あれはLESSのmixinで値を2回展開できるから成立する**。素のCSSで真似るとライトの値を全部書き写すことになり、いまの2ブロックより悪くなる。
-:::
 
 ## 寸法の決め方
 
@@ -72,8 +54,6 @@ CSS・テンプレート・ダイアログの規約と、その背後にある�
 - 揃えたい要素同士は、**同じグリッドコンテナのトラックを共有させる**
 - 入れ子の要素を親のトラックに載せるときは `grid-template-rows: subgrid` / `grid-template-columns: subgrid` を使う
 - **`margin-top: 5px` のようなpxの微調整で揃えない**。それは揃っていることの証明にならない
-
-HP・MP・共鳴の3本のバーは、`.em-resources` が持つ行トラックを `subgrid` で共有している。共鳴は見出しが3行ぶんの高さを取るが、バーは他と同じ行トラックに落ちるので必ず揃う。
 
 ## はみ出しの扱い
 
@@ -99,12 +79,7 @@ HP・MP・共鳴の3本のバーは、`.em-resources` が持つ行トラック�
 | `--spacer-12` | タブの中身を囲う余白／区分どうしの間隔 | `--emoklore-tab-padding` / `--emoklore-section-gap` |
 | `--spacer-16` | 大きな面どうしの間隔 | サイドバーとタブ、段組みの列間 |
 
-シートをまたいで揃えたい2つには名前を付けてある（`css/variables.css`）。
-
-| トークン | 役割 |
-|---|---|
-| `--emoklore-tab-padding` | タブの中身を囲う余白 |
-| `--emoklore-section-gap` | 区分（見出しを持つまとまり）どうしの間隔 |
+シートをまたいで揃えたいものにだけ `css/variables.css` で名前を付ける（`--emoklore-tab-padding` と `--emoklore-section-gap`）。
 
 ### 余白は誰が持つか
 
@@ -142,14 +117,7 @@ HP・MP・共鳴の3本のバーは、`.em-resources` が持つ行トラック�
 
 ブランド色は**色相を保ったまま、ライトでは暗く・ダークでは明るく**する。地の色が反転するので、同じ値を両方で使うと必ずどちらかでコントラストが落ちる。
 
-実際に地の色を測ると、ライトが `#DAD8CC`（パーチメント）、ダークが `#0F0D16` だった。同じ青でも `#42A5F5` はダークで7.28:1、ライトではわずか1.85:1しかない。
-
-| 役割 | ライト | 比 | ダーク | 比 |
-|---|---|---|---|---|
-| アクセント（エモクロア） | `#0B5FA5` | 4.59 | `#42A5F5` | 7.28 |
-| ガイアケア | `#A34400` | 4.34 | `#F57C00` | 7.13 |
-| HP | `#2E7D32` | 3.58 | `#43A047` | 5.84 |
-| MP | `#B3300F` | 4.39 | `#E64A19` | 4.92 |
+実測した地の色はライトが `#DAD8CC`（パーチメント）、ダークが `#0F0D16`。同じ青でも `#42A5F5` はダークで7.28:1、ライトではわずか1.85:1しかない。各色の値と比は `css/variables.css` に並べて書く。
 
 ### コントラストの下限
 
@@ -186,14 +154,7 @@ HP・MP・共鳴の3本のバーは、`.em-resources` が持つ行トラック�
 
 シートは本体のシート設定でテーマを個別に固定できる。固定すると `DocumentSheetV2._initializeApplicationOptions` がルート要素に `themed` と `theme-light` / `theme-dark` を付ける。
 
-このとき **`.theme-dark .emoklore` のような子孫セレクタだけで書いてはいけない**。ライトに固定したシートでも `body` が `theme-dark` なら一致してしまい、本体設定を切り替えるたびにシートの色が変わる。
-
-自分でテーマを宣言している要素を除外して、近いほうの宣言が勝つようにする。
-
-```css
-.theme-dark .emoklore:not(.theme-light),
-.emoklore.theme-dark { /* ダークの値 */ }
-```
+このとき `.theme-dark .emoklore` のような子孫セレクタだけで書くと、ライトに固定したシートでも `body` が `theme-dark` なら一致してしまう。自分でテーマを宣言している要素を除外して、近いほうの宣言が勝つようにする（形は `css/variables.css` のダークのブロック）。
 
 なお個別テーマは**構築時に解決される**（`_initializeApplicationOptions`）。設定を変えても既存のシートインスタンスには反映されないので、確認するときはシートを開き直す。
 
@@ -222,13 +183,7 @@ HP・MP・共鳴の3本のバーは、`.em-resources` が持つ行トラック�
 
 **行のアイコンを閲覧モードで隠すのは誤爆を防ぐためで、操作そのものを封じるためではない。** 隠したぶんは行の右クリックメニューに置き、そちらは**モードで絞らず権限だけで絞る**（dnd5e・draw-steel・ryuutama も同じ割り切り）。
 
-メニューは `EmokloreActorSheet` が1本だけ張っている。足すときの作法は次のとおり。
-
-- **`ApplicationV2#_createContextMenu()` を通す。** `jQuery: false` と `get...ContextOptions` フック（モジュールが項目を足せる口）が付いてくる。`ContextMenu.create()` は ApplicationV2 に対して例外を投げる
-- **登録は `_onFirstRender` で1回だけ。** コンストラクタが container に直接リスナを張るので、`_onRender` で作るとリスナが積み上がる
-- **`fixed: true` を渡す。** タブは `overflow: auto` なので、注入方式だとメニューが切られる
-- 項目の綴りは **`label` / `visible` / `onClick(event, target)`**（`name` / `condition` / `callback` は非推奨）。`label` は本体が `_loc` を通すのでキーをそのまま渡す。`visible` は開くたびに評価される
-- 行には `data-document-class` と `data-item-id` / `data-effect-id` を持たせる。`utils/sheet.ts` の `getEmbeddedDocument` がこれで引く
+メニューは `EmokloreActorSheet`（`applications/actor-sheet.ts`）が1本だけ張っている。項目の綴りは **`label` / `visible` / `onClick(event, target)`** で、`name` / `condition` / `callback` は非推奨。行には `data-document-class` と `data-item-id` / `data-effect-id` を持たせる。
 
 **本体は、座標を持たない合成イベントに対して、見えていないターゲットのメニューを開かない**（`_setFixedPosition` の `checkVisibility`）。テストから右クリックを再現するときは、タブを開いたうえで `clientX` / `clientY` を渡す。
 
@@ -309,31 +264,19 @@ HP・MP・共鳴の3本のバーは、`.em-resources` が持つ行トラック�
 3. 片方を変えたらもう片方も変わってほしい
 4. **役割で名付けられる**（「ボタン」「画像枠」「札」）。`em-pair`（対を横に並べる）のような**形の名前しか付かないものは部品にしない**
 
-いまある部品は次のとおり。
-
-| 部品 | 役割 |
-|---|---|
-| `em-button`（`--inline` / `--wrap`） | 本体の `--button-size` による高さの固定を外し、中身なりに縮むボタン |
-| `em-avatar`（`--em-avatar-size`） | 画像の枠。枠線を消して角を丸め、切り抜く |
-| `em-section-title` / `em-section-head` | 区分の見出し。右端に操作を置くなら `em-section-head` で包む |
-| `em-stat-tile` | 名前と数字の小さな枠。能力値と、怪異の装甲・イニシアチブなど |
-| `em-rollable` | 押すと判定が飛ぶ名前。ホバーで文字を光らせる |
-| `em-tag` | 値を1つ囲って見せる札 |
-| `em-terms` | `dl` の対の並び |
-| `em-meta` | 主役の隣に置く控えめな補足 |
-| `em-mod-mark`（`--down` / `--value`） | 効果が掛かっていることの印。増減の色はここだけが持ち、数字・見出し・アイコンに合成する |
+いまある部品とその役割は `css/components/` の各ファイルの先頭コメントにある。
 
 **作らなかったもの2件を理由つきで残す。**
 
-`overflow: hidden; text-overflow: ellipsis; white-space: nowrap` は8箇所にあるが部品にしていない。2を満たさない — CSSの定型句で、読めばそのまま意味が分かり、ずれようがない。**数が多いことは理由にならない。**
+`overflow: hidden; text-overflow: ellipsis; white-space: nowrap` は繰り返し出てくるが部品にしていない。2を満たさない — CSSの定型句で、読めばそのまま意味が分かり、ずれようがない。**数が多いことは理由にならない。**
 
-`em-pair`（ラベルと値を1行に）と `em-num`（桁の少ない数値入力）は一度作って**やめた**。4を満たさず、NPC・怪異の2シートに閉じているのでセレクタを並べれば足りる。戻したことでマークアップはむしろ短くなった（`class` 属性 446→433）。
+`em-pair`（ラベルと値を1行に）と `em-num`（桁の少ない数値入力）は一度作って**やめた**。4を満たさず、NPC・怪異の2シートに閉じているのでセレクタを並べれば足りる。戻したほうがマークアップも短い。
 
 ### この設計の位置づけ
 
 BEMを土台に、層をまたぐ共有だけ合成を許す形になる。[CUBE CSS](https://cube.fyi/) の Composition / Utility / Block に近いが、**Exception（`data-*` で状態を表す）は採っていない** — `data-*` はJSのフック専用という規約を保つため。
 
-「BEMが崩れている」ように見えたら、それは層をまたぐ共有のぶん。1要素に2つ以上のクラスが載るのは37箇所で、内訳は上の表の部品が入っているところになる。
+「BEMが崩れている」ように見えたら、それは層をまたぐ共有のぶん。1要素に2つ以上のクラスが載るのは、部品を合成しているところになる。
 
 ### セレクタのスコープ
 
@@ -365,11 +308,14 @@ BEMを土台に、層をまたぐ共有だけ合成を許す形になる。[CUBE
 クラスを消す前に **`grep -rn "<クラス名>" module/ templates/ tests/`** を通すこと。
 :::
 
-**例外は、見分けのつかない兄弟を区別しているとき。** グリッドのセルがこれにあたる。`.em-effect-change__target` / `__type` / `__value` / `__phase` / `__priority` は規則を持たないが、6列に並ぶ `div` を見分ける手掛かりがこれしかない。列の位置だけが頼りの状態にすると、順序を入れ替えたときに何が起きたか読めなくなる。
+**例外は、見分けのつかない兄弟を区別しているとき。** 6列に並ぶグリッドのセルのように、列の位置だけが頼りになる `div` には、規則が無くてもクラスを残す。順序を入れ替えたときに何が起きたか読めなくなるため。残したものは `tools/check-css` のallowlistに載せる。
 
 逆に、`<i class="em-tile__icon fa-solid fa-...">` の `em-tile__icon` のように**役割が中身から明らかで、規則も持たないもの**は落とす。
 
-この突き合わせは `npm run check:css` が機械で見ている — どこからも参照されない規則と、規則もフックも無いテンプレートのクラスの両方向で、フックの検索範囲には `module/` と `tests/live/` も入る。上の例外（兄弟を区別するクラス）はチェッカーのallowlistに理由ごと載せてある。
+この突き合わせは `npm run check:css` が機械で見ている。
+
+### 要素の選び方
+
 - **意味を持つ要素を使う**。対になった項目の並びは `dl` / `dt` / `dd`、リストは `ul` / `ol`、フォームの塊は `fieldset` / `legend`。`div` を並べてCSSで見た目だけ整えない
 - **レイアウトのためだけのラッパを増やさない**。グリッドの入れ子が要るように見えたら、まず `grid-template-areas` や `subgrid` で親のトラックに直接載せられないか検討する。`display: contents` も選択肢になる
 - `vite.config.ts` は lib mode で `cssFileName` が単一値なので、**CSSは1ファイルにしか出せない**。`styles` を複数エントリにするには `viteStaticCopy` 経由の別系統が要る
@@ -439,17 +385,6 @@ TS側で翻訳を引くときは本体のグローバル `_loc` を使う（`gam
 `changeTab`（`api/application.mjs`）は `render()` を呼ばず `classList.toggle("active", ...)` するだけなので、**`class="tab"` と `data-group` を持たない要素はタブ切替で一切触られない**。本体自身が `CategoryBrowser` / `JournalEntrySheet` / `ActiveEffectConfig` で同じ構造を使っている。
 
 パートは `.window-content` 直下に兄弟として並ぶ。入れ子は作れないので、**横に並べたければグリッドで配置する**。
-
-```css
-.window-content {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  grid-template-rows: auto auto minmax(0, 1fr);
-}
-.em-sheet-header, nav.tabs { grid-column: 1 / -1; }
-.em-sidebar { grid-column: 1; grid-row: 3; }
-section.tab { grid-column: 2; grid-row: 3; overflow: auto; }
-```
 
 本体が `.window-content` に `overflow: hidden` を入れているので、各パートに `overflow: auto` を置けば独立してスクロールする。スクロール位置を再描画から守るには `PARTS` の `scrollable` に宣言する。
 
