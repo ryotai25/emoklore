@@ -4,6 +4,10 @@
 import { existsSync, lstatSync, mkdirSync, readFileSync, symlinkSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 
+/** ファイルが無いことによる失敗か */
+const isMissing = (error: unknown) =>
+  error instanceof Error && "code" in error && error.code === "ENOENT";
+
 if (!existsSync("foundry-config.yaml")) {
   console.log(
     "foundry-config.yaml がありません（example-foundry-config.yaml をコピーして作成）。symlink作成をスキップしました",
@@ -12,24 +16,25 @@ if (!existsSync("foundry-config.yaml")) {
 }
 
 // installPath: "..." の1行だけを想定した簡易パース（js-yaml非依存）
-const config = {};
+const config: Record<string, string> = {};
 for (const line of readFileSync("foundry-config.yaml", "utf-8").split("\n")) {
-  const match = line.match(/^(\w+):\s*(.+?)\s*$/);
-  if (!match) continue;
-  let value = match[2];
+  const [, key, raw] = line.match(/^(\w+):\s*(.+?)\s*$/) ?? [];
+  if (key === undefined || raw === undefined) continue;
+  let value = raw;
   if (/^".*"$/.test(value)) value = value.slice(1, -1).replaceAll("\\\\", "\\");
   else if (/^'.*'$/.test(value)) value = value.slice(1, -1);
-  config[match[1]] = value;
+  config[key] = value;
 }
 
-if (!config.installPath) {
+const { installPath } = config;
+if (!installPath) {
   console.error("foundry-config.yaml に installPath がありません");
   process.exit(1);
 }
 
 // electron配布はアプリ本体が resources/app に入れ子になっている（Node配布はルート直下）
-const nested = join(config.installPath, "resources", "app");
-const fileRoot = existsSync(nested) ? nested : config.installPath;
+const nested = join(installPath, "resources", "app");
+const fileRoot = existsSync(nested) ? nested : installPath;
 
 mkdirSync("foundry", { recursive: true });
 for (const dir of ["client", "common"]) {
@@ -46,7 +51,7 @@ for (const dir of ["client", "common"]) {
     }
     unlinkSync(linkPath);
   } catch (error) {
-    if (error.code !== "ENOENT") throw error;
+    if (!isMissing(error)) throw error;
   }
   symlinkSync(target, linkPath);
   console.log(`${linkPath} -> ${target}`);

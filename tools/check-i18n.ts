@@ -9,6 +9,9 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+/** lang/*.json の木。葉は訳文 */
+type LangTree = { [key: string]: string | LangTree };
+
 const LANG = "lang/ja.json";
 
 // 未定義チェックの対象にする名前空間。
@@ -32,27 +35,27 @@ const KEY_SHAPE = new RegExp(`^(?:${OWNED_ROOTS.join("|")})(?:\\.${SEGMENT})+$`)
 // 引用符・バッククォートで囲まれた、こちらの名前空間で始まる文字列
 const QUOTED = new RegExp(`["'\`](?:${OWNED_ROOTS.join("|")})\\.[^"'\`\\n]*`, "g");
 
-const listFiles = (dir, ...exts) =>
+const listFiles = (dir: string, ...exts: string[]) =>
   readdirSync(dir, { recursive: true })
     .map(String)
     .filter((file) => exts.some((ext) => file.endsWith(ext)))
     .map((file) => join(dir, file));
 
-const flatten = (obj, prefix = "") =>
+const flatten = (obj: LangTree, prefix = ""): string[] =>
   Object.entries(obj).flatMap(([key, value]) => {
     const path = prefix ? `${prefix}.${key}` : key;
     return value !== null && typeof value === "object" ? flatten(value, path) : [path];
   });
 
 /** 葉ではない節（＝名前空間）のパス */
-const nodePaths = (obj, prefix = "") =>
+const nodePaths = (obj: LangTree, prefix = ""): string[] =>
   Object.entries(obj).flatMap(([key, value]) => {
     if (value === null || typeof value !== "object") return [];
     const path = prefix ? `${prefix}.${key}` : key;
     return [path, ...nodePaths(value, path)];
   });
 
-const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
  * ソースからキーらしき文字列を拾う。
@@ -65,9 +68,9 @@ const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
  * ような説明用の綴りは拾わない。コメントを剥がす必要がないぶん、文字列中のURLを
  * 誤って切り落とす心配もない。
  */
-function collectReferences(source) {
-  const exact = new Set();
-  const patterns = new Map();
+function collectReferences(source: string) {
+  const exact = new Set<string>();
+  const patterns = new Map<string, RegExp>();
 
   for (const [match] of source.matchAll(QUOTED)) {
     const text = match.slice(1);
@@ -83,7 +86,7 @@ function collectReferences(source) {
   return { exact, patterns };
 }
 
-const lang = JSON.parse(readFileSync(LANG, "utf-8"));
+const lang: LangTree = JSON.parse(readFileSync(LANG, "utf-8"));
 const keys = flatten(lang);
 const defined = new Set(keys);
 const namespaces = new Set(nodePaths(lang));
@@ -92,10 +95,10 @@ const namespaces = new Set(nodePaths(lang));
 // JSDocの例（"EMOKLORE.Foo.bar"）だけで、それを拾うと嘘の未定義になる
 const sources = [...listFiles("templates", ".hbs"), ...listFiles("module", ".ts"), "system.json"];
 
-const referenced = new Set();
-const referencedPatterns = [];
-const referencedNamespaces = [];
-const undefinedRefs = [];
+const referenced = new Set<string>();
+const referencedPatterns: RegExp[] = [];
+const referencedNamespaces: string[] = [];
+const undefinedRefs: string[] = [];
 
 for (const file of sources) {
   const { exact, patterns } = collectReferences(readFileSync(file, "utf-8"));
@@ -127,7 +130,7 @@ for (const file of sources) {
 //
 // **参照として数えるだけでなく、解決するかも見る。** キーを動かしたときに
 // 追従を忘れると、画面に生キーが出る（実際に一度やった）。
-const collectValueReferences = (node, path = "") => {
+const collectValueReferences = (node: string | LangTree, path = ""): [string, string][] => {
   if (typeof node === "string") return KEY_SHAPE.test(node) ? [[path, node]] : [];
   if (node === null || typeof node !== "object") return [];
   return Object.entries(node).flatMap(([key, value]) =>

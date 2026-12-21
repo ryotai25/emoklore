@@ -8,12 +8,12 @@
 // APIに到達できないときは落とさずスキップする（check:roadmap と同じ設計）
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { fetchIssueStates } from "./issue-state.mjs";
+import { fetchIssueStates } from "./issue-state.ts";
 
 // コメント類。閉じた番号は「証拠: #N」の形だけ許す
-const CODE_TREES = [
+const CODE_TREES: [dir: string, exts: string[]][] = [
   ["module", [".ts"]],
-  ["tools", [".mjs", ".ts", ".grit"]],
+  ["tools", [".ts", ".grit"]],
   ["tests", [".mjs", ".ts"]],
   ["templates", [".hbs"]],
   ["css", [".css"]],
@@ -31,7 +31,7 @@ const DOCS_FILES = [
   "CLAUDE.md",
 ];
 
-const walk = (dir, exts, files) => {
+const walk = (dir: string, exts: string[], files: string[]) => {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const entryPath = path.posix.join(dir, entry.name);
     if (entry.isDirectory()) walk(entryPath, exts, files);
@@ -48,8 +48,18 @@ for (const [dir, exts] of CODE_TREES) {
 // 区別できないので、明示の形（Issue/PR/証拠の前置き）だけを見る
 const REF_RE = /(?<![\w#])(?:(Issue|PR)\s)?#(\d+)\b/g;
 
-const refs = [];
-const collect = (file, docsStrict) => {
+type IssueRef = {
+  file: string;
+  line: number;
+  text: string;
+  number: number;
+  /** 「証拠: #N」の形で引いているか */
+  evidence: boolean;
+  /** docsの本文か。閉じた番号に例外を認めない */
+  docsStrict: boolean;
+};
+const refs: IssueRef[] = [];
+const collect = (file: string, docsStrict: boolean) => {
   const explicitOnly = file.endsWith(".css");
   readFileSync(file, "utf-8")
     .split("\n")
@@ -79,7 +89,7 @@ if (unreachable.length > 0) {
   );
 }
 
-const problems = [];
+const problems: string[] = [];
 for (const { file, line, text, number, evidence, docsStrict } of refs) {
   const state = states.get(number);
   const at = `${file}:${line}`;

@@ -133,7 +133,7 @@ jobs:
       - name: Fetch Foundry sources
         id: fetch
         if: steps.foundry-cache.outputs.cache-hit != 'true' && env.HAS_CREDENTIALS == 'true'
-        run: node tools/fetch-foundry.mjs
+        run: node tools/fetch-foundry.ts
         env:
           FOUNDRY_USERNAME: ${{ secrets.FOUNDRY_USERNAME }}
           FOUNDRY_PASSWORD: ${{ secrets.FOUNDRY_PASSWORD }}

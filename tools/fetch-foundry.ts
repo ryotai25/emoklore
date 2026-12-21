@@ -1,5 +1,5 @@
 // FoundryVTT本体（Node配布版zip）をfoundryvtt.comから取得し、型チェックに必要な
-// client/ と common/ だけを foundry/ に展開する。CI用（ローカルはcreate-symlinks.mjsを使う）
+// client/ と common/ だけを foundry/ に展開する。CI用（ローカルはcreate-symlinks.tsを使う）
 // 認証フロー:
 //   トップページでCSRFトークン取得 → POST /auth/login/ → /releases/download でpresigned URL取得 → zip展開
 // フォームのフィールド名（username / password / next / login）は実サイトのログインフォームに合わせている
@@ -18,10 +18,10 @@ if (!FOUNDRY_USERNAME || !FOUNDRY_PASSWORD || !FOUNDRY_BUILD) {
   process.exit(1);
 }
 
-const jar = new Map();
-const storeCookies = (res) => {
+const jar = new Map<string, string>();
+const storeCookies = (res: Response) => {
   for (const cookie of res.headers.getSetCookie()) {
-    const [pair] = cookie.split(";");
+    const [pair = ""] = cookie.split(";");
     const eq = pair.indexOf("=");
     jar.set(pair.slice(0, eq).trim(), pair.slice(eq + 1));
   }

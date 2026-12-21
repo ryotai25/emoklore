@@ -22,7 +22,7 @@ const HOOKLESS_ALLOWED = new Set([
   "em-skill-row__spec",
 ]);
 
-const walk = (dir, exts, files = []) => {
+const walk = (dir: string, exts: string[], files: string[] = []): string[] => {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const entryPath = path.posix.join(dir, entry.name);
     if (entry.isDirectory()) walk(entryPath, exts, files);
@@ -33,36 +33,37 @@ const walk = (dir, exts, files = []) => {
 
 // コメントの中の言及は定義でも使用でもない。クラス名を文章で説明しているだけの
 // 箇所を拾うと、消えた規則が「使われている」ことになってしまう
-const stripCss = (src) => src.replace(/\/\*[\s\S]*?\*\//g, "");
-const stripHbs = (src) =>
+const stripCss = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, "");
+const stripHbs = (src: string) =>
   src
     .replace(/\{\{!--[\s\S]*?--\}\}/g, "")
     .replace(/\{\{![\s\S]*?\}\}/g, "")
     .replace(/<!--[\s\S]*?-->/g, "");
-const stripTs = (src) => src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+const stripTs = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
 // 左に単語が続く形（data-item-type の中の em-type など）を拾わない
 const TOKEN = /(?<![a-z0-9_-])em-[a-z0-9_-]+/g;
 
 // --- CSS側: 定義されているクラス --------------------------------------------
 
-const defined = new Map(); // クラス → Set<ファイル>
+const defined = new Map<string, Set<string>>(); // クラス → Set<ファイル>
 for (const file of walk("css", [".css"])) {
-  for (const m of stripCss(readFileSync(file, "utf-8")).matchAll(/\.(em-[a-z0-9_-]+)/g)) {
-    if (!defined.has(m[1])) defined.set(m[1], new Set());
-    defined.get(m[1]).add(file);
+  for (const [, name] of stripCss(readFileSync(file, "utf-8")).matchAll(/\.(em-[a-z0-9_-]+)/g)) {
+    if (name === undefined) continue;
+    const files = defined.get(name) ?? new Set();
+    defined.set(name, files.add(file));
   }
 }
 
 // --- 使用側 ------------------------------------------------------------------
 
-const exact = new Set(); // 完全なクラス名
-const prefixes = new Set(); // 「em-meter--」のように {{...}} の手前で切れた前方一致
-const templateTokens = new Map(); // 掴み手の検査用: テンプレートに書かれた完全な名前 → ファイル
-const moduleTokens = new Set();
-const testTokens = new Set();
+const exact = new Set<string>(); // 完全なクラス名
+const prefixes = new Set<string>(); // 「em-meter--」のように {{...}} の手前で切れた前方一致
+const templateTokens = new Map<string, string>(); // 掴み手の検査用: テンプレートに書かれた完全な名前 → ファイル
+const moduleTokens = new Set<string>();
+const testTokens = new Set<string>();
 
-const collectTokens = (text, onToken) => {
+const collectTokens = (text: string, onToken?: (token: string) => void) => {
   for (const m of text.matchAll(TOKEN)) {
     if (/[-_]$/.test(m[0])) prefixes.add(m[0]);
     else {
@@ -89,8 +90,8 @@ for (const file of walk("tests", [".mjs"])) {
 
 // --- 突き合わせ --------------------------------------------------------------
 
-const isUsed = (name) => exact.has(name) || [...prefixes].some((p) => name.startsWith(p));
-const orphans = [...defined.keys()].filter((name) => !isUsed(name));
+const isUsed = (name: string) => exact.has(name) || [...prefixes].some((p) => name.startsWith(p));
+const orphans = [...defined].filter(([name]) => !isUsed(name));
 
 const hookless = [...templateTokens.keys()].filter(
   (name) =>
@@ -109,7 +110,7 @@ const staleAllowlist = [...HOOKLESS_ALLOWED].filter(
 
 if (orphans.length > 0) {
   console.error(`どこからも参照されないCSS規則: ${orphans.length}件`);
-  for (const name of orphans) console.error(`  - .${name}  (${[...defined.get(name)].join(", ")})`);
+  for (const [name, files] of orphans) console.error(`  - .${name}  (${[...files].join(", ")})`);
   console.error("規則を消すか、クラスを消したのが誤りならテンプレート側を戻す");
 }
 if (hookless.length > 0) {
