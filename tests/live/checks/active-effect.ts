@@ -120,7 +120,8 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         };
 
         const baseline = await rollOnce();
-        const [effect] = await a.createEmbeddedDocuments("ActiveEffect", [
+        const modified = await window.__withEffect(
+          a,
           {
             name: `${tag}_global`,
             system: {
@@ -130,9 +131,8 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
               ],
             },
           },
-        ]);
-        const modified = await rollOnce();
-        await effect!.delete();
+          () => rollOnce(),
+        );
 
         const b = parse(baseline);
         const m = parse(modified);
@@ -161,16 +161,16 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
           source.resources?.hp?.max !== undefined && "resources.hp.max",
         ].filter(Boolean);
 
-        const [effect] = await a.createEmbeddedDocuments("ActiveEffect", [
+        const applied = await window.__withEffect(
+          a,
           {
             name: `${tag}_persist`,
             system: {
               changes: [{ key: "system.mod.target", type: "add", value: -2, phase: "initial" }],
             },
           },
-        ]);
-        const applied = a.system.mod.target;
-        await effect!.delete();
+          () => a.system.mod.target,
+        );
         const cleared = a.system.mod.target;
 
         const ok = stored.length === 0 && applied === -2 && cleared === 0;
@@ -192,16 +192,15 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         const a = window.__actor(`${tag}_char`, "character");
         const base = a.system.initiative;
 
-        const apply = async (phase: string) => {
-          const [effect] = await a.createEmbeddedDocuments("ActiveEffect", [
+        const apply = (phase: string) => {
+          return window.__withEffect(
+            a,
             {
               name: `${tag}_${phase}`,
               system: { changes: [{ key: "system.initiative", type: "add", value: 2, phase }] },
             },
-          ]);
-          const got = a.system.initiative;
-          await effect!.delete();
-          return got;
+            () => a.system.initiative,
+          );
         };
 
         // initial は prepareDerivedData が行動値を入れ直すぶん消える。final はその後に乗る
@@ -229,7 +228,8 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         if (!level) return { ok: false, detail: "〈検索〉のレベルが0で、0との区別が付かない" };
 
         // 数値フィールドへの文字列は本体が Roll として評価する（NumberField._castChangeDelta）
-        const [effect] = await a.createEmbeddedDocuments("ActiveEffect", [
+        const got = await window.__withEffect(
+          a,
           {
             name: `${tag}_ref`,
             system: {
@@ -243,9 +243,8 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
               ],
             },
           },
-        ]);
-        const got = a.system.mod.bonus;
-        await effect!.delete();
+          () => a.system.mod.bonus,
+        );
 
         const ok = got === level * 2;
         return {
@@ -268,7 +267,9 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         // DataField 経由で clean を通るので、はみ出しても捨てられずクランプされる。
         // docs/active-effect.md がこの挙動を前提に書いてある
         const physicalBefore = a.system.characteristics.physical.value;
-        const [effect] = await a.createEmbeddedDocuments("ActiveEffect", [
+        // mod には範囲を付けていないので、そちらは素通しで足される
+        const { clamped, unbounded } = await window.__withEffect(
+          a,
           {
             name: `${tag}_clamp`,
             system: {
@@ -288,11 +289,11 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
               ],
             },
           },
-        ]);
-        const clamped = a.system.characteristics.physical.value;
-        // mod には範囲を付けていないので、そちらは素通しで足される
-        const unbounded = a.system.characteristics.physical.mod.bonus;
-        await effect!.delete();
+          () => ({
+            clamped: a.system.characteristics.physical.value,
+            unbounded: a.system.characteristics.physical.mod.bonus,
+          }),
+        );
 
         const ok = clamped === 6 && unbounded === 99;
         return {
@@ -313,11 +314,11 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         // 登録表ではなく、実際に効果が開くシートを見る。
         // getSheetClassesForSubType が返すのは id とラベルで、クラスではない
         const a = window.__actor(`${tag}_char`, "character");
-        const [effect] = await a.createEmbeddedDocuments("ActiveEffect", [
+        const name = await window.__withEffect(
+          a,
           { name: `${tag}_sheet`, system: { changes: [] } },
-        ]);
-        const name = effect!.sheet?.constructor?.name;
-        await effect!.delete();
+          (effect) => effect.sheet?.constructor?.name,
+        );
 
         const ok = name === "EmokloreActiveEffectConfig";
         return { ok, detail: ok ? name : `使われたシート=${name}` };
@@ -331,7 +332,8 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       page,
       async (tag) => {
         const a = window.__actor(`${tag}_char`, "character");
-        const [effect] = await a.createEmbeddedDocuments("ActiveEffect", [
+        return window.__withEffectSheet(
+          a,
           {
             name: `${tag}_sheet`,
             system: {
@@ -345,35 +347,29 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
               ],
             },
           },
-        ]);
-        try {
-          await effect!.sheet.render(true);
-          await window.__waitFor(() => effect!.sheet.element?.querySelector("[data-change-row]"), {
-            label: "変更行の描画",
-          });
-          const row = effect!.sheet.element.querySelector("[data-change-row]")!;
-          const target = row.querySelector<HTMLInputElement>("[data-change-key-part=target]");
-          const aspect = row.querySelector<HTMLInputElement>("[data-change-key-part=aspect]");
-          const raw = row.querySelector<HTMLElement>("[data-change-key-part=raw]");
-          const phase = row.querySelector("[name$='.phase']");
+          "[data-change-row]",
+          (element) => {
+            const row = element.querySelector("[data-change-row]")!;
+            const target = row.querySelector<HTMLInputElement>("[data-change-key-part=target]");
+            const aspect = row.querySelector<HTMLInputElement>("[data-change-key-part=aspect]");
+            const raw = row.querySelector<HTMLElement>("[data-change-key-part=raw]");
+            const phase = row.querySelector("[name$='.phase']");
 
-          const ok =
-            target?.value === "characteristics.mentality" &&
-            aspect?.value === "bonus" &&
-            raw?.hidden === true &&
-            // 本体は phase を hidden でしか持たない。選べることがこの差し替えの主眼
-            phase?.tagName === "SELECT";
+            const ok =
+              target?.value === "characteristics.mentality" &&
+              aspect?.value === "bonus" &&
+              raw?.hidden === true &&
+              // 本体は phase を hidden でしか持たない。選べることがこの差し替えの主眼
+              phase?.tagName === "SELECT";
 
-          return {
-            ok,
-            detail: ok
-              ? `対象=${target.value} 修正先=${aspect.value} 段階は${phase.tagName}で選べる`
-              : `対象=${target?.value} 修正先=${aspect?.value} 生入力hidden=${raw?.hidden} 段階=${phase?.tagName}`,
-          };
-        } finally {
-          await effect!.sheet.close();
-          await effect!.delete();
-        }
+            return {
+              ok,
+              detail: ok
+                ? `対象=${target.value} 修正先=${aspect.value} 段階は${phase.tagName}で選べる`
+                : `対象=${target?.value} 修正先=${aspect?.value} 生入力hidden=${raw?.hidden} 段階=${phase?.tagName}`,
+            };
+          },
+        );
       },
       TAG,
     ),
@@ -384,55 +380,50 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       page,
       async (tag) => {
         const a = window.__actor(`${tag}_char`, "character");
-        const [effect] = await a.createEmbeddedDocuments("ActiveEffect", [
+        return window.__withEffectSheet(
+          a,
           {
             name: `${tag}_sheet`,
             system: {
               changes: [{ key: "system.mod.bonus", type: "add", value: 1, phase: "initial" }],
             },
           },
-        ]);
-        try {
-          await effect!.sheet.render(true);
-          await window.__waitFor(() => effect!.sheet.element?.querySelector("[data-change-row]"), {
-            label: "変更行の描画",
-          });
-          const row = effect!.sheet.element.querySelector("[data-change-row]")!;
-          const target = row.querySelector<HTMLInputElement>("[data-change-key-part=target]")!;
-          const aspect = row.querySelector<HTMLInputElement>("[data-change-key-part=aspect]")!;
-          const key = row.querySelector<HTMLInputElement>("[data-change-key]")!;
+          "[data-change-row]",
+          (element) => {
+            const row = element.querySelector("[data-change-row]")!;
+            const target = row.querySelector<HTMLInputElement>("[data-change-key-part=target]")!;
+            const aspect = row.querySelector<HTMLInputElement>("[data-change-key-part=aspect]")!;
+            const key = row.querySelector<HTMLInputElement>("[data-change-key]")!;
 
-          const before = key.value;
-          target.value = "skills.search";
-          target.dispatchEvent(new Event("change", { bubbles: true }));
-          aspect.value = "success";
-          aspect.dispatchEvent(new Event("change", { bubbles: true }));
-          const after = key.value;
+            const before = key.value;
+            target.value = "skills.search";
+            target.dispatchEvent(new Event("change", { bubbles: true }));
+            aspect.value = "success";
+            aspect.dispatchEvent(new Event("change", { bubbles: true }));
+            const after = key.value;
 
-          // 生入力へ倒したら、そちらの値がそのままキーになる
-          target.value = "__raw";
-          target.dispatchEvent(new Event("change", { bubbles: true }));
-          const rawInput = row.querySelector<HTMLInputElement>("[data-change-key-part=raw]")!;
-          rawInput.value = "system.initiative";
-          rawInput.dispatchEvent(new Event("change", { bubbles: true }));
-          const rawKey = key.value;
+            // 生入力へ倒したら、そちらの値がそのままキーになる
+            target.value = "__raw";
+            target.dispatchEvent(new Event("change", { bubbles: true }));
+            const rawInput = row.querySelector<HTMLInputElement>("[data-change-key-part=raw]")!;
+            rawInput.value = "system.initiative";
+            rawInput.dispatchEvent(new Event("change", { bubbles: true }));
+            const rawKey = key.value;
 
-          const ok =
-            before === "system.mod.bonus" &&
-            after === "system.skills.search.mod.success" &&
-            rawKey === "system.initiative" &&
-            rawInput.hidden === false;
+            const ok =
+              before === "system.mod.bonus" &&
+              after === "system.skills.search.mod.success" &&
+              rawKey === "system.initiative" &&
+              rawInput.hidden === false;
 
-          return {
-            ok,
-            detail: ok
-              ? `${before} → ${after} → ${rawKey}（生入力）`
-              : `前=${before} 後=${after} 生=${rawKey} hidden=${rawInput.hidden}`,
-          };
-        } finally {
-          await effect!.sheet.close();
-          await effect!.delete();
-        }
+            return {
+              ok,
+              detail: ok
+                ? `${before} → ${after} → ${rawKey}（生入力）`
+                : `前=${before} 後=${after} 生=${rawKey} hidden=${rawInput.hidden}`,
+            };
+          },
+        );
       },
       TAG,
     ),
@@ -443,46 +434,38 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       page,
       async (tag) => {
         const a = window.__actor(`${tag}_char`, "character");
-        const [effect] = await a.createEmbeddedDocuments("ActiveEffect", [
+        return window.__withEffectSheet(
+          a,
           { name: `${tag}_sheet`, system: { changes: [] } },
-        ]);
-        try {
-          await effect!.sheet.render(true);
-          await window.__waitFor(
-            () => effect!.sheet.element?.querySelector("[data-action=addChange]"),
-            {
-              label: "変更タブの描画",
-            },
-          );
-          // 本体の #onAddChange は key が空の行を足す。空を「読み取れないキー」と
-          // 同じ扱いにすると、行を足すたびに生入力が出てしまう
-          effect!.sheet.element.querySelector<HTMLElement>("[data-action=addChange]")!.click();
-          await window.__waitFor(() => effect!.sheet.element?.querySelector("[data-change-row]"), {
-            label: "追加した変更行",
-          });
+          "[data-action=addChange]",
+          async (element) => {
+            // 本体の #onAddChange は key が空の行を足す。空を「読み取れないキー」と
+            // 同じ扱いにすると、行を足すたびに生入力が出てしまう
+            element.querySelector<HTMLElement>("[data-action=addChange]")!.click();
+            await window.__waitFor(() => element.querySelector("[data-change-row]"), {
+              label: "追加した変更行",
+            });
 
-          const row = effect!.sheet.element.querySelector("[data-change-row]")!;
-          const target = row.querySelector<HTMLInputElement>("[data-change-key-part=target]");
-          const raw = row.querySelector<HTMLElement>("[data-change-key-part=raw]");
-          const aspect = row.querySelector<HTMLElement>("[data-change-key-part=aspect]");
-          const key = row.querySelector<HTMLInputElement>("[data-change-key]");
+            const row = element.querySelector("[data-change-row]")!;
+            const target = row.querySelector<HTMLInputElement>("[data-change-key-part=target]");
+            const raw = row.querySelector<HTMLElement>("[data-change-key-part=raw]");
+            const aspect = row.querySelector<HTMLElement>("[data-change-key-part=aspect]");
+            const key = row.querySelector<HTMLInputElement>("[data-change-key]");
 
-          const ok =
-            target?.value === "" &&
-            raw?.hidden === true &&
-            aspect?.hidden === false &&
-            key?.value === "";
+            const ok =
+              target?.value === "" &&
+              raw?.hidden === true &&
+              aspect?.hidden === false &&
+              key?.value === "";
 
-          return {
-            ok,
-            detail: ok
-              ? "対象は未選択、生入力は出ない、キーは空のまま"
-              : `対象=${target?.value} 生入力hidden=${raw?.hidden} 修正先hidden=${aspect?.hidden} キー=${key?.value}`,
-          };
-        } finally {
-          await effect!.sheet.close();
-          await effect!.delete();
-        }
+            return {
+              ok,
+              detail: ok
+                ? "対象は未選択、生入力は出ない、キーは空のまま"
+                : `対象=${target?.value} 生入力hidden=${raw?.hidden} 修正先hidden=${aspect?.hidden} キー=${key?.value}`,
+            };
+          },
+        );
       },
       TAG,
     ),
@@ -493,41 +476,36 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       page,
       async (tag) => {
         const a = window.__actor(`${tag}_char`, "character");
-        const [effect] = await a.createEmbeddedDocuments("ActiveEffect", [
+        return window.__withEffectSheet(
+          a,
           {
             name: `${tag}_sheet`,
             system: {
               changes: [{ key: "system.initiative", type: "add", value: 2, phase: "final" }],
             },
           },
-        ]);
-        try {
-          await effect!.sheet.render(true);
-          await window.__waitFor(() => effect!.sheet.element?.querySelector("[data-change-row]"), {
-            label: "変更行の描画",
-          });
-          const row = effect!.sheet.element.querySelector("[data-change-row]")!;
-          const target = row.querySelector<HTMLInputElement>("[data-change-key-part=target]");
-          const raw = row.querySelector<HTMLInputElement>("[data-change-key-part=raw]");
-          const aspect = row.querySelector<HTMLElement>("[data-change-key-part=aspect]");
+          "[data-change-row]",
+          (element) => {
+            const row = element.querySelector("[data-change-row]")!;
+            const target = row.querySelector<HTMLInputElement>("[data-change-key-part=target]");
+            const raw = row.querySelector<HTMLInputElement>("[data-change-key-part=raw]");
+            const aspect = row.querySelector<HTMLElement>("[data-change-key-part=aspect]");
 
-          // ここを塞ぐと、載っている有効な効果が編集できなくなる
-          const ok =
-            target?.value === "__raw" &&
-            raw?.value === "system.initiative" &&
-            raw?.hidden === false &&
-            aspect?.hidden === true;
+            // ここを塞ぐと、載っている有効な効果が編集できなくなる
+            const ok =
+              target?.value === "__raw" &&
+              raw?.value === "system.initiative" &&
+              raw?.hidden === false &&
+              aspect?.hidden === true;
 
-          return {
-            ok,
-            detail: ok
-              ? `対象=その他 生入力=${raw.value}`
-              : `対象=${target?.value} 生入力=${raw?.value} hidden=${raw?.hidden}`,
-          };
-        } finally {
-          await effect!.sheet.close();
-          await effect!.delete();
-        }
+            return {
+              ok,
+              detail: ok
+                ? `対象=その他 生入力=${raw.value}`
+                : `対象=${target?.value} 生入力=${raw?.value} hidden=${raw?.hidden}`,
+            };
+          },
+        );
       },
       TAG,
     ),
