@@ -1,13 +1,8 @@
 /* 武器カードはシートの外に出るため、.emoklore スコープに入れない。
-   自前のクラスはすべて em- 接頭辞なので、本体や他モジュールとは衝突しない */
+   自前のクラスはすべて em- 接頭辞なので、本体や他モジュールとは衝突しない。
+   骨組みとボタン列は怪異のカードと共通で、css/chat/attack-card.css が持つ */
 
 @layer chat {
-  .em-weapon-card {
-    display: flex;
-    flex-direction: column;
-    gap: var(--spacer-8);
-  }
-
   /* 画像と見出しを横に並べる。見出しの列は minmax(0, 1fr)。
      grid item の既定は min-width: auto なので、これがないと長い武器名が枠を破る */
   .em-weapon-card__head {
