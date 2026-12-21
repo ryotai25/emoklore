@@ -89,7 +89,7 @@ export async function run({ page, check }) {
         const sheet = game.actors.getName(`${tag}_kai`).sheet;
         await sheet.render(true);
         await window.__waitFor(
-          () => sheet.rendered && sheet.element?.querySelector(".em-kai__stats"),
+          () => sheet.rendered && sheet.element?.querySelector(".em-kai__header"),
           { label: "kaiシートの描画" },
         );
 

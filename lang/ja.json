@@ -276,7 +276,9 @@
           "status": "ステータス",
           "attacks": "攻撃",
           "effects": "効果"
-        }
+        },
+        "DiceCount": "{dice}DM",
+        "JudgelessCheck": "判定なし（成功数{successes}）"
       },
       "rowMenu": {
         "Open": "開く",

@@ -1,6 +1,6 @@
 {{! 怪異のヘッダ。名前とHP/MPは卓中（攻撃タブを開いたまま減らす）に常時見えている必要が
-    あるので、タブの外の独立パートにする。HP/MPは現行のstat形式のまま — 怪異の最大値は
-    派生ではなく手入力なので、NPCの「最大値は表示だけ」の形には寄せない }}
+    あるので、タブの外の独立パートにする。見た目はNPCのヘッダと揃える。違いは最大値で、
+    怪異の最大値は派生ではなく手入力なので、編集モードでは入力になる }}
 <header class="em-kai__header">
   <img class="em-avatar" src="{{document.img}}" data-edit="img" alt="" />
   {{#if isPlay}}
@@ -14,9 +14,10 @@
       組み立ての値である最大値だけを編集モードに残す。入力はスキーマから描くので、
       怪異のHP/MPが持つ min: 0 がそのまま効く }}
   <div class="em-kai__resources">
-    <label class="em-kai__stat">
-      <span>{{systemFields.resources.fields.hp.label}}</span>
-      <span class="em-kai__stat-edit">
+    <label class="em-kai__resource" data-tooltip="{{systemFields.resources.fields.hp.label}}">
+      {{! アイコンは共鳴者のメータ・NPCのヘッダと同じもの }}
+      <i class="fa-solid fa-heart em-kai__resource-icon" inert></i>
+      <span class="em-kai__resource-edit">
         {{formInput systemFields.resources.fields.hp.fields.value value=system.resources.hp.value}}
         <span>/</span>
         {{#if isPlay}}
@@ -26,9 +27,10 @@
         {{/if}}
       </span>
     </label>
-    <label class="em-kai__stat">
-      <span>{{systemFields.resources.fields.mp.label}}</span>
-      <span class="em-kai__stat-edit">
+    <label class="em-kai__resource" data-tooltip="{{systemFields.resources.fields.mp.label}}">
+      {{! アイコンは共鳴者のメータ・NPCのヘッダと同じもの }}
+      <i class="fa-solid fa-wand-magic-sparkles em-kai__resource-icon" inert></i>
+      <span class="em-kai__resource-edit">
         {{formInput systemFields.resources.fields.mp.fields.value value=system.resources.mp.value}}
         <span>/</span>
         {{#if isPlay}}

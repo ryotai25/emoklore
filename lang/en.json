@@ -276,7 +276,9 @@
           "status": "Status",
           "attacks": "Attacks",
           "effects": "Effects"
-        }
+        },
+        "DiceCount": "{dice}DM",
+        "JudgelessCheck": "No roll ({successes} successes)"
       },
       "rowMenu": {
         "Open": "Open",

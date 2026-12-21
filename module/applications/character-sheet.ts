@@ -74,6 +74,7 @@ export class EmokloreCharacterSheet extends EmokloreActorSheet {
       templates: [
         "templates/actor/partials/card.hbs",
         "templates/actor/partials/stat-row.hbs",
+        "templates/actor/partials/stat-tile.hbs",
         "templates/actor/partials/segments.hbs",
       ].map(systemPath),
       // トグルは畳んでも見えている必要があるので、内側だけをスクロールさせる
