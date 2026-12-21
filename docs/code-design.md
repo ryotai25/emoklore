@@ -240,7 +240,7 @@ CSSの命名規約が [UI設計の規約](/ui-design) にあるのと同じく�
 | Biome `noUnsafeMemberAccess` | 19件 | 全部が型の無い `tools/` `tests/live/` のスクリプト |
 | Biome `noAccidentalBitwiseOperators` / `noUninvokedArrayCallback` / `noDuplicateMapKeys` / `noUselessTypeAssertion` | 0件 | 2.6.11 では、わざと違反させたコードにも発火しなかった。0件が保証にならない |
 
-Biomeの型推論は部分的で（`?.` の短絡や `RegExp.exec` のnullを追えない）、型に関する検査の正は `tsc` 側にある。有効にしている型情報系ルール（`noFloatingPromises` など）は、`tsc` が見ない `tools/` `tests/live/` のJSにも届く保険と捉える。組み込みルールに無いものは**GritQLプラグインで書けることがある**（二重キャストの禁止がそれ）。「Biomeでは無理」と決める前にプラグインを検討すること。
+Biomeの型推論は部分的で（`?.` の短絡や `RegExp.exec` のnullを追えない）、型に関する検査の正は `tsc` 側にある。有効にしている型情報系ルール（`noFloatingPromises` など）は、`tsc` に無い検査を足すものと捉える。`tools/` と `tests/live/` もTSで、本体と同じ `tsc` の設定で見ている。組み込みルールに無いものは**GritQLプラグインで書けることがある**（二重キャストの禁止がそれ）。「Biomeでは無理」と決める前にプラグインを検討すること。
 
 ## コメント
 
