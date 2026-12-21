@@ -15,6 +15,35 @@ import {
 export const title = "NPC・怪異";
 
 export const run: CheckModule["run"] = async ({ page, check }) => {
+  /** 先頭のタブで開き、2つ目へ切り替えられること */
+  const checkTabs = (type: "npc" | "kai", tabs: [string, string, string]) =>
+    check(`${type}シートが3タブを持ち、切り替えで表示が移る`, () =>
+      assertInPage(
+        page,
+        async (key, expected) => {
+          const [first, second] = expected;
+          const sheet = window.__fx[key]().sheet;
+          await window.__openSheet(sheet);
+
+          const shown = [...sheet.element.querySelectorAll<HTMLElement>("nav.tabs [data-tab]")].map(
+            (el) => el.dataset.tab,
+          );
+          const active = () =>
+            sheet.element.querySelector<HTMLElement>("section.tab.active")?.dataset.tab;
+          const initial = active();
+          sheet.changeTab(second, "primary");
+          const afterChange = active();
+          sheet.changeTab(first, "primary");
+
+          const ok =
+            shown.join(",") === expected.join(",") && initial === first && afterChange === second;
+          return { ok, detail: `タブ=${shown.join("/")} 初期=${initial} 切替→${afterChange}` };
+        },
+        type,
+        tabs,
+      ),
+    );
+
   await check("npc・kai が作成でき、種別ごとの形を持つ", () =>
     assertInPage(page, () => {
       const npc = window.__fx.npc();
@@ -48,19 +77,13 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         { label: "npcシートの描画" },
       );
 
-      const leaked = new Set();
-      for (const mode of ["play", "edit"] as const) {
-        await window.__setMode(sheet, mode);
-        for (const key of window.__findUnresolvedKeys(sheet.element)) leaked.add(key);
-      }
+      const leaked = await window.__leakedKeys(sheet);
       await window.__setMode(sheet, "play");
 
       return {
-        ok: leaked.size === 0,
+        ok: leaked.length === 0,
         detail:
-          leaked.size === 0
-            ? "閲覧・編集とも なし"
-            : `生キー: ${[...leaked].slice(0, 5).join(", ")}`,
+          leaked.length === 0 ? "閲覧・編集とも なし" : `生キー: ${leaked.slice(0, 5).join(", ")}`,
       };
     }),
   );
@@ -88,11 +111,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         { label: "kaiシートの描画" },
       );
 
-      const leaked = new Set();
-      for (const mode of ["play", "edit"] as const) {
-        await window.__setMode(sheet, mode);
-        for (const key of window.__findUnresolvedKeys(sheet.element)) leaked.add(key);
-      }
+      const leaked = await window.__leakedKeys(sheet);
 
       // 攻撃欄のラベルはスキーマ（FIELDS.attacks.element.*）から引く。
       // 道を間違えると生キーではなく空文字になり、未解決キーの検査では見つからない
@@ -108,7 +127,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
 
       // 攻撃1件につきラベルが6つ。件数は検証データ側の都合なので割り切れることだけ見る
       const ok =
-        leaked.size === 0 &&
+        leaked.length === 0 &&
         labels.length > 0 &&
         labels.length % 6 === 0 &&
         blank === 0 &&
@@ -117,7 +136,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         ok,
         detail: ok
           ? `閲覧・編集とも なし／攻撃欄=${labels.join("・")}（名前=${namePlaceholder}）`
-          : `生キー: ${[...leaked].slice(0, 5).join(", ") || "なし"} 攻撃欄のラベル${labels.length}件（空${blank}）名前=${namePlaceholder || "空"}`,
+          : `生キー: ${leaked.slice(0, 5).join(", ") || "なし"} 攻撃欄のラベル${labels.length}件（空${blank}）名前=${namePlaceholder || "空"}`,
       };
     }),
   );
@@ -424,28 +443,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     }),
   );
 
-  await check("npcシートが3タブを持ち、切り替えで表示が移る", () =>
-    assertInPage(page, async () => {
-      const sheet = window.__fx.npc().sheet;
-      await window.__openSheet(sheet);
-
-      const tabs = [...sheet.element.querySelectorAll<HTMLElement>("nav.tabs [data-tab]")].map(
-        (el) => el.dataset.tab,
-      );
-      const active = () =>
-        sheet.element.querySelector<HTMLElement>("section.tab.active")?.dataset.tab;
-      const initial = active();
-      sheet.changeTab("items", "primary");
-      const afterChange = active();
-      sheet.changeTab("skills", "primary");
-
-      const ok =
-        tabs.join(",") === "skills,items,effects" &&
-        initial === "skills" &&
-        afterChange === "items";
-      return { ok, detail: `タブ=${tabs.join("/")} 初期=${initial} 切替→${afterChange}` };
-    }),
-  );
+  await checkTabs("npc", ["skills", "items", "effects"]);
 
   await check("npcのアイテムタブで防具を装備すると装甲に乗る", () =>
     assertInPage(page, async () => {
@@ -500,19 +498,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         const actor = window.__fx.npc();
         const sheet = actor.sheet;
         await window.__openSheet(sheet);
-        // 区分の帯は、編集モードでは3つとも出す（作成の ＋ を置く場所）。閲覧モードでは
-        // 中身のある区分だけを出すので、空の帯が残っていないことを見る
-        const sectionEls = () => [
-          ...sheet.element.querySelectorAll<HTMLElement>("section.tab.effects [data-effect-type]"),
-        ];
-        await window.__setMode(sheet, "edit");
-        sheet.changeTab("effects", "primary");
-        const sections = sectionEls().map((el) => el.dataset.effectType);
-        await window.__setMode(sheet, "play");
-        sheet.changeTab("effects", "primary");
-        const emptyInPlay = sectionEls().filter(
-          (el) => !el.querySelector(".em-data-table__row"),
-        ).length;
+        const { sections, emptyInPlay } = await window.__effectSections(sheet);
 
         const disabled = await window.__withEffect(
           actor,
@@ -588,28 +574,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     }),
   );
 
-  await check("kaiシートが3タブを持ち、切り替えで表示が移る", () =>
-    assertInPage(page, async () => {
-      const sheet = window.__fx.kai().sheet;
-      await window.__openSheet(sheet);
-
-      const tabs = [...sheet.element.querySelectorAll<HTMLElement>("nav.tabs [data-tab]")].map(
-        (el) => el.dataset.tab,
-      );
-      const active = () =>
-        sheet.element.querySelector<HTMLElement>("section.tab.active")?.dataset.tab;
-      const initial = active();
-      sheet.changeTab("attacks", "primary");
-      const afterChange = active();
-      sheet.changeTab("status", "primary");
-
-      const ok =
-        tabs.join(",") === "status,attacks,effects" &&
-        initial === "status" &&
-        afterChange === "attacks";
-      return { ok, detail: `タブ=${tabs.join("/")} 初期=${initial} 切替→${afterChange}` };
-    }),
-  );
+  await checkTabs("kai", ["status", "attacks", "effects"]);
 
   await check("kaiの攻撃タブで攻撃の追加・使用・削除ができる", () =>
     assertInPage(page, async () => {
@@ -674,19 +639,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         const actor = window.__fx.kai();
         const sheet = actor.sheet;
         await window.__openSheet(sheet);
-        // 区分の帯は、編集モードでは3つとも出す（作成の ＋ を置く場所）。閲覧モードでは
-        // 中身のある区分だけを出すので、空の帯が残っていないことを見る
-        const sectionEls = () => [
-          ...sheet.element.querySelectorAll<HTMLElement>("section.tab.effects [data-effect-type]"),
-        ];
-        await window.__setMode(sheet, "edit");
-        sheet.changeTab("effects", "primary");
-        const sections = sectionEls().map((el) => el.dataset.effectType);
-        await window.__setMode(sheet, "play");
-        sheet.changeTab("effects", "primary");
-        const emptyInPlay = sectionEls().filter(
-          (el) => !el.querySelector(".em-data-table__row"),
-        ).length;
+        const { sections, emptyInPlay } = await window.__effectSections(sheet);
 
         const rendered = await window.__withEffect(
           actor,
@@ -860,17 +813,13 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       page,
       async (tag) => {
         const results = [];
-        // タブ化で、タブのパートがスクロールの単位になった（npc・kai とも）
-        for (const [type, sel] of [
-          ["npc", "section.tab.active"],
-          ["kai", "section.tab.active"],
-        ] as const) {
+        for (const type of ["npc", "kai"] as const) {
           const sheet = window.__actor(`${tag}_${type}`, type).sheet;
           await window.__openSheet(sheet);
           // 編集モードは全項目が出て確実にはみ出す。枠を小さくして溢れさせる
           await window.__setMode(sheet, "edit");
           await sheet.setPosition({ height: 220 });
-          const part = sheet.element.querySelector(sel)!;
+          const part = sheet.element.querySelector("section.tab.active")!;
           await window.__waitFor(() => part.scrollHeight > part.clientHeight + 4, {
             soft: true,
             label: `${type}のはみ出し`,
