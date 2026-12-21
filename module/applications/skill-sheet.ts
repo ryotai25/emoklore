@@ -37,16 +37,18 @@ export class EmokloreSkillSheet extends EmokloreItemSheet {
 
   override async _prepareContext(options: EmokloreRenderOptions): Promise<SkillContext> {
     const baseContext = await super._prepareContext(options);
-    const context = baseContext as SkillContext;
     const system = this.item.system;
 
-    context.categoryLabel = localizeSkillCategory(system.category);
-    context.characteristicLabel = formatCharacteristicOptions(system.characteristicOptions);
-    context.groupLabel = formatSkillGroup(system.group);
-    // ベース技能はレベルを持たないので、閲覧でも編集でもレベルの行を出さない
-    context.showLevel = !system.isBase;
-    context.notesHTML = await enrichDocumentHTML(this.item, system.notes);
-
-    return context;
+    return {
+      ...baseContext,
+      document: this.item,
+      system,
+      categoryLabel: localizeSkillCategory(system.category),
+      characteristicLabel: formatCharacteristicOptions(system.characteristicOptions),
+      groupLabel: formatSkillGroup(system.group),
+      // ベース技能はレベルを持たないので、閲覧でも編集でもレベルの行を出さない
+      showLevel: !system.isBase,
+      notesHTML: await enrichDocumentHTML(this.item, system.notes),
+    };
   }
 }

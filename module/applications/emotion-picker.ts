@@ -7,7 +7,6 @@ import { isResonantEmotionKey, type ResonantEmotionKey } from "../config/resonan
 import { systemPath } from "../constants";
 import { formatEmotion } from "../utils/emotion";
 import { buildEmotionColumns } from "./helpers";
-import type { ApplicationV2Statics } from "./types";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -58,10 +57,10 @@ type EmotionPickerContext = ApplicationRenderContext & {
  * 状態（どの枠を埋めているか・いま何が選ばれているか）と複数のアクションを持つので、
  * `DialogV2.prompt` ではなく ApplicationV2 のサブクラスにしてある（docs/ui-design.md）。
  */
-export class EmotionPicker extends (HandlebarsApplicationMixin(
+export class EmotionPicker extends HandlebarsApplicationMixin(
   foundry.applications.api.ApplicationV2,
-) as ReturnType<typeof HandlebarsApplicationMixin> & ApplicationV2Statics) {
-  static override DEFAULT_OPTIONS = {
+) {
+  static DEFAULT_OPTIONS = {
     id: "emotion-picker-{id}",
     // emoklore は変数の定義スコープ、emotion-picker はこのピッカーのスタイルのスコープ。
     // standard-form は必須（本体の .form-footer などはすべてその子孫にスコープされている）

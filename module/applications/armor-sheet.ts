@@ -30,13 +30,15 @@ export class EmokloreArmorSheet extends EmokloreItemSheet {
 
   override async _prepareContext(options: EmokloreRenderOptions): Promise<ArmorContext> {
     const baseContext = await super._prepareContext(options);
-    const context = baseContext as ArmorContext;
     const system = this.item.system;
 
-    // 未記入の適用条件は行ごと出さない（空のラベルだけが並ぶのを避ける）
-    context.showCoverage = Boolean(system.coverage);
-    context.notesHTML = await enrichDocumentHTML(this.item, system.notes);
-
-    return context;
+    return {
+      ...baseContext,
+      document: this.item,
+      system,
+      // 未記入の適用条件は行ごと出さない（空のラベルだけが並ぶのを避ける）
+      showCoverage: Boolean(system.coverage),
+      notesHTML: await enrichDocumentHTML(this.item, system.notes),
+    };
   }
 }

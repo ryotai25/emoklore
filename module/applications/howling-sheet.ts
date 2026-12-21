@@ -33,15 +33,17 @@ export class EmokloreHowlingSheet extends EmokloreItemSheet {
 
   override async _prepareContext(options: EmokloreRenderOptions): Promise<HowlingContext> {
     const baseContext = await super._prepareContext(options);
-    const context = baseContext as HowlingContext;
     const system = this.item.system;
 
-    context.categoryLabel = localizeHowlingCategory(system.category);
-    // 閲覧では印つきで並べる。編集は SetField の choices がそのまま複数選択になる
-    context.recoverySkillLabel = formatSkillRefs(system.recovery.skills);
-    context.effectHTML = await enrichDocumentHTML(this.item, system.effect);
-    context.notesHTML = await enrichDocumentHTML(this.item, system.notes);
-
-    return context;
+    return {
+      ...baseContext,
+      document: this.item,
+      system,
+      categoryLabel: localizeHowlingCategory(system.category),
+      // 閲覧では印つきで並べる。編集は SetField の choices がそのまま複数選択になる
+      recoverySkillLabel: formatSkillRefs(system.recovery.skills),
+      effectHTML: await enrichDocumentHTML(this.item, system.effect),
+      notesHTML: await enrichDocumentHTML(this.item, system.notes),
+    };
   }
 }
