@@ -31,8 +31,7 @@ export type ModifierCollection = (typeof MODIFIER_COLLECTIONS)[number];
  * 組み合わせを作れない。
  */
 export type ModifierTarget =
-  | { kind: "global" }
-  | { kind: "collection"; collection: ModifierCollection; key: string };
+  { kind: "global" } | { kind: "collection"; collection: ModifierCollection; key: string };
 
 export type ModifierChangeKey = {
   target: ModifierTarget;

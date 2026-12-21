@@ -16,13 +16,7 @@ const FACE_POINTS: Record<FaceOutcome, number> = {
 };
 
 export type ResultName =
-  | "fumble"
-  | "failure"
-  | "single"
-  | "double"
-  | "triple"
-  | "miracle"
-  | "catastrophe";
+  "fumble" | "failure" | "single" | "double" | "triple" | "miracle" | "catastrophe";
 
 /**
  * 出目1個の判定結果を決める。

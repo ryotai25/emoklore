@@ -12,3 +12,11 @@ declare module "@client/packages/system.mjs" {
     api: import("../api").EmokloreApi;
   }
 }
+
+// 本体の WorldCollection は DirectoryCollectionMixin(DocumentCollection) を継承するが、mixinの
+// 戻り値の型が Collection のメンバーを引き継がない（TypeScript 7.0 までは黙って any になっていた）。
+// game.actors.get() などを要素の型ごと使えるように、Collection を継承していることをここで補う
+declare module "@client/documents/abstract/world-collection.mjs" {
+  export default interface WorldCollection<TDocument>
+    extends foundry.utils.Collection<string, TDocument> {}
+}
