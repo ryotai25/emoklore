@@ -56,7 +56,7 @@ export class EmokloreNpcSheet extends EmokloreActorSheet {
     effects: EmokloreActorSheet.EFFECTS_TAB_PART,
   };
 
-  static override TABS = {
+  static TABS = {
     primary: {
       tabs: [{ id: "skills" }, { id: "items" }, { id: "effects" }],
       labelPrefix: "EMOKLORE.Sheet.npc.tab",

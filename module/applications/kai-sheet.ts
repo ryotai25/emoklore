@@ -1,8 +1,8 @@
-import type { SchemaField } from "@common/data/fields.mjs";
 import { systemPath } from "../constants";
 import type { KaiAttack, KaiDataModel } from "../data/kai";
 import type { EmokloreActor } from "../documents/actor";
 import { formatEmotion } from "../utils/emotion";
+import { fieldsOf } from "../utils/schema";
 import { enrichDocumentHTML } from "../utils/sheet";
 import { formatSuccessFormula } from "../utils/weapon";
 import { EmokloreActorSheet } from "./actor-sheet";
@@ -64,7 +64,7 @@ export class EmokloreKaiSheet extends EmokloreActorSheet {
     effects: EmokloreActorSheet.EFFECTS_TAB_PART,
   };
 
-  static override TABS = {
+  static TABS = {
     primary: {
       tabs: [{ id: "status" }, { id: "attacks" }, { id: "effects" }],
       labelPrefix: "EMOKLORE.Sheet.kai.tab",
@@ -99,9 +99,7 @@ export class EmokloreKaiSheet extends EmokloreActorSheet {
         break;
       }
       case "attacks":
-        // 本体の getField は DataField を返すので、要素のスキーマとして名乗り直す。
-        // attacks が ArrayField(SchemaField) であることは data/kai.ts の定義側で決まっている
-        context.attackFields = (system.schema.getField("attacks.element") as SchemaField).fields;
+        context.attackFields = fieldsOf(system.schema, "attacks.element");
         context.attackRows = system.attacks.map((attack) => ({
           name: attack.name || _loc("EMOKLORE.ChatMessage.kaiAttack.UnnamedAttack"),
           dice: attack.judgeless
