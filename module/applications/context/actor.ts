@@ -11,7 +11,7 @@ import type { EmokloreItem } from "../../documents/item";
 import { isItemDocument } from "../../utils/documents";
 import { prepareActiveEffectCategories } from "../../utils/effects";
 import { formatDamagePreview, formatRangeLabel } from "../../utils/weapon";
-import type { ArmorRow, WeaponRow } from "../types";
+import type { ArmorRow, EffectCategories, WeaponRow } from "../types";
 
 /**
  * 所持アイテムを種別で絞り、`sort` の順に並べる。
@@ -72,10 +72,18 @@ export const buildItemsContext = (
 export const buildEffectCategories = (
   actor: EmokloreActor,
   { excludeHowlingSources }: { excludeHowlingSources: boolean },
-): ReturnType<typeof prepareActiveEffectCategories> =>
+): EffectCategories =>
   prepareActiveEffectCategories(
     [...actor.allApplicableEffects()].filter(
       (effect) =>
         !(excludeHowlingSources && isItemDocument(effect.parent) && effect.parent.isHowling()),
     ),
   );
+
+/**
+ * 効果の一覧だけを出す効果タブ（NPC・怪異）。ハウリングの専用区分を持たないので、
+ * 乗ってしまった効果も隠さず出す。
+ */
+export const buildPlainEffectsContext = (actor: EmokloreActor): { effects: EffectCategories } => ({
+  effects: buildEffectCategories(actor, { excludeHowlingSources: false }),
+});

@@ -52,6 +52,24 @@ export class EmokloreActorSheet extends EmokloreDocumentSheetMixin(
   // PARTS を継承マージしない）ので、パスをここに置いて写し間違いを防ぐ
   static readonly TAB_NAV_PART = { template: "templates/generic/tab-navigation.hbs" };
 
+  // 技能の一覧（skills.hbs）と、そこから呼ぶ行のpartial。共鳴者とNPCが共有する
+  static readonly SKILLS_TEMPLATES = [
+    "templates/actor/skills.hbs",
+    "templates/actor/partials/skill-row-play.hbs",
+    "templates/actor/partials/skill-row-edit.hbs",
+    "templates/actor/partials/custom-skill-row-edit.hbs",
+    "templates/actor/partials/segments.hbs",
+    "templates/partials/doc-controls.hbs",
+  ].map(systemPath);
+
+  // アイテムタブのパート。テンプレートはコンテキスト（weapons / armors / isPlay / editable）
+  // しか見ないので、共鳴者とNPCがそのまま共有する
+  static readonly ITEMS_TAB_PART = {
+    template: systemPath("templates/actor/items.hbs"),
+    templates: ["templates/partials/doc-controls.hbs"].map(systemPath),
+    scrollable: [""],
+  };
+
   // 効果タブのパート。共鳴者専用の区分（追加取得共鳴感情・ハウリング）を持たない
   // 素の効果一覧で、NPCと怪異が共有する
   static readonly EFFECTS_TAB_PART = {
