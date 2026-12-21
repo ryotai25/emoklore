@@ -5,8 +5,7 @@ import type {
 import type { HandlebarsRenderOptions } from "@client/applications/api/handlebars-application.mjs";
 import { isResonantEmotionKey, type ResonantEmotionKey } from "../config/resonant-emotions";
 import { systemPath } from "../constants";
-import { formatEmotion } from "../utils/emotion";
-import { buildEmotionColumns } from "./helpers";
+import { buildEmotionColumns, buildEmotionTags, type EmotionCell } from "./helpers";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -38,7 +37,7 @@ type EmotionPickerContext = ApplicationRenderContext & {
   columns: PickerColumn[];
   slots: PickerSlot[];
   /** 複数選択モードで選ばれている感情。枠モードでは枠チップが同じ役目を持つ */
-  tags: Array<{ key: string; label: string }>;
+  tags: EmotionCell[];
   multiple: boolean;
   hint: string;
 };
@@ -172,9 +171,7 @@ export class EmotionPicker extends HandlebarsApplicationMixin(
     return {
       multiple: this.#multiple,
       // 枠モードは枠チップが選択中を見せるので、タグは複数選択モードだけ
-      tags: this.#multiple
-        ? Array.from(this.#selected).map((key) => ({ key, label: formatEmotion(key) }))
-        : [],
+      tags: this.#multiple ? buildEmotionTags(this.#selected) : [],
       hint: _loc(
         this.#multiple ? "EMOKLORE.EmotionPicker.HintMany" : "EMOKLORE.EmotionPicker.HintSlots",
       ),

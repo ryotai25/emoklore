@@ -1,6 +1,7 @@
 import type { EmotionAttributeConfig } from "../config/emotion-attributes";
 import type { ResonantEmotionConfig } from "../config/resonant-emotions";
 import { SKILL_LEVEL_MAX, SKILL_LEVEL_MIN } from "../rules/limits";
+import { formatEmotion } from "../utils/emotion";
 import type { BiographyFieldDef, BiographyRow, EmotionKey, EmotionRow } from "./types";
 
 /**
@@ -60,7 +61,7 @@ export const buildBiographyRows = (
     html: html ?? false,
   }));
 
-/** 感情ピッカーの1マス。`key` は保存する感情キー、`label` は翻訳済みの表示名 */
+/** 感情1つの表示。`key` は保存する感情キー、`label` は翻訳済みの表示名 */
 export type EmotionCell = { key: string; label: string };
 
 /** 感情ピッカーの1列。1つの感情属性とそこに属する感情 */
@@ -100,6 +101,10 @@ export const buildEmotionColumns = (
   // 感情を1つも持たない属性は列にしない。空の列だけが並ぶのを避ける
   return Array.from(columns.values()).filter((column) => column.emotions.length > 0);
 };
+
+/** 選ばれている感情のタグ。「怒り（情念）」の形で名乗る */
+export const buildEmotionTags = (emotions: Iterable<string>): EmotionCell[] =>
+  [...emotions].map((key) => ({ key, label: formatEmotion(key) }));
 
 /**
  * 共鳴感情の表示名と、対応する属性の表示名を引く。
