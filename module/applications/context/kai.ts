@@ -5,16 +5,11 @@
  * 「テンプレートが何を受け取るか」はここが決める（共鳴者の `context/character.ts` と同じ形）。
  */
 
-import type { KaiDataModel } from "../../data/kai";
-import type { EmokloreActor } from "../../documents/actor";
 import { fieldsOf } from "../../utils/schema";
 import { enrichDocumentHTML } from "../../utils/sheet";
 import { formatSuccessFormula } from "../../utils/weapon";
 import { buildEmotionColumns, buildEmotionTags } from "../helpers";
-import type { KaiSheetContext } from "../types";
-
-/** このシートは type: "kai" にしか登録しないので、アクターは怪異に絞れる */
-type KaiActor = EmokloreActor & { system: KaiDataModel };
+import type { KaiActor, KaiSheetContext } from "../types";
 
 /** ステータスタブ。憑依変異と共鳴表へのリンクは、描く直前に enrich する */
 export const buildKaiStatusContext = async (

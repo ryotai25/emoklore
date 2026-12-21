@@ -6,8 +6,7 @@
  * 2系統に分かれない。
  */
 
-import type { CharacterLikeDataModel, SkillRef } from "../../data/character-like";
-import type { EmokloreActor } from "../../documents/actor";
+import type { SkillRef } from "../../data/character-like";
 import { calculateTotalSkillPoints, SKILL_POINT_MAX } from "../../rules/character-points";
 import { SKILL_LEVEL_MAX } from "../../rules/limits";
 import { resolveSkillRoll } from "../../rules/skill-roll";
@@ -18,6 +17,7 @@ import { describeSkill, SHEET_CONTEXT } from "../../utils/skill";
 import { buildSkillLevelSegments } from "../helpers";
 import type {
   BaseSkillRow,
+  CharacterLikeActor,
   CustomSkillRow,
   ScopeMod,
   SkillEditGroup,
@@ -33,9 +33,6 @@ import {
   buildScopeMod,
   collectModifierChanges,
 } from "./skill-mods";
-
-/** 能力値と技能を持つアクター。character と npc のシートがこの形に絞って渡す */
-export type CharacterLikeActor = EmokloreActor & { system: CharacterLikeDataModel };
 
 /** 種別ごとの、判定のトリガ（`data-roll-type`）と修正の適用先の表 */
 const PLAY_ROW_KINDS = {

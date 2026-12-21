@@ -1,12 +1,10 @@
 import { systemPath } from "../constants";
-import type { KaiDataModel } from "../data/kai";
-import type { EmokloreActor } from "../documents/actor";
 import { EmokloreActorSheet } from "./actor-sheet";
 import { buildPlainEffectsContext } from "./context/actor";
 import { buildKaiAttacksContext, buildKaiStatusContext } from "./context/kai";
 import { EmotionPicker } from "./emotion-picker";
 import { requestResonanceCheck } from "./requests";
-import type { EmokloreRenderOptions, KaiSheetContext } from "./types";
+import type { EmokloreRenderOptions, KaiActor, KaiSheetContext } from "./types";
 
 /**
  * 怪異のシート。
@@ -18,7 +16,7 @@ import type { EmokloreRenderOptions, KaiSheetContext } from "./types";
  */
 export class EmokloreKaiSheet extends EmokloreActorSheet {
   // type: "kai" にしか登録しないので actor は怪異に絞れる
-  declare actor: EmokloreActor & { system: KaiDataModel };
+  declare actor: KaiActor;
 
   static override DEFAULT_OPTIONS = {
     ...super.DEFAULT_OPTIONS,

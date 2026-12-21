@@ -7,8 +7,6 @@
  * 積もうとすると型チェックで止まる。
  */
 
-import type { CharacterDataModel } from "../../data/character";
-import type { EmokloreActor } from "../../documents/actor";
 import { CHARACTERISTIC_POINT_MAX, calculateCharPointSum } from "../../rules/character-points";
 import { CHARACTERISTIC_MAX, CHARACTERISTIC_MIN } from "../../rules/limits";
 import { getSetting } from "../../settings";
@@ -17,12 +15,9 @@ import { typedEntries } from "../../utils/object";
 import { fieldsOf } from "../../utils/schema";
 import { enrichDocumentHTML } from "../../utils/sheet";
 import { BIOGRAPHY_PAIRED_COUNT, buildBiographyRows, buildValueSegments } from "../helpers";
-import type { CharacterContext, CharacteristicsMap } from "../types";
+import type { CharacterActor, CharacterContext, CharacteristicsMap } from "../types";
 import { buildEffectCategories, itemsOfType } from "./actor";
 import { buildCharacteristicMod, collectModifierChanges } from "./skill-mods";
-
-/** このシートは type: "character" にしか登録しないので、アクターは共鳴者に絞れる */
-type CharacterActor = EmokloreActor & { system: CharacterDataModel };
 
 /**
  * 能力値の表示用データ。
