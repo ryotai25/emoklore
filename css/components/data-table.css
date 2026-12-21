@@ -88,12 +88,6 @@
     text-align: left;
   }
 
-  /* 押すと何かが起きる名前（武器名でカードが出る）。技能名と同じ太さにして、
-     押せる名前の見た目をシートの中で揃える。押せることの示し方は em-rollable が持つ */
-  .em-data-table__link {
-    font-weight: 600;
-  }
-
   .em-data-table__head .em-data-table__name {
     padding-left: var(--spacer-4);
   }
