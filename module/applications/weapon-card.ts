@@ -12,6 +12,7 @@ import type { AttackRolls } from "../data/messages/attack-card";
 import type { WeaponCardModel, WeaponCardState } from "../data/messages/weapon-card";
 import type { EmokloreActor } from "../documents/actor";
 import { buildDamageFormula, resolveStrengthBonus } from "../rules/weapon-damage";
+import { fetchActor } from "../utils/documents";
 import { resolveAttackSkill } from "../utils/weapon";
 
 /**
@@ -51,14 +52,14 @@ export async function rollAttack(this: WeaponCardModel): Promise<void> {
 
 /** ダメージを振り、同じカードに書き足す */
 export async function rollDamage(this: WeaponCardModel): Promise<void> {
-  if (!this.buttons.canRollDamage) return;
+  // canRollDamage が成功数の非nullを保証しているが、型には出ないので条件に並べる
+  if (!this.buttons.canRollDamage || this.successCount === null) return;
 
   // アクターが消えたカードでもダメージは振り直せる。そのときは〈ストレングス〉加算なし
   const actor = await resolveActor(this);
   const { damageDie, rangeType } = resolveAttackSkill(this.skill);
   const config = {
-    // canRollDamage が成功数の非nullを保証している
-    successCount: this.successCount as number,
+    successCount: this.successCount,
     damageDie,
     attackPower: this.attackPower,
     // 〈ストレングス〉加算は能力値＋技能を持つ種別だけ。怪異（技能なし）や消えたアクターは0
@@ -92,5 +93,5 @@ async function applyRoll(
 async function resolveActor(card: WeaponCardModel): Promise<EmokloreActor | undefined> {
   if (!card.actorUuid) return undefined;
 
-  return ((await foundry.utils.fromUuid(card.actorUuid)) as EmokloreActor | null) ?? undefined;
+  return (await fetchActor(card.actorUuid)) ?? undefined;
 }

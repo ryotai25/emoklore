@@ -8,8 +8,8 @@ import type {
 } from "../data/item-models";
 import type { WeaponCardSource } from "../data/messages/weapon-card";
 import type { EmokloreSystemDataModel } from "../data/system-model";
+import { isActorDocument } from "../utils/documents";
 import { localizeRangeType } from "../utils/weapon";
-import type { EmokloreActor } from "./actor";
 
 export class EmokloreItem extends Item {
   // スキーマ由来のプロパティは本体JSDocの型に出ないため補強する
@@ -67,9 +67,8 @@ export class EmokloreItem extends Item {
     if (!this.isWeapon()) {
       throw new Error(`emoklore | 使用に対応していないアイテム種別: ${this.type}`);
     }
-    // 本体の型は Actor 止まりなので、判定を持つ実装クラスとしてここで1回だけ絞る
-    const actor = this.actor as EmokloreActor | null;
-    if (!actor) {
+    const { actor } = this;
+    if (!isActorDocument(actor)) {
       ui.notifications?.warn("EMOKLORE.ChatMessage.weapon.NoActor", { localize: true });
       return;
     }

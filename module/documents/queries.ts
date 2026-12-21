@@ -18,6 +18,7 @@
 
 import { SYSTEM_ID } from "../constants";
 import type { AppliedTarget } from "../data/messages/damage-applied";
+import { fetchActor } from "../utils/documents";
 import type { EmokloreActor } from "./actor";
 
 type ApplyDamageQuery = {
@@ -40,9 +41,6 @@ type RaiseResonanceQuery = {
 
 /** GMに肩代わりしてもらう操作。`type` で振り分ける */
 type EmokloreQuery = ApplyDamageQuery | RaiseResonanceQuery;
-
-/** 本体の型に出ないメンバーだけを補う */
-type QueryableUser = { query: (name: string, data: unknown) => Promise<unknown> };
 
 /**
  * クエリの受け口を登録する。`init` で1回だけ呼ぶ。
@@ -93,7 +91,7 @@ export async function applyDamageToTargets(
 
   // ここに来た時点で自分はGMではない。GMは常に全アクターのOWNERなので、
   // 上の every を抜けている（common/abstract/document.mjs の testUserPermission）
-  const gm = game.users?.activeGM as QueryableUser | null | undefined;
+  const gm = game.users?.activeGM;
   if (!gm) return undefined;
 
   // 非リンクトークンの合成アクターは Scene.<id>.Token.<id>.Actor.<id> というUUIDを持ち、
@@ -107,7 +105,8 @@ export async function applyDamageToTargets(
     armor,
   };
 
-  return (await gm.query(SYSTEM_ID, query)) as AppliedTarget[];
+  const applied: AppliedTarget[] = await gm.query(SYSTEM_ID, query);
+  return applied;
 }
 
 /** UUIDで引いたアクターに適用する。委譲を受けた側の入口 */
@@ -117,12 +116,10 @@ async function applyDamageByUuid(
   reduction: number,
   armor: number | undefined,
 ): Promise<AppliedTarget[]> {
-  const resolved = await Promise.all(
-    actorUuids.map((uuid) => foundry.utils.fromUuid(uuid) as Promise<EmokloreActor | null>),
-  );
+  const resolved = await Promise.all(actorUuids.map(fetchActor));
 
   return applyDamage(
-    resolved.filter((actor): actor is EmokloreActor => !!actor),
+    resolved.filter((actor) => actor !== null),
     amount,
     reduction,
     armor,
@@ -162,12 +159,13 @@ export async function raiseResonanceForActor(
   if (actor.isOwner) return actor.raiseResonance(amount);
 
   // ここに来た時点で自分はGMではない（GMは常に全アクターのOWNER）
-  const gm = game.users?.activeGM as QueryableUser | null | undefined;
+  const gm = game.users?.activeGM;
   if (!gm || !actor.uuid) return undefined;
 
   const query: RaiseResonanceQuery = { type: "raiseResonance", actorUuid: actor.uuid, amount };
 
-  return (await gm.query(SYSTEM_ID, query)) as { before: number; after: number } | undefined;
+  const change: { before: number; after: number } | undefined = await gm.query(SYSTEM_ID, query);
+  return change;
 }
 
 /** UUIDで引いたアクターの共鳴値を上げる。委譲を受けた側の入口 */
@@ -175,7 +173,7 @@ async function raiseResonanceByUuid(
   actorUuid: string,
   amount: number,
 ): Promise<{ before: number; after: number } | undefined> {
-  const actor = (await foundry.utils.fromUuid(actorUuid)) as EmokloreActor | null;
+  const actor = await fetchActor(actorUuid);
 
   return actor ? actor.raiseResonance(amount) : undefined;
 }
