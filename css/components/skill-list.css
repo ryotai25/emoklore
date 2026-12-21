@@ -19,8 +19,8 @@
     align-content: start;
   }
 
-  /* 技能を作成。リストの外（下）に置くので、位置決めは置く側が持つ決まりに従い
-     ここでは持たず、character-sheet.css が余白を与える */
+  /* 技能を作成。リストの外（下）に置く。リストとの間隔は、タブ直下の区分どうしの間隔として
+     applications/actor-sheet.css が持つ */
   .em-skill-list__footer {
     display: flex;
     justify-content: center;
