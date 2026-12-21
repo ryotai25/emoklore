@@ -153,7 +153,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
           return { ok: false, detail: `未解決の翻訳キー: ${[...new Set(leaked)].join(", ")}` };
         }
         // 分類は表示だけに使う値なので、翻訳済みで出ていることまで見る
-        if (!text.includes("同調")) {
+        if (!text.includes(_loc("EMOKLORE.Item.howling.Category.attunement"))) {
           return { ok: false, detail: "分類の表示名が出ていない" };
         }
         return { ok: true, detail: `${expected.length}パート（${expected.join(" ")}）分類=同調` };
@@ -182,13 +182,18 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         await item.sheet.close();
 
         // 基本技能には ＊ が付く。印は判定カードやシートの表記と同じ綴り
-        const shown = text.includes("＊自我／心理");
+        const { baseSkills, skills } = CONFIG.EMOKLORE;
+        const label = [
+          _loc("EMOKLORE.Format.baseSkill", { name: baseSkills.self.label }),
+          skills.psychology.label,
+        ].join(_loc("EMOKLORE.Format.separator"));
+        const shown = text.includes(label);
         const ok = saved.length === 2 && saved.includes("base:self") && shown;
 
         return {
           ok,
           detail: ok
-            ? `保存=${saved.join(",")} 表示=＊自我／心理`
+            ? `保存=${saved.join(",")} 表示=${label}`
             : `保存=${JSON.stringify(saved)} 印つき表示=${shown}`,
         };
       },
@@ -456,7 +461,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
           shortcuts.length === 2 &&
           shortcuts.includes("base-skill") &&
           shortcuts.includes("skill") &&
-          row.textContent.includes("同調") &&
+          row.textContent.includes(_loc("EMOKLORE.Item.howling.Category.attunement")) &&
           afterDelete === baseline + 1;
 
         return {

@@ -197,7 +197,13 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
 
         // 結果チャットに内訳が出ることも見る
         const applied = window.__messages().at(-1);
-        if (!applied?.content?.includes(`軽減 ${reduction}`)) {
+        const line = _loc("EMOKLORE.ChatMessage.weapon.AppliedWithReduction", {
+          name: token.actor.name,
+          before,
+          after,
+          reduction,
+        });
+        if (!applied?.content?.includes(line)) {
           return { ok: false, detail: "結果チャットに軽減の内訳が出ていない" };
         }
         return {
