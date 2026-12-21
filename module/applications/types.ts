@@ -13,6 +13,7 @@ import type { NpcDataModel } from "../data/npc";
 import type { EmokloreActor } from "../documents/actor";
 import type { EmokloreItem } from "../documents/item";
 import type { ModifierDirection } from "../utils/effect-breakdown";
+import type { prepareActiveEffectCategories } from "../utils/effects";
 import type { HowlingRow } from "../utils/howling";
 import type { SkillDisplay } from "../utils/skill";
 import type { ValueSegment } from "./helpers";
@@ -358,10 +359,22 @@ export type SheetContextBase<D, S> = {
   systemFields: Record<string, foundry.data.fields.DataField>;
 };
 
+/** 効果タブの区分け */
+export type EffectCategories = ReturnType<typeof prepareActiveEffectCategories>;
+
+/** アクターシートのコンテキストが共通で持つもの。どの種別もタブと効果の一覧を持つ */
+export type ActorSheetContextBase<S> = SheetContextBase<EmokloreActor, S> & {
+  /** `TABS` を1グループ宣言したシートで、本体の `_prepareContext` が積む */
+  tabs?: Record<string, ApplicationTab>;
+  /** いま描いているパートのタブ。`_preparePartContext` が積む */
+  tab?: unknown;
+  effects?: EffectCategories;
+};
+
 /**
  * characterシートのコンテキスト。
  */
-export type CharacterContext = SheetContextBase<EmokloreActor, CharacterDataModel> & {
+export type CharacterContext = ActorSheetContextBase<CharacterDataModel> & {
   // テンプレートが system.emotions も参照するので、紛れないよう emotionRows にしている
   emotionRows: Record<EmotionKey, EmotionRow>;
   /** 追加取得した共鳴感情。枚数が決まらないので配列 */
@@ -381,11 +394,8 @@ export type CharacterContext = SheetContextBase<EmokloreActor, CharacterDataMode
   // 経歴は横並びの組（年齢・性別）と、それ以降を分けて渡す
   biographyPairedRows?: BiographyRow[];
   biographyRows?: BiographyRow[];
-  tabs: Record<string, ApplicationTab>;
-  tab?: unknown;
   weapons?: WeaponRow[];
   armors?: ArmorRow[];
-  effects?: ReturnType<typeof import("../utils/effects").prepareActiveEffectCategories>;
   /** いま受けているハウリング反応。効果タブの専用区分に並ぶ */
   howlings?: HowlingRow[];
 };
@@ -472,9 +482,7 @@ export type NpcCharacteristicRow = {
  * 共通の項目は SheetContextBase が持つ（理由はそちらを参照）。技能タブの行は
  * 共鳴者と同じ型（`SkillsContext` の分配）で、パートごとに積むので optional。
  */
-export type NpcSheetContext = SheetContextBase<EmokloreActor, NpcDataModel> & {
-  tabs: Record<string, ApplicationTab>;
-  tab?: unknown;
+export type NpcSheetContext = ActorSheetContextBase<NpcDataModel> & {
   characteristics?: NpcCharacteristicRow[];
   /** 編集モードの系統ごとの区切り */
   skillEditGroups?: SkillEditGroup[];
@@ -484,7 +492,6 @@ export type NpcSheetContext = SheetContextBase<EmokloreActor, NpcDataModel> & {
   baseSkillToggles?: Array<BaseSkillRow & { shown: boolean }>;
   weapons?: WeaponRow[];
   armors?: ArmorRow[];
-  effects?: ReturnType<typeof import("../utils/effects").prepareActiveEffectCategories>;
 };
 
 /**
@@ -493,9 +500,7 @@ export type NpcSheetContext = SheetContextBase<EmokloreActor, NpcDataModel> & {
  * 共通の項目は SheetContextBase が持つ（理由はそちらを参照）。
  * パートごとに積むフィールドは optional。
  */
-export type KaiSheetContext = SheetContextBase<EmokloreActor, KaiDataModel> & {
-  tabs: Record<string, ApplicationTab>;
-  tab?: unknown;
+export type KaiSheetContext = ActorSheetContextBase<KaiDataModel> & {
   /** 「感情（属性）」の並び。属性順に整えたもの */
   selectedEmotions?: Array<{ key: string; label: string }>;
   /** enrichHTML 済みの憑依変異 */
@@ -513,7 +518,6 @@ export type KaiSheetContext = SheetContextBase<EmokloreActor, KaiDataModel> & {
   attackFields?: SchemaField["fields"];
   /** 閲覧モードの攻撃の行。保存値の並びのまま、見せる形に整えたもの */
   attackRows?: KaiAttackRow[];
-  effects?: ReturnType<typeof import("../utils/effects").prepareActiveEffectCategories>;
 };
 
 /**

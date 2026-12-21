@@ -1,13 +1,10 @@
 import { systemPath } from "../constants";
 import type { KaiAttack, KaiDataModel } from "../data/kai";
 import type { EmokloreActor } from "../documents/actor";
-import { fieldsOf } from "../utils/schema";
-import { enrichDocumentHTML } from "../utils/sheet";
-import { formatSuccessFormula } from "../utils/weapon";
 import { EmokloreActorSheet } from "./actor-sheet";
-import { buildEffectCategories } from "./context/actor";
+import { buildPlainEffectsContext } from "./context/actor";
+import { buildKaiAttacksContext, buildKaiStatusContext } from "./context/kai";
 import { EmotionPicker } from "./emotion-picker";
-import { buildEmotionColumns, buildEmotionTags } from "./helpers";
 import { requestResonanceCheck } from "./requests";
 import type { EmokloreRenderOptions, KaiSheetContext } from "./types";
 
@@ -77,38 +74,16 @@ export class EmokloreKaiSheet extends EmokloreActorSheet {
     options: EmokloreRenderOptions,
   ): Promise<KaiSheetContext> {
     await super._preparePartContext(partId, context, options);
-    const system = this.actor.system;
 
     switch (partId) {
-      case "status": {
-        // 表示は「感情（属性）」。並びはピッカーの列と同じ属性順にする
-        const selected = new Set<string>(system.emotions);
-        context.selectedEmotions = buildEmotionTags(
-          buildEmotionColumns(CONFIG.EMOKLORE.resonantEmotions, CONFIG.EMOKLORE.emotionAttributes)
-            .flatMap((column) => column.emotions.map(({ key }) => key))
-            .filter((key) => selected.has(key)),
-        );
-        context.mutationHTML = await enrichDocumentHTML(this.actor, system.mutation);
-        context.resonanceTableLink = system.resonanceTable
-          ? await enrichDocumentHTML(this.actor, `@UUID[${system.resonanceTable}]`)
-          : "";
+      case "status":
+        Object.assign(context, await buildKaiStatusContext(this.actor));
         break;
-      }
       case "attacks":
-        context.attackFields = fieldsOf(system.schema, "attacks.element");
-        context.attackRows = system.attacks.map((attack) => ({
-          name: attack.name || _loc("EMOKLORE.ChatMessage.kaiAttack.UnnamedAttack"),
-          dice: attack.judgeless
-            ? _loc("EMOKLORE.Sheet.kai.JudgelessCheck", { successes: attack.fixedSuccess })
-            : _loc("EMOKLORE.Sheet.kai.DiceCount", { dice: attack.diceCount }),
-          target: attack.judgeless ? null : attack.target,
-          damage: formatSuccessFormula(attack.damage),
-          mpCost: attack.mpCost,
-        }));
+        Object.assign(context, buildKaiAttacksContext(this.actor));
         break;
       case "effects":
-        // 共鳴者と違いハウリングの専用区分を持たないので、乗ってしまった効果も隠さず出す
-        context.effects = buildEffectCategories(this.actor, { excludeHowlingSources: false });
+        Object.assign(context, buildPlainEffectsContext(this.actor));
         break;
       default:
         // header / tabs は追加のコンテキストを必要としないので何もしない
