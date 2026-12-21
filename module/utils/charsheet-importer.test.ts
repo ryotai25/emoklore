@@ -162,6 +162,14 @@ describe("parseSkills", () => {
     expect(parseSkills("{共鳴}DM<={強度} 〈∞共鳴〉", skillIndex).skills).toEqual({});
   });
 
+  // 索引をそのまま引くと、プロトタイプのメソッドがキーとして返る
+  it("プロトタイプのキーと同じ名前の技能は unrecognized に集める", () => {
+    const result = parseSkills("2DM<=4 〈constructor〉", skillIndex);
+
+    expect(result.skills).toEqual({});
+    expect(result.unrecognized).toEqual(["constructor"]);
+  });
+
   it("技能の記載がまったくなければ空", () => {
     expect(parseSkills("ただのメモ", skillIndex)).toEqual({
       skills: {},
@@ -173,33 +181,37 @@ describe("parseSkills", () => {
 });
 
 describe("validateCharSheetJSON", () => {
+  const characteristics = buildLabelIndex({ physical: { label: "身体" } });
+  const validate = (json: string) => validateCharSheetJSON(json, characteristics);
+  const validateData = (data: unknown) => validate(JSON.stringify({ kind: "character", data }));
+
   it("JSONとして壊れていれば弾く", () => {
-    expect(validateCharSheetJSON("{ではない")).toEqual({
+    expect(validate("{ではない")).toEqual({
       valid: false,
       error: "EMOKLORE.Import.ErrorInvalidJSON",
     });
   });
 
   it("オブジェクトでなければ弾く", () => {
-    expect(validateCharSheetJSON('"文字列"')).toEqual({
+    expect(validate('"文字列"')).toEqual({
       valid: false,
       error: "EMOKLORE.Import.ErrorInvalidKind",
     });
-    expect(validateCharSheetJSON("null")).toEqual({
+    expect(validate("null")).toEqual({
       valid: false,
       error: "EMOKLORE.Import.ErrorInvalidKind",
     });
   });
 
   it("kind が character でなければ弾く", () => {
-    expect(validateCharSheetJSON('{"kind":"memo","data":{}}')).toEqual({
+    expect(validate('{"kind":"memo","data":{}}')).toEqual({
       valid: false,
       error: "EMOKLORE.Import.ErrorInvalidKind",
     });
   });
 
   it("data が無ければ弾く", () => {
-    expect(validateCharSheetJSON('{"kind":"character"}')).toEqual({
+    expect(validate('{"kind":"character"}')).toEqual({
       valid: false,
       error: "EMOKLORE.Import.ErrorMissingData",
     });
@@ -208,7 +220,7 @@ describe("validateCharSheetJSON", () => {
   it("kind と data があれば通す", () => {
     const json = '{"kind":"character","data":{"name":"名無し"}}';
 
-    expect(validateCharSheetJSON(json)).toEqual({
+    expect(validate(json)).toEqual({
       valid: true,
       data: { kind: "character", data: { name: "名無し" } },
     });
@@ -217,8 +229,56 @@ describe("validateCharSheetJSON", () => {
   // params や status は保管所の出力に必ずあるとは限らない。ここで弾かずに通し、
   // 取り込み側が持っているものだけ拾う（無い項目で例外にしない）
   it("params や status が無くても通す", () => {
-    const result = validateCharSheetJSON('{"kind":"character","data":{}}');
+    const result = validate('{"kind":"character","data":{}}');
 
     expect(result.valid).toBe(true);
+  });
+
+  // 要素を確かめずに回すと、label を引いたところで TypeError になる
+  it.each([
+    ["params の要素が null", { params: [null] }],
+    ["params が配列でない", { params: { label: "身体", value: "5" } }],
+    ["status の要素に label が無い", { status: [{ value: 9 }] }],
+    ["memo が文字列でない", { memo: 1 }],
+    ["commands が文字列でない", { commands: ["2DM<=4 〈検索〉"] }],
+  ])("形が違えば弾く（%s）", (_name, data) => {
+    expect(validateData(data)).toEqual({
+      valid: false,
+      error: "EMOKLORE.Import.ErrorInvalidFormat",
+    });
+  });
+
+  it("data が配列なら弾く", () => {
+    expect(validateData([])).toEqual({
+      valid: false,
+      error: "EMOKLORE.Import.ErrorMissingData",
+    });
+  });
+
+  // 通すと NaN が Actor#update に渡る
+  it.each([
+    ["能力値", { params: [{ label: "身体", value: "abc" }] }],
+    ["能力値が空", { params: [{ label: "身体" }] }],
+    ["HP", { status: [{ label: "HP", value: "abc", max: 9 }] }],
+    ["共鳴", { status: [{ label: "共鳴", value: null, max: 9 }] }],
+  ])("取り込む数値が読めなければ弾く（%s）", (_name, data) => {
+    expect(validateData(data)).toEqual({
+      valid: false,
+      error: "EMOKLORE.Import.ErrorInvalidNumber",
+    });
+  });
+
+  it("数でも数字の文字列でも通す", () => {
+    expect(validateData({ params: [{ label: "身体", value: "5" }] }).valid).toBe(true);
+    expect(validateData({ params: [{ label: "身体", value: 5 }] }).valid).toBe(true);
+  });
+
+  it("取り込まない項目の値は見ない", () => {
+    const data = {
+      params: [{ label: "強度", value: "" }],
+      status: [{ label: "正気度", value: "abc" }],
+    };
+
+    expect(validateData(data).valid).toBe(true);
   });
 });

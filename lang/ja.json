@@ -733,6 +733,8 @@
       "ErrorInvalidJSON": "無効なJSONデータです。",
       "ErrorInvalidKind": "キャラクターデータではありません。",
       "ErrorMissingData": "データが見つかりません。",
+      "ErrorInvalidFormat": "データの形式が正しくありません。",
+      "ErrorInvalidNumber": "能力値・HP・MP・共鳴に、数値として読めない値があります。",
       "ErrorImportFailed": "インポートに失敗しました。"
     },
     "SkillRequest": {

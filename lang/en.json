@@ -733,6 +733,8 @@
       "ErrorInvalidJSON": "Invalid JSON data.",
       "ErrorInvalidKind": "Not a character data.",
       "ErrorMissingData": "Data not found.",
+      "ErrorInvalidFormat": "The data is not in the expected format.",
+      "ErrorInvalidNumber": "A characteristic, HP, MP, or resonance value is not a number.",
       "ErrorImportFailed": "Import failed."
     },
     "SkillRequest": {
