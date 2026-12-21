@@ -158,7 +158,7 @@ Foundryは `Document#update` をサーバ側で権限検査するので、OWNER�
 
 ## 既知の構造的課題
 
-1. **スキーマ定義が `CONFIG.EMOKLORE` に依存**: `module/data/character.ts` がキー集合を得るために定義時点で `CONFIG.EMOKLORE` を読む。`CONFIG.EMOKLORE` を設定するのは自分の `init` フックなので制御下にあるが、他モジュールが `init` 中に `Actor.dataModels.character.schema` へ触ると壊れうる。`TypedObjectField` での解消は検討したうえで見送った（下記）
+1. **スキーマ定義が `CONFIG.EMOKLORE` に依存**: `module/data/` のアクターと共鳴判定の要求カードのスキーマが、キー集合を得るために定義時点で `CONFIG.EMOKLORE` を読む。`CONFIG.EMOKLORE` を設定するのは自分の `init` フックなので制御下にあるが、他モジュールが `init` 中に `Actor.dataModels.character.schema` へ触ると壊れうる。`TypedObjectField` での解消は検討したうえで見送った（下記）
 2. **Actorの種別とunion**: `EmokloreActor#system` は3種別のunionなので、一部の種別しか持たないもの（共鳴値・技能判定）には型述語（`isCharacter` / `isCharacterLike` / `isKai`）で絞ってから触る。人間NPCが共鳴者と実装を共有するのは、ルール上「人間NPCに専用ルールは無く、判定が要るなら共鳴者と同じ作り」だから。怪異は能力値の標準ブロックを持たない別形状になる
 3. **`config/` の副作用**: `module/config/index.ts` が import 時に `preLocalize` を呼び、`performPreLocalization` が `CONFIG.EMOKLORE` を破壊的に書き換える。この表の「`config/` に置かないもの」に反するが、dnd5e / draw-steel 由来の確立したパターンなので当面は踏襲する
 4. **取り込みのパーサが `CONFIG.EMOKLORE` を読む**: `utils/charsheet-importer.ts` の `buildImportIndexes()` が表示名からキーへの逆引き索引を `CONFIG.EMOKLORE` から作る。解析関数そのもの（`parseSkills` / `parseEmotions`）は索引を引数で受けるので単体テストできるが、索引を作るところは Foundry の起動を要る。完全に純粋化するなら索引を呼び出し側から渡す形になり、変更が呼び出し側まで広がる（Issue #58）
