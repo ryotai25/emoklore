@@ -50,11 +50,11 @@
               data-item-id="{{howling.id}}"
               data-document-class="Item"
             >
-              <div class="em-data-table__name">
-                <img class="em-data-table__image" src="{{howling.img}}" height="24" width="24" />
+              <div class="em-data-table__name" data-tooltip="{{howling.name}}">
+                <img class="em-avatar em-data-table__image" src="{{howling.img}}" alt="" />
                 <div>{{howling.name}}</div>
               </div>
-              <div class="em-data-table__cell">{{howling.categoryLabel}}</div>
+              <div class="em-data-table__cell" data-tooltip="{{howling.categoryLabel}}">{{howling.categoryLabel}}</div>
               <div class="em-data-table__cell em-data-table__cell--wrap">
                 {{! 判定で回復するものは技能ごとにショートカットを出す。押すと判定が飛ぶ }}
                 {{#each howling.recoverySkills as |skill|}}
