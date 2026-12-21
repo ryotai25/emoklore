@@ -5,6 +5,8 @@
  * （docs/code-design.md「DataModelのスキーマ」）。
  */
 
+import { resonantEmotions } from "../config/resonant-emotions";
+
 const { DocumentUUIDField, SchemaField, SetField, StringField } = foundry.data.fields;
 
 /**
@@ -32,7 +34,7 @@ export const resonantEmotionsField = () =>
     new StringField({
       required: true,
       blank: false,
-      choices: Object.keys(CONFIG.EMOKLORE.resonantEmotions),
+      choices: Object.keys(resonantEmotions),
     }),
   );
 
