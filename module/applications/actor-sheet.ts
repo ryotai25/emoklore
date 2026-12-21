@@ -14,12 +14,7 @@ import { promptCreateSkill } from "./dialogs/create-skill-dialog";
 import EmokloreDocumentSheetMixin from "./document-sheet-mixin";
 import { resolveSegmentValue } from "./helpers";
 import { requestResonanceRoll, requestSkillRoll } from "./rolls";
-import type {
-  EmokloreActorSheetOptions,
-  EmokloreRenderOptions,
-  RowContextEntry,
-  SheetEffect,
-} from "./types";
+import type { EmokloreActorSheetOptions, EmokloreRenderOptions, RowContextEntry } from "./types";
 
 /** 行として並ぶ埋め込みドキュメントのセレクタ。右クリックメニューと解決の口を揃える */
 const ROW_SELECTOR = "[data-document-class][data-item-id], [data-document-class][data-effect-id]";
@@ -106,8 +101,10 @@ export class EmokloreActorSheet extends EmokloreDocumentSheetMixin(
    * 2箇所に描けない）ので、name を持たないチェックボックスから直接アイテムへ書く。
    */
   static async _toggleEquipped(this: EmokloreActorSheet, _event: Event, target: HTMLElement) {
+    if (!(target instanceof HTMLInputElement)) return;
+
     const item = getEmbeddedDocument(target, this.actor);
-    if (item) await item.update({ "system.equipped": (target as HTMLInputElement).checked });
+    if (item) await item.update({ "system.equipped": target.checked });
   }
 
   /**
@@ -155,7 +152,9 @@ export class EmokloreActorSheet extends EmokloreDocumentSheetMixin(
    * submitOnChange に任せる。
    */
   static async _selectSegment(this: EmokloreActorSheet, event: Event, target: HTMLElement) {
-    const input = target as HTMLInputElement;
+    if (!(target instanceof HTMLInputElement)) return;
+
+    const input = target;
     const value = Number(input.value);
     if (!Number.isFinite(value)) return;
 
@@ -202,9 +201,10 @@ export class EmokloreActorSheet extends EmokloreDocumentSheetMixin(
    * アクターのフォームを送っても何も起きない。
    */
   override _onChangeForm(formConfig: unknown, event: Event): void {
-    const select = (event.target as HTMLElement | null)?.closest?.<HTMLSelectElement>(
-      "select[data-skill-characteristic]",
-    );
+    const select =
+      event.target instanceof Element
+        ? event.target.closest<HTMLSelectElement>("select[data-skill-characteristic]")
+        : null;
 
     if (select) {
       const itemId = select.closest<HTMLElement>("[data-item-id]")?.dataset.itemId;
@@ -253,7 +253,7 @@ export class EmokloreActorSheet extends EmokloreDocumentSheetMixin(
       parentClassHooks: false,
       // `fixed` は本体JSDocのオプション型に無いが、残りはそのまま ContextMenu の
       // コンストラクタへ渡る。タブは overflow: auto なので、注入方式だと切られる
-      ...({ fixed: true } as { container?: HTMLElement }),
+      ...{ fixed: true },
     });
   }
 
@@ -337,19 +337,20 @@ export class EmokloreActorSheet extends EmokloreDocumentSheetMixin(
    * ApplicationV2 ベースで `ActorSheetV2` のメソッドが見えないため（`_canDragStart` と同じ事情）。
    * 複製の判定と結果は本体に揃えてある。
    */
-  async _onDropActiveEffect(event: DragEvent, effect: SheetEffect): Promise<unknown> {
+  async _onDropActiveEffect(event: DragEvent, effect: ActiveEffect): Promise<unknown> {
     if (!this.actor.isOwner || !this.isEditable) return null;
 
-    const dropTarget = (event.target as HTMLElement | null)?.closest<HTMLElement>(
-      "[data-effect-id]",
-    );
+    const dropTarget =
+      event.target instanceof Element
+        ? event.target.closest<HTMLElement>("[data-effect-id]")
+        : null;
     const ownedByActor =
       effect.parent === this.actor && dropTarget?.dataset.parentId === this.actor.id;
 
     if (dropTarget && ownedByActor) return this.#sortEffects(dropTarget, effect);
 
     // 自分（またはその配下のアイテム）が持つ効果は複製しない
-    const grandparent = (effect.parent as { parent?: unknown } | null)?.parent;
+    const grandparent = effect.parent?.parent;
     if (effect.parent === this.actor || grandparent === this.actor) return null;
 
     return (
@@ -360,13 +361,13 @@ export class EmokloreActorSheet extends EmokloreDocumentSheetMixin(
   }
 
   /** 落とした先の兄弟を DOM から集めて `sort` を振り直す。本体の `_onSortItem` と同じ手順 */
-  async #sortEffects(dropTarget: HTMLElement, effect: SheetEffect): Promise<unknown> {
+  async #sortEffects(dropTarget: HTMLElement, effect: ActiveEffect): Promise<unknown> {
     const target = this.actor.effects.get(dropTarget.dataset.effectId ?? "");
     if (!target || target.id === effect.id) return null;
 
     const siblings = [];
     for (const element of dropTarget.parentElement?.children ?? []) {
-      const id = (element as HTMLElement).dataset.effectId;
+      const id = element.getAttribute("data-effect-id");
       if (id && id !== effect.id) {
         const sibling = this.actor.effects.get(id);
         if (sibling) siblings.push(sibling);
@@ -385,7 +386,7 @@ export class EmokloreActorSheet extends EmokloreDocumentSheetMixin(
 
   static async #onRoll(this: EmokloreActorSheet, event: Event, target: HTMLElement) {
     event.preventDefault();
-    const dataset = (target as HTMLElement & { dataset: DOMStringMap }).dataset;
+    const { dataset } = target;
 
     // dataset は生の文字列なので、技能キーとして通ることをここで確かめる。
     // as SkillKey と名乗るだけでは綴り間違いが素通りし、CONFIG を引いた先の

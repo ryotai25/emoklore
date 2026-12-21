@@ -308,14 +308,6 @@ export interface RowContextEntry {
 }
 
 /**
- * 並び替えの対象になる ActiveEffect。
- *
- * `parent` / `sort` はスキーマとClientDocumentMixin由来で、本体JSDocの型に出てこない。
- * 使う分だけ交差型で足す（`utils/effects.ts` の SheetActiveEffect と同じ扱い）。
- */
-export type SheetEffect = ActiveEffect & { parent: unknown; sort: number };
-
-/**
  * ウィンドウ枠の操作メニュー（⋮）の項目。
  *
  * 本体の ApplicationHeaderControlsEntry のうち、実際に使うメンバーだけを並べている。

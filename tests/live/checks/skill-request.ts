@@ -94,7 +94,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         await window.__waitFor(() => game.messages.size > before, { label: "判定のメッセージ" });
 
         const rolled = window.__messages().at(-1)!;
-        const roll = rolled.rolls[0];
+        const roll = window.__roll(rolled);
         await window.__user().update({ character: previous?.id ?? null });
 
         const level = actor.system.skills.search.level;
