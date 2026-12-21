@@ -8,6 +8,7 @@ import { applyDamage, applyDamageWithReduction } from "./applications/attack-car
 import { EmokloreCharacterSheet } from "./applications/character-sheet";
 import { injectChatControls } from "./applications/chat-controls";
 import { EmokloreCombatTracker } from "./applications/combat-tracker";
+import { applyStatus } from "./applications/damage-applied-card";
 import { applyHowling, drawHowling } from "./applications/howling";
 import { EmokloreHowlingSheet } from "./applications/howling-sheet";
 import { rollKaiAttack, rollKaiDamage } from "./applications/kai-attack-card";
@@ -15,6 +16,7 @@ import { EmokloreKaiSheet } from "./applications/kai-sheet";
 import { EmokloreNpcSheet } from "./applications/npc-sheet";
 import { rollRequested, rollRequestedResonance } from "./applications/requests";
 import { EmokloreSkillSheet } from "./applications/skill-sheet";
+import { rollSurvival } from "./applications/survival-reminder-card";
 import { rollAttack, rollDamage } from "./applications/weapon-card";
 import { EmokloreWeaponSheet } from "./applications/weapon-sheet";
 import { EMOKLORE } from "./config/index";
@@ -157,6 +159,10 @@ Hooks.once("init", () => {
   // DLからの判定要求。押した人のアクターで振るので、これも applications/ 側から登録する
   SkillRequestModel.ACTIONS.rollRequested = rollRequested;
   ResonanceRequestModel.ACTIONS.rollResonance = rollRequestedResonance;
+
+  // 境界の案内からの状態の付与と、生存リマインダからの〈＊生存〉判定
+  DamageAppliedModel.ACTIONS.applyStatus = applyStatus;
+  SurvivalReminderModel.ACTIONS.rollSurvival = rollSurvival;
 
   // ハウリング。共鳴結果カードから表を引き、引いた結果カードから反応を共鳴者に乗せる
   ResonanceOutcomeModel.ACTIONS.drawHowling = drawHowling;
