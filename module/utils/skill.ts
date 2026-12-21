@@ -226,10 +226,7 @@ export const localizeSkillCategory = (category: string): string =>
 const localizeCharacteristic = (key: CharacteristicKey): string =>
   CONFIG.EMOKLORE.characteristics[key].label;
 
-/**
- * 参照能力値の並び。複数あるものは「身体／器用」のように連ねる。
- * 組込技能の `docs/data-model.md` の表も同じ区切りで並べている。
- */
+/** 参照能力値の並び。複数あるものは「身体／器用」のように連ねる */
 export const formatCharacteristicOptions = (options: Iterable<CharacteristicKey>): string =>
   joinCompact([...options].map(localizeCharacteristic));
 
@@ -302,7 +299,7 @@ export const toSkillRefValue = ({ kind, key }: StoredSkillRef): string =>
  * スキーマの choices に渡す表。キーは「経路:キー」、値は翻訳済み文字列ではなくi18nキー。
  *
  * 通常技能と基本技能を1本に混ぜてある。`choices` は組にしか使えず optgroup を作れないが、
- * 48件の表示名に重複が無いので（`npm run check:schema-doc` が見ている表そのもの）、
+ * 48件の表示名に重複が無いので、
  * 印が無くても取り違えは起きない。印を付けた並びが要るところは `buildSkillRefGroups`。
  */
 export const skillRefChoices: Record<string, string> = Object.fromEntries([
