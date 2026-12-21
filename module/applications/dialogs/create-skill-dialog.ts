@@ -8,6 +8,7 @@ import { isSkillGroupKey, type SkillGroupKey } from "../../config/skill-groups";
 import { systemPath } from "../../constants";
 import { typedEntries } from "../../utils/object";
 import { localizeSkillCategory } from "../../utils/skill";
+import { fieldOf, promptForm } from "./form";
 
 const TEMPLATE = systemPath("templates/apps/create-skill.hbs");
 
@@ -38,22 +39,12 @@ export async function promptCreateSkill(): Promise<CreateSkillInput | null> {
     groups: buildGroupOptions(),
   });
 
-  // DialogV2.prompt は中身が this.wait(...) なので、変数に取り出すと this が外れる
-  const result = await foundry.applications.api.DialogV2.prompt({
-    // 既定の classes は ["dialog"] だけ。emoklore も standard-form も付かない
-    classes: ["emoklore", "standard-form"],
-    // title と label は本体が _loc を通すので、キーをそのまま渡す
-    window: { title: "EMOKLORE.Skill.Create" },
+  return promptForm({
+    title: "EMOKLORE.Skill.Create",
     content,
-    ok: {
-      label: "EMOKLORE.Skill.Create",
-      callback: (_event: Event, button: HTMLElement) => readInput(button),
-    },
-    // 閉じたときに例外にすると、本物のエラーを握り潰しやすい
-    rejectClose: false,
-  } as Parameters<typeof foundry.applications.api.DialogV2.prompt>[0]);
-
-  return (result as CreateSkillInput | null) ?? null;
+    okLabel: "EMOKLORE.Skill.Create",
+    read: readInput,
+  });
 }
 
 const buildCategoryOptions = () =>
@@ -93,12 +84,10 @@ const buildGroupOptions = () =>
  *
  * 区分とグループも選択式なので普通は通るが、境界なので型述語は通しておく。
  */
-function readInput(button: HTMLElement): CreateSkillInput {
-  const form = (button as HTMLButtonElement).form as HTMLFormElement;
+function readInput(form: HTMLFormElement): CreateSkillInput {
+  const name = fieldOf(form, "name", HTMLInputElement).value.trim();
 
-  const name = (form.elements.namedItem("name") as HTMLInputElement).value.trim();
-
-  const rawCategory = (form.elements.namedItem("category") as RadioNodeList).value;
+  const rawCategory = fieldOf(form, "category", RadioNodeList).value;
   const category: SkillCategory = isSkillCategory(rawCategory) ? rawCategory : "normal";
 
   const checked = [
@@ -107,7 +96,7 @@ function readInput(button: HTMLElement): CreateSkillInput {
     .map((input) => input.value)
     .filter(isCharacteristicKey);
 
-  const rawGroup = (form.elements.namedItem("group") as HTMLSelectElement).value;
+  const rawGroup = fieldOf(form, "group", HTMLSelectElement).value;
   const group: SkillGroupKey | "" = isSkillGroupKey(rawGroup) ? rawGroup : "";
 
   return {

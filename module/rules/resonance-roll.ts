@@ -3,6 +3,9 @@ import { formatDMPart, type ModifierSet, type RollSpec } from "./types";
 /** 共鳴感情の一致度 */
 export type ResonanceMatch = "none" | "root" | "completely";
 
+export const isResonanceMatch = (value: string): value is ResonanceMatch =>
+  value === "none" || value === "root" || value === "completely";
+
 export type ResonanceRollParams = {
   /** 現在の共鳴値 */
   resonanceValue: number;
