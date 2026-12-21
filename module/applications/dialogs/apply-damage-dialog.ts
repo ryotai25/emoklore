@@ -4,6 +4,7 @@ import { resolveSkillRef, type SkillRef } from "../../data/character-like";
 import type { EmokloreActor } from "../../documents/actor";
 import { normalizeReduction } from "../../rules/weapon-damage";
 import { buildSkillRefGroups, parseSkillRefValue } from "../../utils/skill";
+import { fieldOf, formOf, promptForm } from "./form";
 
 export type DamageReductionInput = {
   reduction: number;
@@ -55,29 +56,15 @@ export async function promptDamageReduction({
     hasArmorChoices: armorPieces.length > 0,
   });
 
-  // prompt は static メソッドで中身が this.wait(...) なので、変数に取り出して呼ぶと
-  // thisが外れて壊れる。必ずメソッドとして呼ぶこと。
-  // キャストが要るのは、本体JSDocの引数型に config.ok が含まれていないため
-  const result = await foundry.applications.api.DialogV2.prompt({
-    // DialogV2 の既定の classes は ["dialog"] だけで emoklore も standard-form も
-    // 付かない。本体のフォーム体系に乗せるには明示的に渡す必要がある
-    classes: ["emoklore", "standard-form"],
-    // title と label は本体が _loc を通すので、キーをそのまま渡す
-    window: { title: "EMOKLORE.ApplyDamage.Title" },
+  return promptForm({
+    title: "EMOKLORE.ApplyDamage.Title",
     content,
-    ok: {
-      label: "EMOKLORE.ChatMessage.attack.Apply",
-      callback: (_event: Event, button: HTMLElement) => readInput(button),
-    },
-    // content 内の data-action は ApplicationV2 のアクション機構がここに振り分ける
+    okLabel: "EMOKLORE.ChatMessage.attack.Apply",
+    read: readInput,
     actions: {
       rollDefense: (_event: Event, button: HTMLElement) => rollDefense(defender, button),
     },
-    // 閉じられた場合はnullで返る。rejectCloseで例外にすると本物のエラーを握り潰しやすい
-    rejectClose: false,
-  } as Parameters<typeof foundry.applications.api.DialogV2.prompt>[0]);
-
-  return (result as DamageReductionInput | null) ?? null;
+  });
 }
 
 /** 防御判定を振ってチャットに流し、成功数を軽減値の入力へ書き込む */
@@ -85,24 +72,24 @@ async function rollDefense(defender: EmokloreActor | null, button: HTMLElement):
   // 対象が複数のときは fieldset ごと disabled にしていて、ここには来ない
   if (!defender) return;
 
-  const form = (button as HTMLButtonElement).form as HTMLFormElement;
-  const selected = (form.elements.namedItem("defenseSkill") as HTMLSelectElement).value;
+  const form = formOf(button);
+  const selected = fieldOf(form, "defenseSkill", HTMLSelectElement).value;
   const ref = parseSkillValue(selected);
   if (!ref) return;
 
   // 連打で二重に振らせない。カードのボタンと同じ扱い
-  const el = button as HTMLButtonElement;
-  el.disabled = true;
+  const el = button instanceof HTMLButtonElement ? button : null;
+  if (el) el.disabled = true;
   try {
     // buildSkillRoll が解決したモードをそのまま渡す。評価時とカード作成時で
     // 別々に読むと blind が食い違う
     const { roll, flavor, messageMode } = await defender.buildSkillRoll(ref);
     await createRollMessage({ actor: defender, flavor, roll }, { messageMode });
-    (form.elements.namedItem("reduction") as HTMLInputElement).value = String(
+    fieldOf(form, "reduction", HTMLInputElement).value = String(
       normalizeReduction(roll.successCount),
     );
   } finally {
-    el.disabled = false;
+    if (el) el.disabled = false;
   }
 }
 
@@ -132,9 +119,8 @@ function listEquippedArmor(defender: EmokloreActor): ArmorPieceContext[] {
     }));
 }
 
-function readInput(button: HTMLElement): DamageReductionInput {
-  const form = (button as HTMLButtonElement).form as HTMLFormElement;
-  const reduction = (form.elements.namedItem("reduction") as HTMLInputElement).valueAsNumber;
+function readInput(form: HTMLFormElement): DamageReductionInput {
+  const reduction = fieldOf(form, "reduction", HTMLInputElement).valueAsNumber;
 
   // callback が null/undefined を返すと本体が "ok" 文字列にすり替える
   // （create-skill-dialog.ts と同じ罠）。必ずオブジェクトを返し、未入力は0に倒す
@@ -143,13 +129,7 @@ function readInput(button: HTMLElement): DamageReductionInput {
   // 防具のチェックが1つでも外れていたら、チェック済みの合計で上書きする。
   // 全チェックのままなら送らず、既定の「装備合計を自動で」に任せる
   // （ActiveEffect で system.armor を修正している場合と食い違わせないため）
-  const boxes = form.elements.namedItem("armorPiece");
-  const pieces =
-    boxes instanceof RadioNodeList
-      ? ([...boxes] as HTMLInputElement[])
-      : boxes instanceof HTMLInputElement
-        ? [boxes]
-        : [];
+  const pieces = [...form.querySelectorAll<HTMLInputElement>('input[name="armorPiece"]')];
   if (pieces.length > 0 && pieces.some((box) => !box.checked)) {
     input.armor = pieces.reduce((sum, box) => (box.checked ? sum + Number(box.value) : sum), 0);
   }

@@ -7,6 +7,7 @@ import {
   requirementChoices,
   toSkillRefValue,
 } from "../../utils/skill";
+import { fieldOf, promptForm } from "./form";
 
 const TEMPLATE = systemPath("templates/apps/skill-request.hbs");
 
@@ -24,25 +25,12 @@ export async function promptSkillRequest(): Promise<SkillRequestState | null> {
     requirements: requirementChoices(),
   });
 
-  // prompt は static メソッドで中身が this.wait(...) なので、変数に取り出して呼ぶと
-  // thisが外れて壊れる。必ずメソッドとして呼ぶこと。
-  // キャストが要るのは、本体JSDocの引数型に config.ok が含まれていないため
-  const result = await foundry.applications.api.DialogV2.prompt({
-    // DialogV2 の既定の classes は ["dialog"] だけで emoklore も standard-form も
-    // 付かない。本体のフォーム体系に乗せるには明示的に渡す必要がある
-    classes: ["emoklore", "standard-form"],
-    // title と label は本体が _loc を通すので、キーをそのまま渡す
-    window: { title: "EMOKLORE.SkillRequest.Title" },
+  return promptForm({
+    title: "EMOKLORE.SkillRequest.Title",
     content,
-    ok: {
-      label: "EMOKLORE.SkillRequest.Post",
-      callback: (_event: Event, button: HTMLElement) => readInput(button),
-    },
-    // 閉じられた場合はnullで返る。rejectCloseで例外にすると本物のエラーを握り潰しやすい
-    rejectClose: false,
-  } as Parameters<typeof foundry.applications.api.DialogV2.prompt>[0]);
-
-  return (result as SkillRequestState | null) ?? null;
+    okLabel: "EMOKLORE.SkillRequest.Post",
+    read: readInput,
+  });
 }
 
 /**
@@ -52,27 +40,25 @@ export async function promptSkillRequest(): Promise<SkillRequestState | null> {
  * 書かれており、callback が null を返すと結果が文字列 `"ok"` にすり替わる。技能を1つも
  * 選ばなくても空の要求として通す（DLが補足だけを出したい場合もある）。
  */
-function readInput(button: HTMLElement): SkillRequestState {
-  const form = (button as HTMLButtonElement).form as HTMLFormElement;
-
+function readInput(form: HTMLFormElement): SkillRequestState {
   // `valueAsNumber` は input にしかない。必要成功数は select なので、値の文字列から読む。
   // select で undefined を掴むと `Number.isNaN(undefined)` が false のまま素通りし、
   // 「指定なし」が「カタストロフ以上」として保存される
-  const number = (name: string) => {
-    const value = Number((form.elements.namedItem(name) as HTMLInputElement).value);
-    return Number.isFinite(value) ? value : 0;
+  const number = ({ value }: { value: string }) => {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : 0;
   };
 
-  const selected = [...(form.elements.namedItem("skills") as HTMLSelectElement).selectedOptions];
+  const selected = [...fieldOf(form, "skills", HTMLSelectElement).selectedOptions];
   const skills = selected.map((option) => parseSkillRefValue(option.value));
-  const withBase = (form.elements.namedItem("withBase") as HTMLInputElement).checked;
+  const withBase = fieldOf(form, "withBase", HTMLInputElement).checked;
 
   return {
     skills: withBase ? appendBaseSkills(skills) : skills,
-    requiredSuccess: number("requiredSuccess"),
-    bonus: number("bonus"),
-    successMod: number("successMod"),
-    note: (form.elements.namedItem("note") as HTMLInputElement).value.trim(),
+    requiredSuccess: number(fieldOf(form, "requiredSuccess", HTMLSelectElement)),
+    bonus: number(fieldOf(form, "bonus", HTMLInputElement)),
+    successMod: number(fieldOf(form, "successMod", HTMLInputElement)),
+    note: fieldOf(form, "note", HTMLInputElement).value.trim(),
   };
 }
 
