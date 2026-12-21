@@ -77,6 +77,9 @@ export const assertInPage = async <A extends unknown[]>(
 
 type ActorSystems = { character: CharacterDataModel; npc: NpcDataModel; kai: KaiDataModel };
 
+/** シートのモード */
+export type Mode = "play" | "edit";
+
 /** モードを切り替えられるシート。mixin が返すクラスの型は外から名指せないので構造で受ける */
 export type ModeSheet = foundry.applications.api.ApplicationV2 & {
   isEditMode: boolean;
@@ -211,7 +214,7 @@ declare global {
     __controlled: () => foundry.canvas.placeables.Token[];
     __cardAction: (message: ChatMessage | undefined, action: string) => Promise<void>;
     __modeToggle: (sheet: ModeSheet) => HTMLElement;
-    __setMode: (sheet: ModeSheet, mode: string) => Promise<void>;
+    __setMode: (sheet: ModeSheet, mode: Mode) => Promise<void>;
     __input: (root: ParentNode, name: string) => HTMLInputElement;
     __findUnresolvedKeys: (root: ParentNode) => string[];
     __waitFor: {
