@@ -6,31 +6,6 @@
 
 エントリは `module/emoklore.ts`。`init` フックでDocumentクラス・DataModel・シート・ダイス関連を `CONFIG` に登録する。
 
-ビルドの入口も同じファイル。viteの `lib.entry` がここを指し、出力は `dist/emoklore.mjs` と `dist/emoklore.css`（`system.json` が指す先）。CSSの目次を先頭でimportしているのがCSS出力のトリガで、これを外すと `dist/emoklore.css` が生成されない。
-
-```
-module/
-  emoklore.ts        … エントリ。CSS目次のimport、CONFIG登録、configのラベル事前ローカライズ、開発用フック
-  api.ts             … game.system.api に載せる公開操作。マクロとモジュールの接続面
-  config/            … 静的なゲームルール定義（技能・特性・共鳴感情など）→ CONFIG.EMOKLORE
-  data/              … TypeDataModelスキーマ（character / npc / kai / weapon / チャットカード）と派生値計算
-  rules/             … ゲームルールの純粋関数（判定計算・成功数）。Foundry非依存でvitest対象
-  chat/              … チャットカードの組み立てと生成。1カード1ファイル
-  documents/         … Actor / Item 拡張とGMへの処理委譲（queries）。判定を実行して結果を流す
-  applications/      … ApplicationV2シート・ダイアログ、判定の入口（rolls）、カードのボタンのハンドラ
-    context/         … シートがテンプレートに渡すデータの組み立て
-  dice/              … カスタムRoll / Die（成功数判定: 1d10≦目標値、1クリティカル / 10ファンブル）
-  utils/             … 汎用の道具と、configを翻訳・整形して素材を返すところまで
-templates/           … Handlebarsテンプレート。partials/ は引数を取る再利用部品
-css/
-  emoklore.css       … @importを並べるだけの目次。規則は書かない
-  variables.css      … CSS変数。色はライトを既定にダークだけ上書きする
-  components/        … .emoklore の下で成立する部品。位置決めを持たない
-  applications/      … module/applications/ と対。部品の配置と寸法
-  chat/              … シートの外に出るチャットカード
-lang/                … ja.json が正、en.json は追従
-```
-
 ## 層の責務
 
 dnd5e の module 構成（applications / data / dice / documents / config / utils）を手本に、責務は次のとおり分担する。
@@ -64,13 +39,7 @@ dnd5e の module 構成（applications / data / dice / documents / config / util
 
 ### 公開API
 
-`game.system.api`（実体は `module/api.ts`）に、UIを経由せずに呼ぶ意味のある操作だけを並べる。マクロからも同じ口を使う。
-
-| 操作 | 何をするか |
-|---|---|
-| `applyDamageAndReport(targets, amount, options)` | ダメージを対象へ適用し、結果をチャットに流す。権限が無ければGMへ委譲する |
-| `requestSkillCheck()` | DLからの技能判定要求をチャットに出す。内容はダイアログで尋ねる |
-| `requestResonanceCheck(preset)` | DLからの共鳴判定要求をチャットに出す |
+`game.system.api` に、UIを経由せずに呼ぶ意味のある操作だけを並べる（一覧は `module/api.ts`）。マクロからも同じ口を使う。
 
 **内部の関数をここへ足さない。** 並べたぶんだけ外から見える約束が増え、動かせなくなる。本体の `System` は `api` を持たないので、`module/types/emoklore.d.ts` のモジュール拡張で名乗っている。
 
@@ -166,11 +135,7 @@ dnd5e は同じ用途に `persisted: false` を使っている（旧来の「ス
 
 ### 属性キーの選択
 
-`EmokloreActiveEffectConfig` が本体の設定シートの変更行だけを差し替え、属性キーを「対象 × 修正先」の2つの選択から組み立てる。合成と読み取りは `utils/effect-keys.ts` の純粋関数で、`CONFIG` を読まないので単体テストできる。
-
-**読み取れないキーは生の入力に倒す。** `system.initiative` のように選択肢に無いキーも効果としては有効なので、塞ぐと編集できなくなる。
-
-あわせて `phase` を選べるようにしている。本体のシートは `phase` を hidden でしか持たないので、これが無いと `final` を選ぶ手段自体が無い。
+本体の設定シートの変更行だけを差し替え、属性キーを「対象 × 修正先」の2つの選択から組み立てる。**読み取れないキーは生の入力に倒す** — `system.initiative` のように選択肢に無いキーも効果としては有効なので、塞ぐと編集できなくなる。
 
 `CONFIG.ActiveEffect.changeTypes`（独自の適用種別の登録）は使っていない。「対象 × 修正先」で表せない修正が出てきたら検討する。いまは本体の追加／上書きで足りている。
 
@@ -178,45 +143,37 @@ dnd5e は同じ用途に `persisted: false` を使っている（旧来の「ス
 
 Foundryは `Document#update` をサーバ側で権限検査するので、OWNER権限を持たないアクター（多くの場合、敵）はプレイヤーのクライアントからは書き換えられない。ダメージ適用はこれに当たるため、権限を持つGMのクライアントに肩代わりしてもらう。
 
-**生の `game.socket` ではなく本体のクエリ機構を使う**。`CONFIG.queries` にシステムIDで受け口を登録し、送る側は `User#query` を呼ぶ。draw-steel の `DrawSteelSocketHandler` と同じ形。
+**生の `game.socket` ではなく本体のクエリ機構（`CONFIG.queries` と `User#query`）を使う。** 応答とエラーが戻り、宛先が1人に決まる。採った理由の詳細は `module/documents/queries.ts` の先頭にある。
 
-生ソケットに対する利点は3つ。応答が戻るので結果の組み立てを1箇所にまとめられること、タイムアウトとエラー伝播を本体が持つこと、宛先が1人に決まるので「自分が処理すべきか」の判定が要らないこと。`system.json` の `"socket": true` も不要になる（クエリは core の `userQuery` イベントを通り、`system.<id>` の名前空間を使わない）。
+コードから見えない前提は3つ。
 
-クエリ名は他パッケージと衝突しないようシステムIDを接頭辞にする（接頭辞なしの名前は本体の予約）。`QUERY_USER` 権限は既定でプレイヤーにも与えられている（`common/constants.mjs` の `defaultRole: USER_ROLES.PLAYER`）。
-
-宛先は `game.users.activeGM`。この getter は全クライアントで同じ1人を返すので、GMが複数いても二重に適用されない。自分がその指名GMなら委譲せずその場で処理する。
-
-やり取りするのは**トークンのアクターのUUID**。非リンクトークンの合成アクターは `Scene.<id>.Token.<id>.Actor.<id>` という形のUUIDを持ち、`fromUuid` でそのトークン専用のアクターに解決される。ワールドのアクターのUUIDを送ると、同じ元データから置いた雑魚が全員まとめて減る。
-
-非リンクトークンでも権限は変わらない。合成アクターは元のアクターの `ownership` をそのまま引き継ぐので、プレイヤーから見て敵は依然として書き換えられない。トークン経由にしても委譲は要る。
+- **`QUERY_USER` 権限は既定でプレイヤーにも与えられている**（`common/constants.mjs` の `defaultRole: USER_ROLES.PLAYER`）。卓がこれを外すと委譲できない
+- **宛先の `game.users.activeGM` は全クライアントで同じ1人を返す。** だからGMが複数いても二重に適用されない
+- **やり取りするのはトークンのアクターのUUID。** ワールドのアクターのUUIDを送ると、同じ元データから置いた雑魚が全員まとめて減る
 
 1体でも触れない対象が混じっていれば、触れるものも含めてまとめてGMに預ける。一部だけ自分で処理すると適用の記録が2件に割れてしまうため。
 
 ## イニシアチブとCombatの統合
 
-イニシアチブは本体のCombat / Combatant / CombatTrackerに乗せている。要はエンカウンターごとに「能力値＋技能」を選べることで、ルール上イニシアチブ値は状況で変わる（戦闘は【身体】＋〈スピード〉、捜索は【五感】＋〈観察眼〉…）。
+イニシアチブは本体のCombat / Combatant / CombatTrackerに乗せている。ルール上イニシアチブ値は状況で変わる（戦闘は【身体】＋〈スピード〉、捜索は【五感】＋〈観察眼〉…）ので、エンカウンターごとに基準の「能力値＋技能」を選べることが要になる。
 
-**基準は型付きCombatの `system` に持たせる。** `documentTypes.Combat` に単一種別 `standard` を宣言し、`CombatDataModel` が `characteristic` と `skill` を保存する。`EmokloreCombat#_initializeSource` が `base` を `standard` に寄せるので、種別を選ばせなくても全Combatが基準を持つ。
+**基準は型付きCombat（単一種別 `standard`）の `system` に持たせ、Combatantは型付きにしない。** 基準はエンカウンター単位で、同値のタイブレークも手動なので、combatantごとのシステムデータが要らない。
 
-**Combatantは型付きにしない。** 基準はエンカウンター単位で、同値のタイブレークも手動なので、combatantごとのシステムデータが要らない。ドキュメントクラスだけ差し替える（dnd5eの `Combatant5e` と同じ薄い上書き）。作れない・不要な種別を登録しないのは、Actorの種別と `documentTypes` を必ず揃える方針（下記のNPC・怪異）と同じ判断。
+**既定の【身体】＋〈スピード〉だけは派生値 `@initiative` を返す。** `system.initiative` は効果の着地点でもあるので、既定の基準では初速への効果が抜け落ちない。他の基準には入力（能力値・技能）側の効果だけが乗る。これは既知の割り切りで、基準ごとに別の初速修正を持ち込むルールが無いぶん許容している。
 
-**式は `Combatant#_getInitiativeFormula` の1点で組み立てる。** 本体が「systemが上書きしてよい」と明記する唯一のシームで、roll all / roll NPC / トラッカーの行ロール・再ロールはすべて `Combat#rollInitiative` → `Combatant#getInitiativeRoll` → ここを通る。`combat.system` の基準から式文字列を返し、本体が `actor.getRollData()` に対して解決する。純粋な組み立ては `rules/initiative.ts` に切り出してテストしている。
+**ターン順は線形。** draw-steelのようなスロット制ではない。同値のタイブレーク（1D10の小さい方が先）と待機・放棄は、本体トラッカーの相対入力（`+2` / `=5`）による手動調整に委ねる。非線形に並べ替えると、前進を仮定する本体の `#triggerTurnEvents` でターンイベントが欠けるが、線形運用なので踏まない。`_manageTurnEvents` の再実装はしない。
 
-**既定の【身体】＋〈スピード〉だけは派生値 `@initiative` を返す。** `system.initiative` は効果の着地点でもあるので、既定の基準では初速への効果が抜け落ちない。他の基準は入力（能力値・技能）側の効果だけが乗り、`system.initiative` への直接の効果は乗らない。これは既知の割り切りで、基準ごとに別の初速修正を持ち込むルールが無いぶん許容している。
+**トラッカーのUIは `applications/` に置く。** ryuutamaは `combat.system._onRender` へ転送してDataModel側にUIを置くが、`data/` にUIを持たせない方針なので採らない。
 
-**ターン順は線形。** イニシアチブ降順の素直な並びで、draw-steelのようなスロット制ではない。同値のタイブレーク（1D10の小さい方が先）と待機・放棄は、本体トラッカーの相対入力（`+2` / `=5`）による手動調整に委ねる。非線形な並べ替えでターンイベントが欠ける本体の挙動（`#triggerTurnEvents` が前進を仮定する）は、線形運用なので踏まない。`_manageTurnEvents` の再実装はしない。
-
-**トラッカーのUIは `_onRender` で後付け注入する。** 基準の選択バーを冪等に差す。注入コードは層分けに従い `applications/`（`EmokloreCombatTracker`）に置く。ryuutamaは `combat.system._onRender` へ転送してDataModel側にUIを置くが、`data/` にUIを持たせない方針なので、こちらはトラッカー側に置く。
-
-**ラウンド終了時の〈＊生存〉判定リマインダは `Combat#_onEndRound` で出す。** 【心肺停止】のcombatantを集めて型付きChatMessage（`SurvivalReminderModel`）を作る。表示と判定ショートカットまでで、判定の強制や【死亡】の自動付与はしない（HP/MP境界の案内と同じ方針）。
+**ラウンド終了時の〈＊生存〉判定は、リマインダと判定ショートカットまで。** 判定の強制や【死亡】の自動付与はしない（HP/MP境界の案内と同じ方針）。
 
 ## 既知の構造的課題
 
 1. **スキーマ定義が `CONFIG.EMOKLORE` に依存**: `module/data/character.ts` がキー集合を得るために定義時点で `CONFIG.EMOKLORE` を読む。`CONFIG.EMOKLORE` を設定するのは自分の `init` フックなので制御下にあるが、他モジュールが `init` 中に `Actor.dataModels.character.schema` へ触ると壊れうる。`TypedObjectField` での解消は検討したうえで見送った（下記）
-2. **Actorの種別とunion**: `character`（共鳴者）・`npc`（人間NPC）・`kai`（怪異）の3種別を登録しているので、`EmokloreActor#system` は3つのunion。共通して持つ `resources.hp/mp` に触るリソース操作（`applyDamage`・MP境界）は絞り込みなしで通り、共鳴値・技能判定のように一部の種別しか持たないものは型述語（`isCharacter` / `isCharacterLike` / `isKai`、`EmokloreItem#isWeapon` と同じ形）で絞る。人間NPCは能力値・技能・派生値・技能判定を共鳴者と共有する（両者が `CharacterLikeDataModel` を継承。ルール上「人間NPCに専用ルールは無く、判定が要るなら共鳴者と同じ作り」）。怪異は能力値の標準ブロックを持たない別形状で、直接判定（ダイス数＋判定値）の攻撃を持つ。怪異の攻撃カードのボタンハンドラは `applications/`（`kai-attack-card.ts` と `attack-card.ts`）に置き `ACTIONS` へ外部登録する（どのカードも同じ形）。**種別は `system.json` の `documentTypes` と `CONFIG.Actor.dataModels` で必ず揃える**（作成できない種別を登録すると `system` の型が嘘になる）
+2. **Actorの種別とunion**: `EmokloreActor#system` は3種別のunionなので、一部の種別しか持たないもの（共鳴値・技能判定）には型述語（`isCharacter` / `isCharacterLike` / `isKai`）で絞ってから触る。人間NPCが共鳴者と実装を共有するのは、ルール上「人間NPCに専用ルールは無く、判定が要るなら共鳴者と同じ作り」だから。怪異は能力値の標準ブロックを持たない別形状になる
 3. **`config/` の副作用**: `module/config/index.ts` が import 時に `preLocalize` を呼び、`performPreLocalization` が `CONFIG.EMOKLORE` を破壊的に書き換える。この表の「`config/` に置かないもの」に反するが、dnd5e / draw-steel 由来の確立したパターンなので当面は踏襲する
 4. **取り込みのパーサが `CONFIG.EMOKLORE` を読む**: `utils/charsheet-importer.ts` の `buildImportIndexes()` が表示名からキーへの逆引き索引を `CONFIG.EMOKLORE` から作る。解析関数そのもの（`parseSkills` / `parseEmotions`）は索引を引数で受けるので単体テストできるが、索引を作るところは Foundry の起動を要る。完全に純粋化するなら索引を呼び出し側から渡す形になり、変更が呼び出し側まで広がる（Issue #58）
-5. **型チェックが飛びうる**: secretsはフォークからのPRとDependabotのPRに渡らないので、Actions cacheがミスすると本体ソースの調達手段が無くなり、型チェックを飛ばして緑になる。cacheの復元自体はフォークPRからでもできる（できないのは新規cacheの保存のほう）ため週2回のscheduleで延命しており、飛ばしたときは警告を出し、手元の `pre-push` が受け皿になっている。**穴が完全に塞がるわけではない**（本体ソースを持たない人が、cacheの切れた時期に出したPRは、型チェックを一度も通さないまま緑になる）
+5. **型チェックが飛びうる**: Actions cacheが切れた時期に、secretsの渡らないPR（フォークとDependabot）が出ると、CIは型チェックを飛ばして緑になる。延命と受け皿は[コントリビュートガイド](/contributing#自動チェック)にあるが、**穴が完全に塞がるわけではない**（本体ソースを持たない人のPRは、型チェックを一度も通さないまま緑になりうる）
 
 ## 検討して見送ったもの
 
