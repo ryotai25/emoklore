@@ -12,16 +12,6 @@
   }
 
   .emoklore.sheet.npc {
-    .em-npc__characteristics {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-      gap: var(--spacer-4);
-    }
-
-    .em-npc__characteristic-label {
-      flex: 1;
-    }
-
     .em-npc__skill-list {
       list-style: none;
       margin: 0;

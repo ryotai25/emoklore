@@ -1038,7 +1038,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         const seen = [];
         for (const [type, targets] of [
           ["npc", [".em-actor-header__resource"]],
-          ["kai", [".em-kai__stat", ".em-kai__field"]],
+          ["kai", [".em-stat-tile"]],
         ] as const) {
           const sheet = window.__actor(`${tag}_${type}`, type).sheet;
           if (!sheet.rendered) await sheet.render(true);
