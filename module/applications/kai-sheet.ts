@@ -1,5 +1,5 @@
 import { systemPath } from "../constants";
-import type { KaiAttack, KaiDataModel } from "../data/kai";
+import type { KaiDataModel } from "../data/kai";
 import type { EmokloreActor } from "../documents/actor";
 import { EmokloreActorSheet } from "./actor-sheet";
 import { buildPlainEffectsContext } from "./context/actor";
@@ -7,17 +7,6 @@ import { buildKaiAttacksContext, buildKaiStatusContext } from "./context/kai";
 import { EmotionPicker } from "./emotion-picker";
 import { requestResonanceCheck } from "./requests";
 import type { EmokloreRenderOptions, KaiSheetContext } from "./types";
-
-/** 攻撃を1件足すときの既定値。スキーマの initial と揃える */
-const DEFAULT_ATTACK: KaiAttack = {
-  name: "",
-  diceCount: 1,
-  target: 7,
-  damage: "",
-  mpCost: 0,
-  judgeless: false,
-  fixedSuccess: 1,
-};
 
 /**
  * 怪異のシート。
@@ -107,9 +96,8 @@ export class EmokloreKaiSheet extends EmokloreActorSheet {
   }
 
   static async _addAttack(this: EmokloreKaiSheet) {
-    await this.actor.update({
-      "system.attacks": [...this.actor.system.attacks, { ...DEFAULT_ATTACK }],
-    });
+    // 空で足すと、欠けたキーは本体がスキーマの initial で埋める（SchemaField#_cleanType）
+    await this.actor.update({ "system.attacks": [...this.actor.system.attacks, {}] });
   }
 
   static async _deleteAttack(this: EmokloreKaiSheet, _event: Event, target: HTMLElement) {
