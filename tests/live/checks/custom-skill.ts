@@ -250,7 +250,9 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         });
 
         const [fromRow, fromChip] = window.__messages().slice(-2);
-        const ok = fromRow!.flavor.includes("★") && fromChip!.flavor.includes("＊");
+        const extra = _loc("EMOKLORE.Format.extraSkill", { name: `${tag}_忍術` });
+        const base = _loc("EMOKLORE.Format.baseSkill", { name: `${tag}_結界術` });
+        const ok = fromRow!.flavor.includes(extra) && fromChip!.flavor.includes(base);
         return {
           ok,
           detail: ok

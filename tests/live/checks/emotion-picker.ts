@@ -219,14 +219,15 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
 
         // 追加取得は効果タブが持つ。件数に上限が無く、ヘッダに置くと
         // ヘッダの高さがそれで決まってしまうため
+        const jealousy = CONFIG.EMOKLORE.resonantEmotions.jealousy.label;
         const shown = await window.__waitFor(
-          () => sheet.element.querySelector(".em-acquired__list")?.textContent.includes("嫉妬"),
+          () => sheet.element.querySelector(".em-acquired__list")?.textContent.includes(jealousy),
           { soft: true, timeout: 1000, label: "効果タブの追加取得" },
         );
         // ヘッダの感情は3枠だけ。移したはずのものが両方に出ていないことまで見る
         const notInHeader = !sheet.element
           .querySelector(".em-sheet-header")!
-          .textContent.includes("嫉妬");
+          .textContent.includes(jealousy);
 
         // 感情マッチングを見る後続のチェックが素の3枠を前提にしているので戻す
         await actor.update({ "system.emotions.acquired": [] });

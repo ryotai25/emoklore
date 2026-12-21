@@ -184,7 +184,10 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
           // ボタンの文字は describeSkillLabel が組み立てる。訳文に直書きすると基本技能の
           // 印（＊）が落ちて、同じカードの本文（〈＊生存〉）と食い違う
           const label = button.textContent.trim();
-          if (!label.includes("＊")) {
+          const marked = _loc("EMOKLORE.Format.baseSkill", {
+            name: CONFIG.EMOKLORE.baseSkills.survival.label,
+          });
+          if (!label.includes(marked)) {
             return { ok: false, detail: `ボタンの技能名に印が無い: ${label}` };
           }
 
