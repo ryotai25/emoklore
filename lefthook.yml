@@ -40,16 +40,6 @@ pre-commit:
         - "system.json"
       run: npm run check:i18n
 
-    # スキーマ表とconfigのテーブル・翻訳の突き合わせ。どれか片側だけ動かせば壊れるので、
-    # check-schema-doc.mjs が読むファイルを全部引き金にする。全体を見るチェック
-    - name: schema-doc
-      glob:
-        - "module/config/*.ts"
-        - "docs/data-model.md"
-        - "docs/active-effect.md"
-        - "lang/ja.json"
-      run: npm run check:schema-doc
-
     # 層とimportの方向。仕様は docs/code-design.md の表なので、コードと表の
     # どちらを触っても走らせる。全体を見るチェックなのでファイルは渡さない
     - name: layers

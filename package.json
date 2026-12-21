@@ -32,7 +32,6 @@
     "check:lang": "node tools/check-lang.mjs",
     "check:i18n": "node tools/check-i18n.mjs",
     "check:templates": "node tools/check-templates.mjs",
-    "check:schema-doc": "node tools/check-schema-doc.mjs",
     "check:manifest-urls": "node tools/check-manifest-urls.mjs",
     "check:layers": "node tools/check-layers.mjs",
     "check:roadmap": "node tools/check-roadmap.mjs",

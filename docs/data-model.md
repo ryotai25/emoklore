@@ -60,7 +60,7 @@
 
 ## キーの一覧
 
-日本語名との対応は `npm run check:schema-doc` が `module/config/` と突き合わせている。能力値や技能グループの割り当ては `module/config/` が正。
+`@` の参照や属性キーの直接指定で書くもの。正は `module/config/` で、キーを足したらここにも足す。
 
 ### 能力値
 
@@ -146,27 +146,3 @@
 | `athletic` | 運動系 |
 | `survival` | 生存系 |
 | `unique` | 特殊 |
-
-### 感情属性
-
-| キー | 名前 |
-|---|---|
-| `desire` | 欲望 |
-| `passion` | 情念 |
-| `ideal` | 理想 |
-| `relationship` | 関係 |
-| `wound` | 傷 |
-
-### ハウリング反応の分類
-
-表示だけに使うラベルで、公式サイトにもゲーム上の働きの規定は無い。
-
-| キー | 名前 |
-|---|---|
-| `reflex` | 反射 |
-| `denial` | 否認 |
-| `agitation` | 翻弄 |
-| `rejection` | 拒絶 |
-| `attunement` | 同調 |
-| `acceptance` | 受容 |
-| `unclassified` | 分類不能 |
