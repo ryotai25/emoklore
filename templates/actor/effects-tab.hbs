@@ -1,7 +1,8 @@
 {{! Effects Tab（NPC・怪異）。共鳴者専用の区分（追加取得共鳴感情・ハウリング）を持たない、
     素の効果一覧。共鳴者の効果タブは effects.hbs が持つ }}
 <section class="tab effects {{tab.cssClass}}" data-group="primary" data-tab="effects">
-  <ol class="em-data-table">
+  {{! 閲覧モードに残る操作は1つ（有効/無効の切り替えか、ハウリングの回復）なので、列を詰める }}
+  <ol class="em-data-table{{#if isPlay}} em-data-table--one-control{{/if}}">
     {{> "systems/emoklore/templates/actor/partials/effect-sections.hbs"}}
   </ol>
 </section>

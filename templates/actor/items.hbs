@@ -1,6 +1,8 @@
 {{! Items Tab }}
 <section class="tab items {{tab.cssClass}}" data-group="primary" data-tab="items">
-  <ol class="em-data-table">
+  {{! 操作の列は、並ぶ操作の数に合わせる。編集モードは開く・消すの2つ、
+      閲覧モードは行の操作を出さないので列ごと畳む }}
+  <ol class="em-data-table{{#if isPlay}} em-data-table--no-controls{{else}} em-data-table--two-controls{{/if}}">
     {{! 種別ごとに1項目。見出しと明細のolを li の中に収める（ol直下にolは置けない） }}
     <li data-item-type="weapon">
       <div class="em-data-table__head">
@@ -41,7 +43,7 @@
                 名前を押すとチャットに武器カードが出る（技能行と同じ作法） }}
             <div class="em-data-table__name" data-tooltip="{{weapon.name}}">
               <img class="em-data-table__image" src="{{weapon.img}}" height="24" width="24" alt="" />
-              <a data-action="roll" data-roll-type="weapon" data-item-id="{{weapon.id}}">
+              <a class="em-rollable em-data-table__link" data-action="roll" data-roll-type="weapon" data-item-id="{{weapon.id}}">
                 {{weapon.name}}
               </a>
             </div>

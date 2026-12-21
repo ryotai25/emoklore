@@ -511,19 +511,26 @@ export async function run({ page, check }) {
     ),
   );
 
-  await check("npcの効果タブが3区分を描き、閲覧モードでも有効/無効を切り替えられる", () =>
+  await check("npcの効果タブが編集で3区分を描き、閲覧モードでも有効/無効を切り替えられる", () =>
     assertInPage(
       page,
       async (tag) => {
         const actor = game.actors.getName(`${tag}_npc`);
         const sheet = actor.sheet;
         if (!sheet.rendered) await sheet.render(true);
+        // 区分の帯は、編集モードでは3つとも出す（作成の ＋ を置く場所）。閲覧モードでは
+        // 中身のある区分だけを出すので、空の帯が残っていないことを見る
+        const sectionEls = () => [
+          ...sheet.element.querySelectorAll("section.tab.effects [data-effect-type]"),
+        ];
+        await window.__setMode(sheet, "edit");
+        sheet.changeTab("effects", "primary");
+        const sections = sectionEls().map((el) => el.dataset.effectType);
         await window.__setMode(sheet, "play");
         sheet.changeTab("effects", "primary");
-
-        const sections = [
-          ...sheet.element.querySelectorAll("section.tab.effects [data-effect-type]"),
-        ].map((el) => el.dataset.effectType);
+        const emptyInPlay = sectionEls().filter(
+          (el) => !el.querySelector(".em-data-table__row"),
+        ).length;
 
         const [effect] = await actor.createEmbeddedDocuments("ActiveEffect", [
           { name: `${tag}_npc効果`, img: "icons/svg/aura.svg" },
@@ -542,10 +549,11 @@ export async function run({ page, check }) {
         await actor.deleteEmbeddedDocuments("ActiveEffect", [effect.id]);
         sheet.changeTab("skills", "primary");
 
-        const ok = sections.join(",") === "temporary,passive,inactive" && disabled;
+        const ok =
+          sections.join(",") === "temporary,passive,inactive" && emptyInPlay === 0 && disabled;
         return {
           ok,
-          detail: `区分=${sections.join("/") || "なし"} 閲覧モードの無効化=${disabled}`,
+          detail: `編集の区分=${sections.join("/") || "なし"} 閲覧の空の帯=${emptyInPlay} 閲覧モードの無効化=${disabled}`,
         };
       },
       TAG,
@@ -682,18 +690,26 @@ export async function run({ page, check }) {
     ),
   );
 
-  await check("kaiの効果タブが3区分を描き、効果の行が乗る", () =>
+  await check("kaiの効果タブが編集で3区分を描き、効果の行が乗る", () =>
     assertInPage(
       page,
       async (tag) => {
         const actor = game.actors.getName(`${tag}_kai`);
         const sheet = actor.sheet;
         if (!sheet.rendered) await sheet.render(true);
-        sheet.changeTab("effects", "primary");
-
-        const sections = [
+        // 区分の帯は、編集モードでは3つとも出す（作成の ＋ を置く場所）。閲覧モードでは
+        // 中身のある区分だけを出すので、空の帯が残っていないことを見る
+        const sectionEls = () => [
           ...sheet.element.querySelectorAll("section.tab.effects [data-effect-type]"),
-        ].map((el) => el.dataset.effectType);
+        ];
+        await window.__setMode(sheet, "edit");
+        sheet.changeTab("effects", "primary");
+        const sections = sectionEls().map((el) => el.dataset.effectType);
+        await window.__setMode(sheet, "play");
+        sheet.changeTab("effects", "primary");
+        const emptyInPlay = sectionEls().filter(
+          (el) => !el.querySelector(".em-data-table__row"),
+        ).length;
 
         const [effect] = await actor.createEmbeddedDocuments("ActiveEffect", [
           { name: `${tag}_kai効果`, img: "icons/svg/aura.svg" },
@@ -706,8 +722,12 @@ export async function run({ page, check }) {
         await actor.deleteEmbeddedDocuments("ActiveEffect", [effect.id]);
         sheet.changeTab("status", "primary");
 
-        const ok = sections.join(",") === "temporary,passive,inactive" && rendered;
-        return { ok, detail: `区分=${sections.join("/") || "なし"} 行の描画=${rendered}` };
+        const ok =
+          sections.join(",") === "temporary,passive,inactive" && emptyInPlay === 0 && rendered;
+        return {
+          ok,
+          detail: `編集の区分=${sections.join("/") || "なし"} 閲覧の空の帯=${emptyInPlay} 行の描画=${rendered}`,
+        };
       },
       TAG,
     ),

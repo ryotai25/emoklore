@@ -76,12 +76,17 @@
 
   /* アイテムタブの列。名前より式のほうが長いので、部品の既定（2fr 1fr 1fr）から
      配分を変える。列の内訳は置く側が決める（部品は位置決めを持たない）。
-     共鳴者とNPCが同じ items.hbs を使うので、表の形もここで揃える */
+     共鳴者とNPCが同じ items.hbs を使うので、表の形もここで揃える。
+
+     3列目の下限は、いちばん長い見出し「部位・適用条件」が切れない幅。幅が足りない
+     ときは名前の列のほうを縮める（名前は切り詰めてもツールチップで全文が読める） */
   .emoklore.sheet.character .tab.items,
   .emoklore.sheet.npc .tab.items {
     .em-data-table__head,
     .em-data-table__row {
-      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.5fr) minmax(0, 1fr) 48px 70px;
+      grid-template-columns:
+        minmax(0, 1.6fr) minmax(0, 1.5fr) minmax(6.75rem, 0.8fr) 48px
+        var(--em-data-table-controls, 70px);
     }
 
     /* ダメージ式は途中で折り返すと読めなくなるので、切り詰めて全文はツールチップに任せる */

@@ -30,7 +30,8 @@
     </section>
   {{/if}}
 
-  <ol class="em-data-table">
+  {{! 閲覧モードに残る操作は1つ（有効/無効の切り替えか、ハウリングの回復）なので、列を詰める }}
+  <ol class="em-data-table{{#if isPlay}} em-data-table--one-control{{/if}}">
     {{! ハウリング反応はアイテムそのものを並べる。反応が持つ効果は下の区分から除いてあり、
         「いま何を受けているか」を1件1行で見せる。受けていなければ区分ごと出さない }}
     {{#if howlings.length}}
