@@ -92,21 +92,16 @@
 
   /* ラベルと値を1行に詰める。項目の詰め方をNPC・怪異の2シートで揃えるために共有する */
   .em-actor-header__resource,
-  .em-npc__characteristic,
-  .em-kai__stat,
-  .em-kai__field,
   .em-kai__attack-fields label {
     display: flex;
     align-items: center;
     gap: var(--spacer-4);
+    white-space: nowrap;
   }
 
   /* 桁の少ない数値入力。**幅を固定して中央に置く。** 縦に並んだときに数字の位置が揃い、
      桁が変わっても行の幅が動かない。3rem は3桁ぶんで、remなのでフォントサイズ設定に追従する */
   .em-actor-header__resource input,
-  .em-npc__characteristic input,
-  .em-kai__stat input,
-  .em-kai__field input[type="number"],
   .em-kai__attack-fields input[type="number"] {
     width: 3rem;
     text-align: center;

@@ -12,18 +12,6 @@
   }
 
   .emoklore.sheet.kai {
-    .em-kai__stats {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-      gap: var(--spacer-8);
-    }
-
-    /* 並べ方は applications/actor-sheet.css がNPCシートと共有している。
-       ここは「ラベルを左端、値を右端へ」だけを足す */
-    .em-kai__stat {
-      justify-content: space-between;
-    }
-
     .em-kai__emotions {
       display: flex;
       flex-wrap: wrap;
@@ -33,12 +21,6 @@
     /* 寸法は em-button--inline が持つ。感情の列との間隔だけ足す */
     .em-kai__emotion-pick {
       margin-top: var(--spacer-4);
-    }
-
-    .em-kai__resonance {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--spacer-16);
     }
 
     /* 共鳴表へのリンク。ラベルとリンクを1行に置き、上の値の枠から離す */

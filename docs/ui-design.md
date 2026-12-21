@@ -205,6 +205,8 @@ CSS・テンプレート・ダイアログの規約と、その背後にある�
 | 読むだけの値 | 地だけ（沈んだ面） | `em-stat-tile` / `em-tag` |
 | 判定値 | 枠だけ | `em-target` |
 
+能力値や装甲の枠（`em-stat-tile`）は、NPC・怪異の編集モードでは値の位置がそのまま入力になる。押せるのは中の入力欄で、枠の地は「名前と値のひとまとまり」を示し続ける。モードを切り替えても枠の形と位置を変えないため。
+
 **枠だけの箱（`em-target`）に入れるのは判定値ひとつだけ。** 技能の行は「Lv（＝振る数）→ 判定値の枠」、怪異の攻撃は「2DM → 判定値の枠」と、同じ読み方になる。式の全体（`2DM≦7`）を枠に入れない — 枠が横に伸びてボタンに見える。
 
 ### ボタンは本体のボタンに任せる
@@ -250,9 +252,8 @@ CSS・テンプレート・ダイアログの規約と、その背後にある�
 
 ```css
 /* 層の中で閉じているもの: セレクタを並べる（css/applications/actor-sheet.css） */
-.em-npc__characteristic,
-.em-kai__stat,
-.em-kai__field { display: flex; align-items: center; gap: var(--spacer-4); }
+.em-actor-header__resource,
+.em-kai__attack-fields label { display: flex; align-items: center; gap: var(--spacer-4); }
 ```
 
 ### 部品にするかの基準
