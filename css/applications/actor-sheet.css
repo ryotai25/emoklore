@@ -31,29 +31,68 @@
     margin-block-start: 0;
   }
 
-  /* NPC・怪異の名前。本体は h1 に見出し用の書体を当てるので、共鳴者の名前と同じ
-     本文の書体に戻す */
-  .em-npc__name,
-  .em-kai__name {
-    margin: 0;
-    font-family: inherit;
+  /* --- NPC・怪異の骨組み ---
+
+     パートは .window-content 直下に兄弟として並ぶ。ヘッダとタブナビを上に固定し、
+     3行目のセルにタブの中身を重ねる（非アクティブなタブは本体が display: none にする）。
+     3行目を minmax(0, 1fr) にしないと、中身の高さが行を押し広げて
+     タブ内の独立スクロールが効かなくなる（共鳴者シートと同じ作り） */
+  .emoklore.sheet:is(.npc, .kai) {
+    .window-content {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto auto minmax(0, 1fr);
+    }
+
+    section.tab {
+      grid-row: 3;
+    }
+  }
+
+  /* NPC・怪異のヘッダ（templates/actor/resource-header.hbs）。タブとの区切りは、
+     共鳴者と同じくタブナビの上の罫線だけに任せる */
+  .em-actor-header {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "avatar name" "avatar resources";
+    align-items: center;
+    gap: var(--spacer-4) var(--spacer-8);
+    padding-bottom: var(--spacer-8);
+  }
+
+  .em-actor-header__avatar {
+    grid-area: avatar;
+  }
+
+  .em-actor-header__name {
+    grid-area: name;
+    min-width: 0;
     font-size: var(--font-size-20);
-    font-weight: normal;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    input {
+      height: initial;
+    }
+  }
+
+  .em-actor-header__resources {
+    grid-area: resources;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacer-4) var(--spacer-16);
   }
 
   /* HP/MPアイコンは共鳴者のメータ（.em-meter__icon）と同じ寸法にする。
      **同じトークンを引く。** 別々の値で書くと、片方を変えたときに黙って揃わなくなる */
-  .em-npc__resource-icon,
-  .em-kai__resource-icon {
+  .em-actor-header__resource-icon {
     font-size: var(--font-size-16);
   }
 
   /* ラベルと値を1行に詰める。項目の詰め方をNPC・怪異の2シートで揃えるために共有する */
-  .em-npc__resource,
-  .em-npc__resource-edit,
+  .em-actor-header__resource,
   .em-npc__characteristic,
-  .em-kai__resource,
-  .em-kai__resource-edit,
   .em-kai__stat,
   .em-kai__field,
   .em-kai__attack-fields label {
@@ -64,9 +103,8 @@
 
   /* 桁の少ない数値入力。**幅を固定して中央に置く。** 縦に並んだときに数字の位置が揃い、
      桁が変わっても行の幅が動かない。3rem は3桁ぶんで、remなのでフォントサイズ設定に追従する */
-  .em-npc__resource-edit input,
+  .em-actor-header__resource input,
   .em-npc__characteristic input,
-  .em-kai__resource-edit input,
   .em-kai__stat input,
   .em-kai__field input[type="number"],
   .em-kai__attack-fields input[type="number"] {
