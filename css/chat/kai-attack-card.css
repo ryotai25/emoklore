@@ -1,28 +1,15 @@
 /* 怪異の攻撃カード。templates/chat/kai-attack-card.hbs と対。
-   武器カードと同じ骨格で、判定とダメージを1枚に並べる */
+   骨組みとボタン列は武器カードと共通で、css/chat/attack-card.css が持つ */
 
 @layer chat {
-  .em-kai-attack-card {
-    .em-kai-attack-card__head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: baseline;
-      gap: var(--spacer-4) var(--spacer-8);
-      margin-bottom: var(--spacer-4);
-    }
+  .em-kai-attack-card__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--spacer-4) var(--spacer-8);
+  }
 
-    .em-kai-attack-card__name {
-      font-weight: bold;
-    }
-
-    .em-kai-attack-card__roll {
-      margin-top: var(--spacer-4);
-    }
-
-    /* 区切り・見出し・ボタンの並びは css/chat/attack-card.css が武器カードと共通で持つ。
-       ここに残るのは怪異のカードだけの間隔になる */
-    .em-kai-attack-card__buttons {
-      margin-top: var(--spacer-8);
-    }
+  .em-kai-attack-card__name {
+    font-weight: bold;
   }
 }
