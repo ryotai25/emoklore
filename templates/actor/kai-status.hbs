@@ -1,25 +1,21 @@
 {{! 怪異のステータスタブ。装甲・行動値・共鳴感情・共鳴プリセット・憑依変異を縦に並べる。
     どれも組み立ての値か参照で、卓中に頻繁には触らないもの（HP/MPはヘッダが持つ） }}
 <section class="tab status {{tab.cssClass}}" data-group="primary" data-tab="status">
-  {{#if isPlay}}
   <section class="em-stat-tiles">
+    {{#if isPlay}}
     {{> "systems/emoklore/templates/actor/partials/stat-tile.hbs"
       label=systemFields.resources.fields.armor.label value=system.resources.armor}}
     {{> "systems/emoklore/templates/actor/partials/stat-tile.hbs"
       label=systemFields.initiative.label value=system.initiative}}
+    {{else}}
+    {{> "systems/emoklore/templates/actor/partials/stat-tile.hbs"
+      label=systemFields.resources.fields.armor.label value=system.resources.armor
+      input=systemFields.resources.fields.armor}}
+    {{> "systems/emoklore/templates/actor/partials/stat-tile.hbs"
+      label=systemFields.initiative.label value=system.initiative
+      input=systemFields.initiative}}
+    {{/if}}
   </section>
-  {{else}}
-  <section class="em-kai__stats">
-    <label class="em-kai__stat">
-      <span>{{systemFields.resources.fields.armor.label}}</span>
-      <input type="number" name="system.resources.armor" value="{{system.resources.armor}}" min="0" />
-    </label>
-    <label class="em-kai__stat">
-      <span>{{systemFields.initiative.label}}</span>
-      <input type="number" name="system.initiative" value="{{system.initiative}}" />
-    </label>
-  </section>
-  {{/if}}
   <section>
     <h3 class="em-section-title">{{localize "EMOKLORE.Actor.kai.Emotions"}}</h3>
     <div class="em-kai__emotions">
@@ -42,25 +38,21 @@
         <span>{{localize "EMOKLORE.Actor.kai.RequestResonance"}}</span>
       </a>
     </header>
-    {{#if isPlay}}
     <div class="em-stat-tiles">
+      {{#if isPlay}}
       {{> "systems/emoklore/templates/actor/partials/stat-tile.hbs"
         label=systemFields.resonance.fields.intensity.label value=system.resonance.intensity}}
       {{> "systems/emoklore/templates/actor/partials/stat-tile.hbs"
         label=systemFields.resonance.fields.rise.label value=system.resonance.rise}}
+      {{else}}
+      {{> "systems/emoklore/templates/actor/partials/stat-tile.hbs"
+        label=systemFields.resonance.fields.intensity.label value=system.resonance.intensity
+        input=systemFields.resonance.fields.intensity}}
+      {{> "systems/emoklore/templates/actor/partials/stat-tile.hbs"
+        label=systemFields.resonance.fields.rise.label value=system.resonance.rise
+        input=systemFields.resonance.fields.rise}}
+      {{/if}}
     </div>
-    {{else}}
-    <div class="em-kai__resonance">
-      <label class="em-kai__field">
-        <span>{{systemFields.resonance.fields.intensity.label}}</span>
-        <input type="number" name="system.resonance.intensity" value="{{system.resonance.intensity}}" min="1" />
-      </label>
-      <label class="em-kai__field">
-        <span>{{systemFields.resonance.fields.rise.label}}</span>
-        <input type="text" name="system.resonance.rise" value="{{system.resonance.rise}}" />
-      </label>
-    </div>
-    {{/if}}
     {{! 編集では RollTable をドラッグして紐づける（DocumentUUIDField が受け口を描く）。
         閲覧では紐づいているときだけリンクを出す }}
     {{#if isPlay}}
@@ -80,7 +72,8 @@
     {{#if isPlay}}
       <div>{{{mutationHTML}}}</div>
     {{else}}
-      <textarea class="em-kai__mutation-input" name="system.mutation" rows="3">{{system.mutation}}</textarea>
+      {{formInput systemFields.mutation value=system.mutation elementType="textarea" rows=3
+        classes="em-kai__mutation-input"}}
     {{/if}}
   </section>
 </section>
