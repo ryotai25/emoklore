@@ -3,13 +3,16 @@
 // モジュールとしても、CLIとしても使える。
 //   node tests/live/lib/cdp.ts nav <url> | eval <式> | shot <ファイル> | kill
 //
-// 環境変数:
+// 環境変数（.env にも書ける）:
 //   CHROME_BIN … Chromeの実行ファイル。未指定なら既知のパスを順に探す
 //   CDP_PORT   … デバッガのポート（既定 9223）。Foundry側のポートとは別
 import { spawn } from "node:child_process";
 import { existsSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { loadEnvFile } from "../../../tools/env-file.ts";
+
+loadEnvFile();
 
 export const CDP_PORT = Number(process.env.CDP_PORT ?? 9223);
 
