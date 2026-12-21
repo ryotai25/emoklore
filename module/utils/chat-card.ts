@@ -48,7 +48,9 @@ export function attachCardActions<M>(
   if (!card) return;
 
   card.addEventListener("click", (event) => {
-    const target = (event.target as HTMLElement).closest<HTMLElement>("[data-action]");
+    if (!(event.target instanceof Element)) return;
+
+    const target = event.target.closest<HTMLElement>("[data-action]");
     const actionName = target?.dataset.action;
     if (!target || !actionName) return;
 
