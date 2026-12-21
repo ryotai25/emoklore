@@ -1,6 +1,5 @@
 // DLからの判定要求。チャット欄のボタン → ダイアログ → カード → 押した人のアクターで振る、
 // までを実際の経路で通す。検証はGamemasterで入るのでPL側の権限の挙動は見ない。
-import { TAG } from "../lib/config.ts";
 import { assertInPage, type CheckModule } from "../lib/harness.ts";
 
 export const title = "判定要求";
@@ -63,39 +62,35 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
   );
 
   await check("カードのボタンが押した人のアクターで振る", () =>
-    assertInPage(
-      page,
-      async (tag) => {
-        const actor = window.__actor(`${tag}_char`, "character");
-        const message = window.__messages().findLast((m) => m.type === "skillRequest")!;
-        const card = document.querySelector(`[data-message-id="${message.id}"] .em-skill-request`)!;
+    assertInPage(page, async () => {
+      const actor = window.__fx.char();
+      const message = window.__messages().findLast((m) => m.type === "skillRequest")!;
+      const card = document.querySelector(`[data-message-id="${message.id}"] .em-skill-request`)!;
 
-        // トークンを選ばずに、担当キャラクターだけで決まることを見る
-        const restore = await window.__actAs(actor);
-        const acting = window.__user().character?.name;
-        const stillControlled = window.__controlled().map((t) => t.actor?.name);
+      // トークンを選ばずに、担当キャラクターだけで決まることを見る
+      const restore = await window.__actAs(actor);
+      const acting = window.__user().character?.name;
+      const stillControlled = window.__controlled().map((t) => t.actor?.name);
 
-        const before = game.messages.size;
-        card.querySelector<HTMLElement>("[data-action=rollRequested]")!.click();
-        await window.__waitFor(() => game.messages.size > before, { label: "判定のメッセージ" });
+      const before = game.messages.size;
+      card.querySelector<HTMLElement>("[data-action=rollRequested]")!.click();
+      await window.__waitFor(() => game.messages.size > before, { label: "判定のメッセージ" });
 
-        const rolled = window.__messages().at(-1)!;
-        const roll = window.__roll(rolled);
-        await restore();
+      const rolled = window.__messages().at(-1)!;
+      const roll = window.__roll(rolled);
+      await restore();
 
-        const level = actor.system.skills.search.level;
-        const ok =
-          rolled.speaker.actor === actor.id &&
-          roll.dmFormula.startsWith(`(${level}+2)DM≦`) &&
-          roll.requiredSuccess === 2;
+      const level = actor.system.skills.search.level;
+      const ok =
+        rolled.speaker.actor === actor.id &&
+        roll.dmFormula.startsWith(`(${level}+2)DM≦`) &&
+        roll.requiredSuccess === 2;
 
-        return {
-          ok,
-          detail: `${roll.dmFormula} 要求${roll.requiredSuccess} 発言者=${rolled.speaker.alias}（担当=${acting} 選択[${stillControlled.join(",")}]）`,
-        };
-      },
-      TAG,
-    ),
+      return {
+        ok,
+        detail: `${roll.dmFormula} 要求${roll.requiredSuccess} 発言者=${rolled.speaker.alias}（担当=${acting} 選択[${stillControlled.join(",")}]）`,
+      };
+    }),
   );
 
   await check("振るアクターが決まらなければ通知して振らない", () =>

@@ -11,7 +11,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const actor = window.__actor(`${tag}_char`, "character");
+        const actor = window.__fx.char();
         const sheet = actor.sheet;
         await sheet.render(true);
         await window.__waitFor(
@@ -77,7 +77,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const actor = window.__actor(`${tag}_char`, "character");
+        const actor = window.__fx.char();
         const sheet = actor.sheet;
         await window.__openSheet(sheet, "play");
 
@@ -137,7 +137,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const actor = window.__actor(`${tag}_char`, "character");
+        const actor = window.__fx.char();
         const sheet = actor.sheet;
         await window.__openSheet(sheet, "play");
 
@@ -190,7 +190,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const actor = window.__actor(`${tag}_char`, "character");
+        const actor = window.__fx.char();
         const sheet = actor.sheet;
         await window.__openSheet(sheet, "play");
 
@@ -237,7 +237,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const actor = window.__actor(`${tag}_char`, "character");
+        const actor = window.__fx.char();
         const sheet = actor.sheet;
         await window.__openSheet(sheet, "play");
 
@@ -289,7 +289,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const actor = window.__actor(`${tag}_char`, "character");
+        const actor = window.__fx.char();
         const sheet = actor.sheet;
         await window.__openSheet(sheet, "play");
 
@@ -340,7 +340,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const actor = window.__actor(`${tag}_npc`, "npc");
+        const actor = window.__fx.npc();
         const sheet = actor.sheet;
         await window.__openSheet(sheet, "play");
         sheet.changeTab("skills", "primary");
@@ -383,7 +383,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const actor = window.__actor(`${tag}_char`, "character");
+        const actor = window.__fx.char();
         const sheet = actor.sheet;
         await window.__openSheet(sheet, "play");
 

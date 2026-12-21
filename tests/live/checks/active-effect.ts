@@ -77,28 +77,24 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
   );
 
   await check("状態異常が付け外しできる", () =>
-    assertInPage(
-      page,
-      async (tag) => {
-        const a = window.__actor(`${tag}_char`, "character");
-        await a.toggleStatusEffect("unconscious");
-        const on = a.statuses.has("unconscious");
-        await a.toggleStatusEffect("unconscious");
-        const off = !a.statuses.has("unconscious");
-        return {
-          ok: on && off,
-          detail: on && off ? "付与→解除まで往復した" : `付与=${on} 解除=${off}`,
-        };
-      },
-      TAG,
-    ),
+    assertInPage(page, async () => {
+      const a = window.__fx.char();
+      await a.toggleStatusEffect("unconscious");
+      const on = a.statuses.has("unconscious");
+      await a.toggleStatusEffect("unconscious");
+      const off = !a.statuses.has("unconscious");
+      return {
+        ok: on && off,
+        detail: on && off ? "付与→解除まで往復した" : `付与=${on} 解除=${off}`,
+      };
+    }),
   );
 
   await check("全体修正が判定に効く", () =>
     assertInPage(
       page,
       async (tag) => {
-        const a = window.__actor(`${tag}_char`, "character");
+        const a = window.__fx.char();
         const el = a.sheet.element.querySelector<HTMLElement>(
           "[data-roll-type=skill][data-skill=search]",
         );
@@ -150,7 +146,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const a = window.__actor(`${tag}_char`, "character");
+        const a = window.__fx.char();
         // persisted: false なので _source には出ない。スキーマには在るので効果は乗る
         const source = (a._source as { system: StoredSystem }).system;
         const stored = [
@@ -189,7 +185,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const a = window.__actor(`${tag}_char`, "character");
+        const a = window.__fx.char();
         const base = a.system.initiative;
 
         const apply = (phase: string) => {
@@ -223,7 +219,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const a = window.__actor(`${tag}_char`, "character");
+        const a = window.__fx.char();
         const level = a.system.skills.search.level;
         if (!level) return { ok: false, detail: "〈検索〉のレベルが0で、0との区別が付かない" };
 
@@ -262,7 +258,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const a = window.__actor(`${tag}_char`, "character");
+        const a = window.__fx.char();
         // 能力値は1〜6、技能レベルは0〜3。スキーマにあるフィールドへの効果は
         // DataField 経由で clean を通るので、はみ出しても捨てられずクランプされる。
         // docs/active-effect.md がこの挙動を前提に書いてある
@@ -313,7 +309,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       async (tag) => {
         // 登録表ではなく、実際に効果が開くシートを見る。
         // getSheetClassesForSubType が返すのは id とラベルで、クラスではない
-        const a = window.__actor(`${tag}_char`, "character");
+        const a = window.__fx.char();
         const name = await window.__withEffect(
           a,
           { name: `${tag}_sheet`, system: { changes: [] } },
@@ -331,7 +327,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const a = window.__actor(`${tag}_char`, "character");
+        const a = window.__fx.char();
         return window.__withEffectSheet(
           a,
           {
@@ -379,7 +375,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const a = window.__actor(`${tag}_char`, "character");
+        const a = window.__fx.char();
         return window.__withEffectSheet(
           a,
           {
@@ -433,7 +429,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const a = window.__actor(`${tag}_char`, "character");
+        const a = window.__fx.char();
         return window.__withEffectSheet(
           a,
           { name: `${tag}_sheet`, system: { changes: [] } },
@@ -475,7 +471,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const a = window.__actor(`${tag}_char`, "character");
+        const a = window.__fx.char();
         return window.__withEffectSheet(
           a,
           {
@@ -512,40 +508,36 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
   );
 
   await check("一時的効果の作成が duration を持つ", () =>
-    assertInPage(
-      page,
-      async (tag) => {
-        const a = window.__actor(`${tag}_char`, "character");
-        // 作成は組み立ての操作なので編集モードにしか出ない
-        await window.__setMode(a.sheet, "edit");
-        const el = a.sheet.element.querySelector<HTMLElement>(
-          "[data-effect-type=temporary] [data-action=createDoc][data-document-class=ActiveEffect]",
-        );
-        if (!el) {
-          await window.__setMode(a.sheet, "play");
-          return { ok: false, detail: "一時的効果の作成ボタンが無い" };
-        }
-
-        const before = a.effects.size;
-        el.click();
-        await window.__waitFor(() => a.effects.size > before, {
-          soft: true,
-          label: "一時的効果の作成",
-        });
-        const effect = a.effects.contents.at(-1);
-        // duration のスキーマは {value, units}。rounds を直に渡すとどこにも入らず、
-        // 作った効果が「恒常」の側に並ぶ
-        const { value, units } = effect?.duration ?? {};
-        const ok = value === 1 && units === "rounds" && effect?.isTemporary === true;
-        const detail = ok
-          ? `value=${value} units=${units} isTemporary=true`
-          : `value=${value} units=${units} isTemporary=${effect?.isTemporary}`;
-
-        await effect?.delete();
+    assertInPage(page, async () => {
+      const a = window.__fx.char();
+      // 作成は組み立ての操作なので編集モードにしか出ない
+      await window.__setMode(a.sheet, "edit");
+      const el = a.sheet.element.querySelector<HTMLElement>(
+        "[data-effect-type=temporary] [data-action=createDoc][data-document-class=ActiveEffect]",
+      );
+      if (!el) {
         await window.__setMode(a.sheet, "play");
-        return { ok, detail };
-      },
-      TAG,
-    ),
+        return { ok: false, detail: "一時的効果の作成ボタンが無い" };
+      }
+
+      const before = a.effects.size;
+      el.click();
+      await window.__waitFor(() => a.effects.size > before, {
+        soft: true,
+        label: "一時的効果の作成",
+      });
+      const effect = a.effects.contents.at(-1);
+      // duration のスキーマは {value, units}。rounds を直に渡すとどこにも入らず、
+      // 作った効果が「恒常」の側に並ぶ
+      const { value, units } = effect?.duration ?? {};
+      const ok = value === 1 && units === "rounds" && effect?.isTemporary === true;
+      const detail = ok
+        ? `value=${value} units=${units} isTemporary=true`
+        : `value=${value} units=${units} isTemporary=${effect?.isTemporary}`;
+
+      await effect?.delete();
+      await window.__setMode(a.sheet, "play");
+      return { ok, detail };
+    }),
   );
 };

@@ -87,45 +87,41 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
   );
 
   await check("同梱の反応の効果が v14 の形で乗る", () =>
-    assertInPage(
-      page,
-      async (tag) => {
-        const actor = window.__actor(`${tag}_char`, "character");
-        const source = await window
-          .__pack("emoklore.howling-reactions")!
-          .getDocument("emokHowling0009a");
+    assertInPage(page, async () => {
+      const actor = window.__fx.char();
+      const source = await window
+        .__pack("emoklore.howling-reactions")!
+        .getDocument("emokHowling0009a");
 
-        const baseline = actor.system.characteristics.mentality.mod.success;
-        const [applied] = await actor.createEmbeddedDocuments("Item", [source.toObject()]);
-        const withEffect = actor.system.characteristics.mentality.mod.success;
+      const baseline = actor.system.characteristics.mentality.mod.success;
+      const [applied] = await actor.createEmbeddedDocuments("Item", [source.toObject()]);
+      const withEffect = actor.system.characteristics.mentality.mod.success;
 
-        // 素の changes ではなく system.changes に書けていること（互換シム頼りにしない）
-        const change = applied!.effects.contents[0]?.system?.changes?.[0];
-        await applied!.delete();
-        const afterDelete = actor.system.characteristics.mentality.mod.success;
+      // 素の changes ではなく system.changes に書けていること（互換シム頼りにしない）
+      const change = applied!.effects.contents[0]?.system?.changes?.[0];
+      await applied!.delete();
+      const afterDelete = actor.system.characteristics.mentality.mod.success;
 
-        const ok =
-          withEffect === baseline - 1 &&
-          afterDelete === baseline &&
-          change?.type === "add" &&
-          change?.phase === "initial";
+      const ok =
+        withEffect === baseline - 1 &&
+        afterDelete === baseline &&
+        change?.type === "add" &&
+        change?.phase === "initial";
 
-        return {
-          ok,
-          detail: ok
-            ? `精神汚染で成功数 ${baseline} → ${withEffect}（type=${change.type} phase=${change.phase}）`
-            : `${baseline} → ${withEffect} → ${afterDelete} change=${JSON.stringify(change)}`,
-        };
-      },
-      TAG,
-    ),
+      return {
+        ok,
+        detail: ok
+          ? `精神汚染で成功数 ${baseline} → ${withEffect}（type=${change.type} phase=${change.phase}）`
+          : `${baseline} → ${withEffect} → ${afterDelete} change=${JSON.stringify(change)}`,
+      };
+    }),
   );
 
   await check("ハウリング反応シートが描画される", () =>
     assertInPage(
       page,
       async (tag, reaction) => {
-        const actor = window.__actor(`${tag}_char`, "character");
+        const actor = window.__fx.char();
         const [item] = await actor.createEmbeddedDocuments("Item", [
           { ...reaction, name: `${tag}_精神汚染` },
         ]);
@@ -163,7 +159,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const actor = window.__actor(`${tag}_char`, "character");
+        const actor = window.__fx.char();
         const item = actor.items.getName(`${tag}_精神汚染`)!;
 
         // 保存データは「経路:キー」のまま。キーだけでは通常技能と基本技能を区別できない
@@ -197,7 +193,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const actor = window.__actor(`${tag}_char`, "character");
+        const actor = window.__fx.char();
         const item = actor.items.getName(`${tag}_精神汚染`)!;
 
         await window.__openSheet(item.sheet, "edit");
@@ -233,7 +229,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const actor = window.__actor(`${tag}_char`, "character");
+        const actor = window.__fx.char();
         const item = actor.items.getName(`${tag}_精神汚染`)!;
 
         let threw = false;
@@ -282,10 +278,10 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
           results: [{ type: "document", documentUuid: world.uuid, range: [1, 1] }],
         })) as foundry.documents.RollTable & { uuid: string };
 
-        const kai = window.__actor(`${tag}_kai`, "kai");
+        const kai = window.__fx.kai();
         await kai.update({ "system.resonanceTable": table.uuid });
 
-        const actor = window.__actor(`${tag}_char`, "character");
+        const actor = window.__fx.char();
         await actor.update({ "system.resources.resonance.value": 2 });
 
         const restore = await window.__actAs(actor);
@@ -338,7 +334,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const actor = window.__actor(`${tag}_char`, "character");
+        const actor = window.__fx.char();
         const drawn = window.__messages().findLast((m) => m.type === "howlingDraw")!;
 
         const applyButton = await window.__cardElement(drawn.id, "[data-action=applyHowling]");
@@ -374,7 +370,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const actor = window.__actor(`${tag}_char`, "character");
+        const actor = window.__fx.char();
         const baseline = actor.system.characteristics.mentality.mod.success;
 
         // あとの検証が開いたままのシートを当てにしているので、開けた場合だけ閉じる

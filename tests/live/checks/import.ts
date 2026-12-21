@@ -11,7 +11,7 @@ const IMPORTED_NAME = "パラム無し";
 const submitJson = async (page: Page, json: string) =>
   page.eval(
     async (tag, payload) => {
-      const a = window.__actor(`${tag}_import`, "character");
+      const a = window.__fx.importee();
       const open = a.sheet.options.actions?.importCharacter;
       if (typeof open !== "function") return { error: "importCharacter アクションが無い" };
 
