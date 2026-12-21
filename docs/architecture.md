@@ -76,18 +76,7 @@ dnd5e の module 構成（applications / data / dice / documents / config / util
 
 **既定はすべて自動で、設定で切れる。** ルールブックの処理をどこまで肩代わりしてほしいかは卓ごとに分かれるので、止めるつまみを用意している。逆に、新しい自動化を足すつもりはない（[ロードマップ](/roadmap)「実装しないこと: 高度な自動化」）。
 
-判断は1箇所ずつに閉じてある。**設定を読むのはこの表の場所だけ**で、`rules/` は設定を知らない（純粋関数のままにしておく）。
-
-| 設定 | 判断する場所 | 切ると |
-|---|---|---|
-| `autoArmorReduction` | `EmokloreActor#applyDamage` | 装備中防具の合計が乗らない。ダイアログから明示的に渡した上書き値は効く |
-| `autoHpBoundaryNotice` | `chat/damage-applied.ts` の `buildHpEntry` | 結果の行だけが残り、状態付与のボタンが出ない |
-| `autoMpBoundaryNotice` | `EmokloreActor#_onUpdate` | 案内カードそのものが出ない |
-| `autoSurvivalReminder` | `EmokloreCombat#_onEndRound` | リマインダが出ない |
-| `autoResonanceRise` | `applications/requests.ts` の `raiseResonance` | 結果カードは出るが〈∞共鳴〉が動かない |
-| `autoEmotionMatch` | `applications/requests.ts` の `resolveRollInput` | 振るたびに共鳴判定ダイアログで尋ねる |
-| `skillRollDialog` | `applications/actor-sheet.ts` の `#onRoll` | 素のクリックでも判定オプションを尋ねる（手元の好みなので client スコープ） |
-| `damageResultVisibility` | `chat/damage-applied.ts` の `resolveVisibility` | 結果カードをDLだけに、またはチャット欄の選択に従わせる |
+設定の一覧は `module/settings.ts`、切ると何が止まるかは設定画面の説明文（`lang/ja.json` の `SETTINGS`）にある。**1つの設定を読むのは1箇所だけ**にし、`rules/` には設定を読ませない（純粋関数のままにしておく）。
 
 **怪異の装甲は `autoArmorReduction` に含めない。** あれは装備ではなく本人が常に持つ平坦な軽減で、HPやMPと同じくアクターの値そのものになる。
 
