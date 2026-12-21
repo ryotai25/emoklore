@@ -1,4 +1,4 @@
-// lang/ja.json のキーと、それを参照する側（templates / module / tests / system.json）の
+// lang/ja.json のキーと、それを参照する側（templates / module / system.json）の
 // 突き合わせをチェックする。
 //
 // 1. 参照されているのに lang/ja.json に無いキー（画面に生キーが出る）
@@ -6,11 +6,9 @@
 //
 // check:lang は ja/en の突き合わせしか見ず、check:templates は i18n を一切見ない。
 // テンプレート側の綴り間違いはこれまで verify:live の描画でしか捕まらなかった。
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-
-/** lang/*.json の木。葉は訳文 */
-type LangTree = { [key: string]: string | LangTree };
+import { readFileSync } from "node:fs";
+import { listFiles } from "./files.ts";
+import { flatten, type LangTree } from "./lang-tree.ts";
 
 const LANG = "lang/ja.json";
 
@@ -34,18 +32,6 @@ const KEY_SHAPE = new RegExp(`^(?:${OWNED_ROOTS.join("|")})(?:\\.${SEGMENT})+$`)
 
 // 引用符・バッククォートで囲まれた、こちらの名前空間で始まる文字列
 const QUOTED = new RegExp(`["'\`](?:${OWNED_ROOTS.join("|")})\\.[^"'\`\\n]*`, "g");
-
-const listFiles = (dir: string, ...exts: string[]) =>
-  readdirSync(dir, { recursive: true })
-    .map(String)
-    .filter((file) => exts.some((ext) => file.endsWith(ext)))
-    .map((file) => join(dir, file));
-
-const flatten = (obj: LangTree, prefix = ""): string[] =>
-  Object.entries(obj).flatMap(([key, value]) => {
-    const path = prefix ? `${prefix}.${key}` : key;
-    return value !== null && typeof value === "object" ? flatten(value, path) : [path];
-  });
 
 /** 葉ではない節（＝名前空間）のパス */
 const nodePaths = (obj: LangTree, prefix = ""): string[] =>
@@ -87,13 +73,17 @@ function collectReferences(source: string) {
 }
 
 const lang: LangTree = JSON.parse(readFileSync(LANG, "utf-8"));
-const keys = flatten(lang);
+const keys = flatten(lang).map(([key]) => key);
 const defined = new Set(keys);
 const namespaces = new Set(nodePaths(lang));
 
-// tests/ は見ない。CONFIG.EMOKLORE.* のプロパティ参照しか無く、i18nキーの文字列は
-// JSDocの例（"EMOKLORE.Foo.bar"）だけで、それを拾うと嘘の未定義になる
-const sources = [...listFiles("templates", ".hbs"), ...listFiles("module", ".ts"), "system.json"];
+// tests/ は見ない。実機検証が期待値を組むために書いたキーまで数えると、画面から
+// 使われなくなったキーが残っていても気づけない。綴り違いは verify:live が落ちて分かる
+const sources = [
+  ...listFiles("templates", [".hbs"]),
+  ...listFiles("module", [".ts"]),
+  "system.json",
+];
 
 const referenced = new Set<string>();
 const referencedPatterns: RegExp[] = [];

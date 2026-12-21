@@ -6,6 +6,7 @@
 // 守っているので、ここでは方向だけを見る
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { listFiles } from "./files.ts";
 
 const DOC = "docs/code-design.md";
 const MODULE_DIR = "module";
@@ -123,20 +124,10 @@ const targetLayerOf = (file: string, spec: string) => {
   return root === MODULE_DIR && layer !== undefined && rules.has(layer) ? layer : undefined;
 };
 
-const files: string[] = [];
-const walk = (dir: string) => {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const entryPath = path.posix.join(dir, entry.name);
-    if (entry.isDirectory()) walk(entryPath);
-    else if (entry.name.endsWith(".ts")) files.push(entryPath);
-  }
-};
-walk(MODULE_DIR);
-
 const violations: string[] = [];
 const usedAllowlist = new Set<string>();
 let checked = 0;
-for (const file of files) {
+for (const file of listFiles(MODULE_DIR, [".ts"])) {
   const [, layer, rest] = file.split(/\//);
   // module/ 直下のファイルは層に属さない（エントリと constants / settings）
   if (layer === undefined || rest === undefined) continue;

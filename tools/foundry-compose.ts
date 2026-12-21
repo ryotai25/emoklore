@@ -10,6 +10,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadEnvFile } from "./env-file.ts";
+import { isMissing } from "./files.ts";
 
 loadEnvFile();
 
@@ -100,10 +101,6 @@ export const ensureWorld = (world: string) => {
 
 /** dist/ が無いままマウントすると、Dockerが空のディレクトリを作ってシステムが見つからなくなる */
 export const distBuilt = () => existsSync(join(ROOT, "dist/system.json"));
-
-/** ファイルが無いことによる失敗か */
-const isMissing = (error: unknown) =>
-  error instanceof Error && "code" in error && error.code === "ENOENT";
 
 const extractTypes = () => {
   const zip = zipPath();

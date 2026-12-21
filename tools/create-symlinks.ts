@@ -3,10 +3,7 @@
 // foundry-config.yaml が無い環境（CI・本体未所持）では何もせず正常終了する
 import { existsSync, lstatSync, mkdirSync, readFileSync, symlinkSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
-
-/** ファイルが無いことによる失敗か */
-const isMissing = (error: unknown) =>
-  error instanceof Error && "code" in error && error.code === "ENOENT";
+import { isMissing } from "./files.ts";
 
 if (!existsSync("foundry-config.yaml")) {
   console.log(
