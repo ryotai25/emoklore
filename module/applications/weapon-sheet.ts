@@ -32,20 +32,21 @@ export class EmokloreWeaponSheet extends EmokloreItemSheet {
   };
 
   override async _prepareContext(options: EmokloreRenderOptions): Promise<WeaponContext> {
-    // 基底のコンテキストはドキュメント種別を問わない形なので、
-    // weaponシートであることが分かっているここで1回だけ絞る
+    // 基底はドキュメント種別を問わない形なので、document と system をここで具体的な型に差し替える
     const baseContext = await super._prepareContext(options);
-    const context = baseContext as WeaponContext;
     const system = this.item.system;
 
-    context.attackSkillLabel = localizeAttackSkill(system.skill);
-    context.rangeTypeLabel = localizeRangeType(system.rangeType);
-    // 近接武器の射程は間合いと同じ表示になるので、閲覧では出さない（同じことを2度書かない）。
-    // 出すときは必ず記入済みの遠隔武器なので、射程はそのまま見せればよい
-    context.showRange = system.rangeType === "ranged" && Boolean(system.range);
-    context.damagePreview = formatDamagePreview(system.damageDie, system.attackPower);
-    context.notesHTML = await enrichDocumentHTML(this.item, system.notes);
-
-    return context;
+    return {
+      ...baseContext,
+      document: this.item,
+      system,
+      attackSkillLabel: localizeAttackSkill(system.skill),
+      rangeTypeLabel: localizeRangeType(system.rangeType),
+      // 近接武器の射程は間合いと同じ表示になるので、閲覧では出さない（同じことを2度書かない）。
+      // 出すときは必ず記入済みの遠隔武器なので、射程はそのまま見せればよい
+      showRange: system.rangeType === "ranged" && Boolean(system.range),
+      damagePreview: formatDamagePreview(system.damageDie, system.attackPower),
+      notesHTML: await enrichDocumentHTML(this.item, system.notes),
+    };
   }
 }
