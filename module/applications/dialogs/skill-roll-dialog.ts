@@ -20,29 +20,17 @@ const TEMPLATE = systemPath("templates/apps/skill-roll.hbs");
 /**
  * 判定のオプションを尋ねる。ダイスボーナス・成功数修正・必要成功数の3つ。
  *
- * キャンセルされた場合は null を返す。`preset` を渡すと初期値になる（DLからの判定要求が
- * 指定したボーナスと成功数を差し込む導線）。
+ * キャンセルされた場合は null を返す。
  *
  * 判定値修正はここでは尋ねない。ルール上の出どころが状態異常や極限共鳴の効果なので、
  * ActiveEffect の着地点（`mod.target`）で受けるほうが素直なため。器は共通なので、
  * 尋ねる必要が出たら入力を1つ足すだけで通る。
  */
-export async function promptSkillRoll({
-  bonus = 0,
-  success = 0,
-  requirement = "",
-}: {
-  bonus?: number;
-  success?: number;
-  requirement?: SuccessRequirement | "";
-} = {}): Promise<SkillRollInput | null> {
+export async function promptSkillRoll(): Promise<SkillRollInput | null> {
   const content = await foundry.applications.handlebars.renderTemplate(TEMPLATE, {
-    bonus,
-    success,
     requirements: SUCCESS_REQUIREMENTS.map((value) => ({
       value,
       label: formatSuccessRequirement(value),
-      selected: value === requirement,
     })),
   });
 
