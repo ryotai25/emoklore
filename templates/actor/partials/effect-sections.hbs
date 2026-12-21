@@ -2,6 +2,9 @@
     @param effects prepareActiveEffectCategories の戻り値（呼び出し側のコンテキストから引く）
     ハッシュ引数は取らず、@root の isPlay / editable / document.uuid も参照する }}
 {{#each effects as |section sid|}}
+  {{! 閲覧モードでは、中身の無い区分は帯ごと出さない（ハウリングの区分と同じ扱い）。
+      編集モードは作成の ＋ を置く場所なので、空でも出す }}
+  {{#if (or section.effects.length (not @root.isPlay))}}
   {{! 区分ごとに1項目。見出しと明細のolを li の中に収める（ol直下にolは置けない） }}
   <li data-effect-type="{{section.type}}">
     <div class="em-data-table__head">
@@ -68,4 +71,5 @@
       {{/each}}
     </ol>
   </li>
+  {{/if}}
 {{/each}}
