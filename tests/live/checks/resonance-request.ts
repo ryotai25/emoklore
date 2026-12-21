@@ -3,7 +3,7 @@
 //
 // ダイスは出目1固定（クリティカル）なので、共鳴値ぶんのダイスはすべて成功数2になる。
 import { TAG } from "../lib/config.ts";
-import { type ActorOf, assertInPage, type CheckModule, type Message } from "../lib/harness.ts";
+import { assertInPage, type CheckModule, type Message } from "../lib/harness.ts";
 
 export const title = "共鳴判定の要求";
 
@@ -12,20 +12,14 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const findDialog = () =>
-          [...foundry.applications.instances.values()].find(
-            (x) => x.constructor.name.includes("Dialog") && x.rendered,
-          );
-
         const kai = window.__actor(`${tag}_kai`, "kai");
         // 感情を複数持つ怪異にする。プリセットが先頭1つに切り詰められないことを見る
         const original = [...kai.system.emotions];
         await kai.update({ "system.emotions": [...original, "fear"] });
-        await kai.sheet.render(true);
-        await window.__setMode(kai.sheet, "play");
-        kai.sheet.element.querySelector<HTMLElement>("[data-action=requestResonance]")!.click();
-
-        const dlg = await window.__waitFor(findDialog, { label: "要求作成ダイアログ" });
+        await window.__openSheet(kai.sheet, "play");
+        const dlg = await window.__opened("Dialog", () =>
+          kai.sheet.element.querySelector<HTMLElement>("[data-action=requestResonance]")!.click(),
+        );
         // 怪異のプリセット（強度5・上昇1・自己顕示）が初期値に入っている
         const preset = {
           intensity: window.__input(dlg.element, "intensity").value,
@@ -33,15 +27,8 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
           emotions: window.__input(dlg.element, "emotions").value,
         };
 
-        const before = game.messages.size;
-        dlg.element.querySelector<HTMLElement>("button[data-action=ok]")!.click();
-        await window.__waitFor(() => game.messages.size > before, { label: "要求カード" });
-
-        const message = window.__messages().at(-1)!;
-        const card = await window.__waitFor(
-          () => document.querySelector(`[data-message-id="${message.id}"] .em-resonance-request`),
-          { label: "要求カードの描画" },
-        );
+        const message = await window.__submit(dlg);
+        const card = await window.__cardElement(message.id, ".em-resonance-request");
         const leaked = window.__findUnresolvedKeys(card);
         await kai.sheet.close();
         await kai.update({ "system.emotions": original });
@@ -72,17 +59,6 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        // 誰で振るかを固定する。選択中のトークンが先に当たるので、担当を決めてから解除する
-        const useActor = async (target: ActorOf<"character">) => {
-          await window.__user().update({ character: target.id });
-          for (const token of [...window.__controlled()]) token.release();
-          await window.__waitFor(() => window.__controlled().length === 0, {
-            soft: true,
-            timeout: 1000,
-            label: "トークンの選択解除",
-          });
-        };
-
         const actor = window.__actor(`${tag}_char`, "character");
         // 共鳴値1・感情なしにして、一致なし＝1ダイス＝成功数2（クリティカル）にする
         await actor.update({
@@ -92,21 +68,13 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
           "system.emotions.root": "",
         });
 
-        const previous = window.__user().character;
-        await useActor(actor);
+        const restore = await window.__actAs(actor);
 
         const message = window.__messages().findLast((m) => m.type === "resonanceRequest")!;
-        const card = document.querySelector(
-          `[data-message-id="${message.id}"] .em-resonance-request`,
-        )!;
+        const card = await window.__cardElement(message.id, ".em-resonance-request");
 
-        const before = game.messages.size;
-        card.querySelector<HTMLElement>("[data-action=rollResonance]")!.click();
-        // 判定のロールと結果カードの2件が出る
-        await window.__waitFor(() => game.messages.size >= before + 2, { label: "判定と結果" });
-
-        const outcome = window.__messages().at(-1)!;
-        await window.__user().update({ character: previous?.id ?? null });
+        const outcome = await window.__rollResonance(card);
+        await restore();
         if (!window.__isCard(outcome, "resonanceOutcome")) {
           return { ok: false, detail: `あと始末カードが出ていない: ${outcome.type}` };
         }
@@ -130,52 +98,22 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const findDialog = () =>
-          [...foundry.applications.instances.values()].find(
-            (x) => x.constructor.name.includes("Dialog") && x.rendered,
-          );
-
-        // 誰で振るかを固定する。選択中のトークンが先に当たるので、担当を決めてから解除する
-        const useActor = async (target: ActorOf<"character">) => {
-          await window.__user().update({ character: target.id });
-          for (const token of [...window.__controlled()]) token.release();
-          await window.__waitFor(() => window.__controlled().length === 0, {
-            soft: true,
-            timeout: 1000,
-            label: "トークンの選択解除",
-          });
-        };
-
         const actor = window.__actor(`${tag}_char`, "character");
         // 共鳴値2なら2ダイス＝成功数4でトリプル以上。上昇値はダイス式で受ける
         await actor.update({ "system.resources.resonance.value": 2 });
-        const previous = window.__user().character;
-        await useActor(actor);
+        const restore = await window.__actAs(actor);
 
-        document.querySelector<HTMLElement>("#chat-controls .em-request-resonance")!.click();
-        const dlg = await window.__waitFor(findDialog, { label: "要求作成ダイアログ" });
-        window.__input(dlg.element, "intensity").value = "9";
-        window.__input(dlg.element, "rise").value = "1d3";
-
-        let before = game.messages.size;
-        dlg.element.querySelector<HTMLElement>("button[data-action=ok]")!.click();
-        await window.__waitFor(() => game.messages.size > before, { label: "要求カード" });
-
-        const request = window.__messages().at(-1)!;
-        const card = await window.__waitFor(
-          () => document.querySelector(`[data-message-id="${request.id}"] .em-resonance-request`),
-          { label: "要求カードの描画" },
+        const { card } = await window.__requestResonance(
+          () =>
+            document.querySelector<HTMLElement>("#chat-controls .em-request-resonance")!.click(),
+          { intensity: "9", rise: "1d3" },
         );
 
-        before = game.messages.size;
-        card.querySelector<HTMLElement>("[data-action=rollResonance]")!.click();
-        await window.__waitFor(() => game.messages.size >= before + 2, { label: "判定と結果" });
-
-        const outcome = window.__messages().at(-1)!;
+        const outcome = await window.__rollResonance(card);
         const shown = document.querySelector(
           `[data-message-id="${outcome.id}"] .em-resonance-outcome__notice`,
         );
-        await window.__user().update({ character: previous?.id ?? null });
+        await restore();
         if (!window.__isCard(outcome, "resonanceOutcome")) {
           return { ok: false, detail: `あと始末カードが出ていない: ${outcome.type}` };
         }
@@ -195,52 +133,21 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const findDialog = () =>
-          [...foundry.applications.instances.values()].find(
-            (x) => x.constructor.name.includes("Dialog") && x.rendered,
-          );
-
-        // 誰で振るかを固定する。選択中のトークンが先に当たるので、担当を決めてから解除する
-        const useActor = async (target: ActorOf<"character">) => {
-          await window.__user().update({ character: target.id });
-          for (const token of [...window.__controlled()]) token.release();
-          await window.__waitFor(() => window.__controlled().length === 0, {
-            soft: true,
-            timeout: 1000,
-            label: "トークンの選択解除",
-          });
-        };
-
         const actor = window.__actor(`${tag}_char`, "character");
         const resonance = actor.system.resources.resonance.value;
-        const previous = window.__user().character;
-        await useActor(actor);
+        const restore = await window.__actAs(actor);
 
-        document.querySelector<HTMLElement>("#chat-controls .em-request-resonance")!.click();
-        const dlg = await window.__waitFor(findDialog, { label: "要求作成ダイアログ" });
-        // 強度1なら出目1のクリティカルだけが通る。上昇値は読まれないはず
-        window.__input(dlg.element, "intensity").value = "9";
-        window.__input(dlg.element, "rise").value = "3";
-        window.__input(dlg.element, "possessionMode").checked = true;
-
-        let before = game.messages.size;
-        dlg.element.querySelector<HTMLElement>("button[data-action=ok]")!.click();
-        await window.__waitFor(() => game.messages.size > before, { label: "要求カード" });
-
-        const request = window.__messages().at(-1)!;
-        const card = await window.__waitFor(
-          () => document.querySelector(`[data-message-id="${request.id}"] .em-resonance-request`),
-          { label: "要求カードの描画" },
+        // 憑依判定では上昇値が読まれないはず
+        const { card } = await window.__requestResonance(
+          () =>
+            document.querySelector<HTMLElement>("#chat-controls .em-request-resonance")!.click(),
+          { intensity: "9", rise: "3", possessionMode: true },
         );
         const heading = card.querySelector(".em-resonance-request__head")!.textContent.trim();
 
-        before = game.messages.size;
-        card.querySelector<HTMLElement>("[data-action=rollResonance]")!.click();
-        await window.__waitFor(() => game.messages.size >= before + 2, { label: "判定と結果" });
-
-        const outcome = window.__messages().at(-1)!;
+        const outcome = await window.__rollResonance(card);
         const mentality = actor.system.characteristics.mentality.value;
-        await window.__user().update({ character: previous?.id ?? null });
+        await restore();
         if (!window.__isCard(outcome, "resonanceOutcome")) {
           return { ok: false, detail: `あと始末カードが出ていない: ${outcome.type}` };
         }
@@ -265,34 +172,16 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        // 既存のチェックと同じ形。assertInPage はページ側で評価されるので、
-        // ヘルパもこの関数の中で定義する
-        const useActor = async (target: ActorOf<"character">) => {
-          await window.__user().update({ character: target.id });
-          for (const token of [...window.__controlled()]) token.release();
-          await window.__waitFor(() => window.__controlled().length === 0, {
-            soft: true,
-            timeout: 1000,
-            label: "トークンの選択解除",
-          });
-        };
-
         const actor = window.__actor(`${tag}_char`, "character");
         await actor.update({ "system.resources.resonance.value": 1 });
 
-        const previous = window.__user().character;
-        await useActor(actor);
+        const restore = await window.__actAs(actor);
         await game.settings.set("core", "messageMode", "gm");
         try {
           const request = window.__messages().findLast((m) => m.type === "resonanceRequest")!;
-          const card = await window.__waitFor(
-            () => document.querySelector(`[data-message-id="${request.id}"] .em-resonance-request`),
-            { label: "要求カードの描画" },
-          );
+          const card = await window.__cardElement(request.id, ".em-resonance-request");
 
-          const before = game.messages.size;
-          card.querySelector<HTMLElement>("[data-action=rollResonance]")!.click();
-          await window.__waitFor(() => game.messages.size >= before + 2, { label: "判定と結果" });
+          await window.__rollResonance(card);
 
           // 判定とあと始末の2件。片方だけ秘匿されると〈∞共鳴〉が動いたことが漏れる
           const posted = window.__messages().slice(-2);
@@ -310,7 +199,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
           };
         } finally {
           await game.settings.set("core", "messageMode", "public");
-          await window.__user().update({ character: previous?.id ?? null });
+          await restore();
         }
       },
       TAG,
