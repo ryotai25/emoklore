@@ -46,7 +46,7 @@ export const characteristics: Record<CharacteristicKey, CharacteristicConfig> = 
 
 /** 能力値キーかどうか。保存データやDOMのdatasetから来た文字列を絞るときに通す */
 export const isCharacteristicKey = (value: string): value is CharacteristicKey =>
-  value in definitions;
+  Object.hasOwn(definitions, value);
 
 /**
  * スキーマの choices に渡す表。値は翻訳済み文字列ではなくi18nキーを入れる。

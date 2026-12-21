@@ -28,7 +28,8 @@ export const skillCategories: Record<SkillCategory, SkillCategoryConfig> = {
 };
 
 /** 区分キーかどうか。フォームの入力など、外から来た文字列を絞るときに通す */
-export const isSkillCategory = (value: string): value is SkillCategory => value in skillCategories;
+export const isSkillCategory = (value: string): value is SkillCategory =>
+  Object.hasOwn(skillCategories, value);
 
 /**
  * スキーマの choices に渡す表。値は翻訳済み文字列ではなくi18nキー。

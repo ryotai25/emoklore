@@ -62,7 +62,8 @@ export type AttackSkillKey = keyof typeof definitions;
  * 武器カードの skill は choices を持たない StringField なので、保存データやフックが
  * 宣言した型を裏切りうる。引く前にここを通す
  */
-export const isAttackSkillKey = (value: string): value is AttackSkillKey => value in definitions;
+export const isAttackSkillKey = (value: string): value is AttackSkillKey =>
+  Object.hasOwn(definitions, value);
 
 // satisfies だけだと各値が個別の狭い型に推論されるため、値の型は AttackSkillConfig に揃える。
 // キーは literal のまま保たれるので AttackSkillKey が使える

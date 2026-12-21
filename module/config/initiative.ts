@@ -51,4 +51,4 @@ export const initiativePresets: Record<InitiativePresetKey, InitiativePresetConf
 
 /** プリセットキーかどうか。DOMのdatasetから来た文字列を絞るときに通す */
 export const isInitiativePresetKey = (value: string): value is InitiativePresetKey =>
-  value in definitions;
+  Object.hasOwn(definitions, value);
