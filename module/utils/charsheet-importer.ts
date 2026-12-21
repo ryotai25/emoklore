@@ -1,3 +1,4 @@
+import { isSkillKey } from "../config/skills";
 import { SKILL_LEVEL_MAX, SKILL_LEVEL_MIN } from "../rules/limits";
 import { typedEntries } from "./object";
 
@@ -288,8 +289,7 @@ export function buildCharSheetImport(jsonData: CharSheetJSON): CharSheetImport {
 
     // 特化名はスキーマに specialization を持つ技能にだけ入れる
     for (const [key, specialization] of Object.entries(specializations)) {
-      const config = CONFIG.EMOKLORE.skills[key as keyof typeof CONFIG.EMOKLORE.skills];
-      if (config?.hasSpecialization) {
+      if (isSkillKey(key) && CONFIG.EMOKLORE.skills[key].hasSpecialization) {
         updateData[`system.skills.${key}.specialization`] = specialization;
       }
     }
