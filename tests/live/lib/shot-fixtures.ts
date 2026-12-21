@@ -7,7 +7,6 @@
 // 印は名前ではなくフラグで付ける（理由は config.ts の `SHOT_FLAG`）。
 import type { Page } from "./cdp.ts";
 import { SHOT_FLAG } from "./config.ts";
-import type { Named } from "./fixtures.ts";
 
 /** 見本データの名前。採取側（`shots.ts` のエントリ）と共有する */
 export const SHOT_NAMES = {
@@ -41,7 +40,7 @@ export const sweepShotFixtures = (page: Page) =>
       removed.push(`カード${messages.length}件`);
     }
 
-    for (const actor of (game.actors.contents as Named<foundry.documents.Actor>[]).filter(marked)) {
+    for (const actor of game.actors.contents.filter(marked)) {
       removed.push(actor.name);
       await actor.delete();
     }

@@ -92,7 +92,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
           await window.__waitFor(() => game.messages.size > before, { label: "共鳴判定" });
           await window.__waitFor(() => !findDialog(), { soft: true, label: "ダイアログが閉じる" });
 
-          return window.__messages().at(-1)!.rolls[0].dmFormula;
+          return window.__roll(window.__messages().at(-1)).dmFormula;
         };
 
         // 共鳴値3、表=希望（理想） 裏=怒り（情念） ルーツ=後悔（傷）
@@ -160,7 +160,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         await window.__waitFor(() => game.messages.size > before, { label: "共鳴判定" });
         await window.__waitFor(() => !findDialog(), { soft: true, label: "ダイアログが閉じる" });
 
-        const formula = window.__messages().at(-1)!.rolls[0].dmFormula;
+        const formula = window.__roll(window.__messages().at(-1)).dmFormula;
         return { ok: formula === "6DM≦5", detail: `手動で完全一致 → ${formula}` };
       },
       TAG,
