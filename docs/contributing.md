@@ -50,7 +50,7 @@ npm run build:packs   # packs/src → dist/packs
 
 `npm run build` / `dev` / `watch` はこれを先に走らせるので、普段は個別に叩かなくてよい。
 
-- パック名は `system.json` の `packs[].name` と揃え、各JSONには `_key` を持たせる。欠けたままだとFoundryは黙って空のパックを開くので、ビルドが先に検査して落とす（`_key` の形は `tools/build-packs.mjs` の先頭にある）
+- パック名は `system.json` の `packs[].name` と揃え、各JSONには `_key` を持たせる。欠けたままだとFoundryは黙って空のパックを開くので、ビルドが先に検査して落とす（`_key` の形は `tools/build-packs.ts` の先頭にある）
 - ドキュメント間の参照は `Compendium.emoklore.<パック名>.<種別>.<id>` の形。`_id` を固定しているのはこのため
 - **Foundryを起動したままだとビルドが失敗する。** LevelDBのロックは排他で、パックを開いているプロセスがあると `NotOpenError` になる。Foundryを止めてから叩くこと
 
@@ -120,7 +120,7 @@ feat: add resonance roll dialog
 - **pre-commitフック**: `npm install` 時に [lefthook](https://lefthook.dev/) が自動でセットアップする。何を触ると何が走るかは `lefthook.yml`、各チェックが見るものは `tools/check-*` の先頭コメントにある。Biomeの修正は自動でstageされる。GitHub APIに出るチェックは、到達できないときは落とさず通す。`git commit --no-verify` でスキップできるが非推奨
 - **pre-pushフック**: pushの前に `npm test` と `npm run typecheck` が走る。本体ソース（`foundry/`）が無い環境では型チェックだけ黙って飛ばす。CIの型チェックが動かない場合の受け皿でもある（下記）。`git push --no-verify` でスキップできるが非推奨
 - **CI**: マージには `.github/workflows/ci.yml` が通ることが必要
-  - 型チェックジョブは本体ソース（`client/` + `common/`）をActions cacheで保持し、キャッシュミス時のみ `tools/fetch-foundry.mjs` がsecrets（`FOUNDRY_USERNAME` / `FOUNDRY_PASSWORD`）でfoundryvtt.comからNode配布版を取得する。本体のビルド番号は `ci.yml` の `FOUNDRY_BUILD` でピン留めしてあり（キャッシュキーもここから作られる）、ローカルのFoundryを更新したら合わせて上げる
+  - 型チェックジョブは本体ソース（`client/` + `common/`）をActions cacheで保持し、キャッシュミス時のみ `tools/fetch-foundry.ts` がsecrets（`FOUNDRY_USERNAME` / `FOUNDRY_PASSWORD`）でfoundryvtt.comからNode配布版を取得する。本体のビルド番号は `ci.yml` の `FOUNDRY_BUILD` でピン留めしてあり（キャッシュキーもここから作られる）、ローカルのFoundryを更新したら合わせて上げる
   - **secretsはフォークからのPRとDependabotのPRには渡らない**（Dependabotは専用のsecret storeを見る）。cacheの復元自体はフォークPRからでもできるので、ヒットすれば型チェックは走る。ミスして取得もできないときはジョブを落とさず警告だけ出して飛ばす（手元の pre-push が受け皿）。Actions cacheは7日アクセスが無いと消えるため、週2回のscheduleで触って延命している。scheduleのときは型チェック以外のジョブは回らない
   - **publicリポジトリのscheduled workflowは60日間リポジトリ活動が無いと自動で止まる。** 止まったらActionsの画面で再有効化する
 - **依存の更新**: DependabotがnpmとGitHub Actionsを週次で見る（`.github/dependabot.yml`）。パッチとマイナーは1本にまとめ、メジャーは個別にPRが立つ。Biomeのバージョンを書く場所は `package.json` の1箇所だけで、`biome.json` の `$schema` は `node_modules` のスキーマを、CIは lockfile のBiomeを見るので手で追従させるものは無い。`check:biome-version` は**完全固定に保たれているか**だけを見る（プラグイン `tools/*.grit` の挙動はパッチ版でも変わりうるので、上げる時期はDependabotのPRで明示的に決める）
