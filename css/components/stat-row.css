@@ -9,8 +9,6 @@
     grid-template-columns: var(--emoklore-row-control-size) auto auto minmax(0, 1fr);
     row-gap: var(--spacer-4);
     column-gap: var(--spacer-8);
-    padding: var(--spacer-12);
-    padding-top: var(--spacer-8);
   }
 
   /* 編集: アイコン・名前・値・段入力の4列。
