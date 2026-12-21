@@ -22,14 +22,25 @@
       "preset": "recommended",
       "suspicious": {
         "noExplicitAny": "error",
+        "noDuplicateSelectors": "error",
         "noImportCycles": "error",
+        "noLoopFunc": "error",
         "noShadow": "error"
       },
       "nursery": {
+        "noArrayDelete": "error",
+        "noAsyncPromiseFinally": "error",
+        "noAwaitInPromiseMethods": "error",
+        "noConstantComparisons": "error",
         "noFloatingPromises": "error",
         "noImpliedEval": "error",
+        "noInvalidRemoveEventListener": "error",
+        "noLateCurrentTargetAccess": "error",
+        "noMissingThrow": "error",
         "noMisusedPromises": "error",
+        "noObjectLiteralComparison": "error",
         "noUnsafePlusOperands": "error",
+        "noUnsafeReturn": "error",
         "useAwaitThenable": "error"
       },
       "complexity": {
