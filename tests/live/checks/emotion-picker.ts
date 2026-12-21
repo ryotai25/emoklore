@@ -1,8 +1,5 @@
 // 共鳴感情のピッカー。5属性×47感情を一望して選び、シートへ書き戻すまでの配線を見る。
 // 列の組み立てそのものは単体テスト（helpers.test.ts）が持つので、ここでは通るかどうかだけ。
-//
-// 検証関数は文字列にしてページへ送られるので、外の変数は届かない。ピッカーを引く道具は
-// 各検証の中で作り直す（skill-roll.ts の findDialog と同じ形）。
 import { TAG } from "../lib/config.ts";
 import { assertInPage, type CheckModule } from "../lib/harness.ts";
 
@@ -13,17 +10,11 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        // 閉じかけのものを掴むと element が null になった瞬間に落ちる。描画済みだけを見る
-        const findPicker = () =>
-          [...foundry.applications.instances.values()].find(
-            (app) => app.constructor.name === "EmotionPicker" && app.rendered,
-          );
-
         const sheet = window.__actor(`${tag}_char`, "character").sheet;
-        await sheet.render(true);
-        await window.__setMode(sheet, "edit");
-        sheet.element.querySelector<HTMLElement>("[data-action=pickEmotions]")!.click();
-        const picker = await window.__waitFor(findPicker, { label: "感情ピッカー" });
+        await window.__openSheet(sheet, "edit");
+        const picker = await window.__opened("EmotionPicker", () =>
+          sheet.element.querySelector<HTMLElement>("[data-action=pickEmotions]")!.click(),
+        );
 
         const columns = picker.element.querySelectorAll(".em-emotion-picker__column").length;
         const emotions = picker.element.querySelectorAll("[data-emotion]").length;
@@ -31,7 +22,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         const leaked = window.__findUnresolvedKeys(picker.element);
 
         await picker.close();
-        await window.__waitFor(() => !findPicker(), { label: "ピッカーが閉じる" });
+        await window.__closed(picker);
 
         const ok = columns === 5 && emotions === 47 && slots === 3 && leaked.length === 0;
         return {
@@ -49,17 +40,14 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const findPicker = () =>
-          [...foundry.applications.instances.values()].find(
-            (app) => app.constructor.name === "EmotionPicker" && app.rendered,
-          );
         const isPicked = (app: foundry.applications.api.ApplicationV2, key: string) =>
           app.element.querySelector(`[data-emotion=${key}]`)?.getAttribute("aria-pressed") ===
           "true";
 
         const actor = window.__actor(`${tag}_char`, "character");
-        actor.sheet.element.querySelector<HTMLElement>("[data-action=pickEmotions]")!.click();
-        const picker = await window.__waitFor(findPicker, { label: "感情ピッカー" });
+        const picker = await window.__opened("EmotionPicker", () =>
+          actor.sheet.element.querySelector<HTMLElement>("[data-action=pickEmotions]")!.click(),
+        );
 
         // 行き先は先頭の空き枠（表）から始まり、選ぶたびに次の空き枠へ進む。
         // だから3回押せば表・裏・ルーツが順に埋まる
@@ -72,7 +60,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         await window.__waitFor(() => actor.system.emotions.surface === "hope", {
           label: "アクターへの書き戻し",
         });
-        await window.__waitFor(() => !findPicker(), { label: "ピッカーが閉じる" });
+        await window.__closed(picker);
 
         const { surface, hidden, root } = actor.system.emotions;
         const ok = surface === "hope" && hidden === "anger" && root === "regret";
@@ -86,23 +74,20 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const findPicker = () =>
-          [...foundry.applications.instances.values()].find(
-            (app) => app.constructor.name === "EmotionPicker" && app.rendered,
-          );
         const isPicked = (app: foundry.applications.api.ApplicationV2, key: string) =>
           app.element.querySelector(`[data-emotion=${key}]`)?.getAttribute("aria-pressed") ===
           "true";
 
         const actor = window.__actor(`${tag}_char`, "character");
         const before = actor.system.emotions.surface;
-        actor.sheet.element.querySelector<HTMLElement>("[data-action=pickEmotions]")!.click();
-        const picker = await window.__waitFor(findPicker, { label: "感情ピッカー" });
+        const picker = await window.__opened("EmotionPicker", () =>
+          actor.sheet.element.querySelector<HTMLElement>("[data-action=pickEmotions]")!.click(),
+        );
 
         picker.element.querySelector<HTMLElement>("[data-emotion=despair]")!.click();
         await window.__waitFor(() => isPicked(picker, "despair"), { label: "絶望が選ばれる" });
         await picker.close();
-        await window.__waitFor(() => !findPicker(), { label: "ピッカーが閉じる" });
+        await window.__closed(picker);
 
         // 「変わらないこと」の確認なので、変わるのを待って時間切れになるのが正常
         const changed = await window.__waitFor(
@@ -125,10 +110,6 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const findPicker = () =>
-          [...foundry.applications.instances.values()].find(
-            (app) => app.constructor.name === "EmotionPicker" && app.rendered,
-          );
         const isPicked = (app: foundry.applications.api.ApplicationV2, key: string) =>
           app.element.querySelector(`[data-emotion=${key}]`)?.getAttribute("aria-pressed") ===
           "true";
@@ -136,10 +117,10 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         const kai = window.__actor(`${tag}_kai`, "kai");
         const original = [...kai.system.emotions];
         const sheet = kai.sheet;
-        await sheet.render(true);
-        await window.__setMode(sheet, "edit");
-        sheet.element.querySelector<HTMLElement>("[data-action=pickEmotions]")!.click();
-        const picker = await window.__waitFor(findPicker, { label: "感情ピッカー" });
+        await window.__openSheet(sheet, "edit");
+        const picker = await window.__opened("EmotionPicker", () =>
+          sheet.element.querySelector<HTMLElement>("[data-action=pickEmotions]")!.click(),
+        );
 
         // 枠のチップは出ず、すでに持っている感情は押し込まれた状態で始まる
         const noSlots = picker.element.querySelectorAll("[data-action=selectSlot]").length === 0;
@@ -163,7 +144,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         await window.__waitFor(() => kai.system.emotions.has("fear"), {
           label: "怪異への書き戻し",
         });
-        await window.__waitFor(() => !findPicker(), { label: "ピッカーが閉じる" });
+        await window.__closed(picker);
 
         const after = [...kai.system.emotions];
         const ok =
@@ -188,19 +169,14 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const findPicker = () =>
-          [...foundry.applications.instances.values()].find(
-            (app) => app.constructor.name === "EmotionPicker" && app.rendered,
-          );
-
         const actor = window.__actor(`${tag}_char`, "character");
         const slotsBefore = { ...actor.system.emotions };
 
         const sheet = actor.sheet;
-        await sheet.render(true);
-        await window.__setMode(sheet, "edit");
-        sheet.element.querySelector<HTMLElement>("[data-action=pickAcquiredEmotions]")!.click();
-        const picker = await window.__waitFor(findPicker, { label: "感情ピッカー" });
+        await window.__openSheet(sheet, "edit");
+        const picker = await window.__opened("EmotionPicker", () =>
+          sheet.element.querySelector<HTMLElement>("[data-action=pickAcquiredEmotions]")!.click(),
+        );
 
         // 追加取得は枚数が決まらないので、3枠のスロットは出ない
         const noSlots = picker.element.querySelectorAll("[data-action=selectSlot]").length === 0;
@@ -210,7 +186,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         await window.__waitFor(() => actor.system.emotions.acquired.has("jealousy"), {
           label: "追加取得の書き戻し",
         });
-        await window.__waitFor(() => !findPicker(), { label: "ピッカーが閉じる" });
+        await window.__closed(picker);
 
         // 3枠は触られていない
         const slotsKept = (["surface", "hidden", "root"] as const).every(

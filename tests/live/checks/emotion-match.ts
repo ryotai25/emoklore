@@ -1,9 +1,6 @@
 // 共鳴判定の感情マッチング。感情を選ぶと一致度が自動で決まり、手で上書きもできる。
 // 一致度の決め方そのものは単体テスト（emotion-match.test.ts）が持つので、
 // ここで見るのはダイアログからロールまでの配線。
-//
-// 検証関数は文字列にしてページへ送られるので、外の変数は届かない。ダイアログを回す
-// 手順は各検証の中で作り直す（skill-roll.ts の findDialog と同じ形）。
 import { TAG } from "../lib/config.ts";
 import { assertInPage, type CheckModule } from "../lib/harness.ts";
 
@@ -14,21 +11,15 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const findApp = (name: string) =>
-          [...foundry.applications.instances.values()].find(
-            (x) => x.constructor.name.includes(name) && x.rendered,
-          );
-
         const actor = window.__actor(`${tag}_char`, "character");
-        await actor.sheet.render(true);
-        await window.__setMode(actor.sheet, "play");
-        actor.sheet.element.querySelector<HTMLElement>("[data-roll-type=resonance]")!.click();
-        const dlg = await window.__waitFor(() => findApp("Dialog"), { label: "共鳴判定" });
+        await window.__openSheet(actor.sheet, "play");
+        const dlg = await window.__opened("Dialog", () =>
+          actor.sheet.element.querySelector<HTMLElement>("[data-roll-type=resonance]")!.click(),
+        );
 
-        dlg.element.querySelector<HTMLElement>("[data-action=pickEmotions]")!.click();
-        const picker = await window.__waitFor(() => findApp("EmotionPicker"), {
-          label: "感情ピッカー",
-        });
+        const picker = await window.__opened("EmotionPicker", () =>
+          dlg.element.querySelector<HTMLElement>("[data-action=pickEmotions]")!.click(),
+        );
         // 複数選択モードなので2つ選べる。押し直しで外れることもここで見る
         picker.element.querySelector<HTMLElement>("[data-emotion=hope]")!.click();
         picker.element.querySelector<HTMLElement>("[data-emotion=anger]")!.click();
@@ -39,7 +30,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
           label: "ピッカーのタグ",
         });
         picker.element.querySelector<HTMLElement>("button[type=submit]")!.click();
-        await window.__waitFor(() => !findApp("EmotionPicker"), { label: "ピッカーが閉じる" });
+        await window.__closed(picker);
 
         const value = window.__input(dlg.element, "emotions").value;
         // 表示は本体と同じタグ。長い名前が並んでも折り返せる形になっている
@@ -57,7 +48,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         const afterRemove = [...dlg.element.querySelectorAll(".em-emotion-field .tag")].length;
 
         await dlg.close();
-        await window.__waitFor(() => !findApp("Dialog"), { soft: true, label: "ダイアログ" });
+        await window.__closed(dlg);
 
         const { resonantEmotions, emotionAttributes } = CONFIG.EMOKLORE;
         const expectedTags = (["hope", "regret"] as const).map((key) =>
@@ -80,26 +71,20 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const findDialog = () =>
-          [...foundry.applications.instances.values()].find(
-            (x) => x.constructor.name.includes("Dialog") && x.rendered,
-          );
         const actor = window.__actor(`${tag}_char`, "character");
         const rollWith = async (emotions: string, choice: string) => {
-          actor.sheet.element.querySelector<HTMLElement>("[data-roll-type=resonance]")!.click();
-          const dlg = await window.__waitFor(findDialog, { label: "共鳴判定のダイアログ" });
+          const dlg = await window.__opened("Dialog", () =>
+            actor.sheet.element.querySelector<HTMLElement>("[data-roll-type=resonance]")!.click(),
+          );
 
           window.__input(dlg.element, "intensity").value = "5";
           window.__input(dlg.element, "emotions").value = emotions;
           dlg.element.querySelector<HTMLInputElement>(`[name=choice][value=${choice}]`)!.checked =
             true;
 
-          const before = game.messages.size;
-          dlg.element.querySelector<HTMLElement>("button[data-action=ok]")!.click();
-          await window.__waitFor(() => game.messages.size > before, { label: "共鳴判定" });
-          await window.__waitFor(() => !findDialog(), { soft: true, label: "ダイアログが閉じる" });
+          const message = await window.__submit(dlg);
 
-          return window.__roll(window.__messages().at(-1)).dmFormula;
+          return window.__roll(message).dmFormula;
         };
 
         // 共鳴値3、表=希望（理想） 裏=怒り（情念） ルーツ=後悔（傷）
@@ -147,14 +132,10 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const findDialog = () =>
-          [...foundry.applications.instances.values()].find(
-            (x) => x.constructor.name.includes("Dialog") && x.rendered,
-          );
-
         const actor = window.__actor(`${tag}_char`, "character");
-        actor.sheet.element.querySelector<HTMLElement>("[data-roll-type=resonance]")!.click();
-        const dlg = await window.__waitFor(findDialog, { label: "共鳴判定のダイアログ" });
+        const dlg = await window.__opened("Dialog", () =>
+          actor.sheet.element.querySelector<HTMLElement>("[data-roll-type=resonance]")!.click(),
+        );
 
         // 自動なら一致なしになる感情を指定しつつ、完全一致を手で選ぶ
         window.__input(dlg.element, "intensity").value = "5";
@@ -162,12 +143,9 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         dlg.element.querySelector<HTMLInputElement>("[name=choice][value=completely]")!.checked =
           true;
 
-        const before = game.messages.size;
-        dlg.element.querySelector<HTMLElement>("button[data-action=ok]")!.click();
-        await window.__waitFor(() => game.messages.size > before, { label: "共鳴判定" });
-        await window.__waitFor(() => !findDialog(), { soft: true, label: "ダイアログが閉じる" });
+        const message = await window.__submit(dlg);
 
-        const formula = window.__roll(window.__messages().at(-1)).dmFormula;
+        const formula = window.__roll(message).dmFormula;
         return { ok: formula === "6DM≦5", detail: `手動で完全一致 → ${formula}` };
       },
       TAG,

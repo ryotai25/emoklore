@@ -75,8 +75,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       page,
       async (tag) => {
         const sheet = window.__actor(`${tag}_char`, "character").sheet;
-        if (!sheet.rendered) await sheet.render(true);
-        await window.__setMode(sheet, "edit");
+        await window.__openSheet(sheet, "edit");
 
         try {
           const tab = sheet.element.querySelector("section.tab.skills")!;
@@ -109,7 +108,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       page,
       async (tag) => {
         const sheet = window.__actor(`${tag}_char`, "character").sheet;
-        if (!sheet.rendered) await sheet.render(true);
+        await window.__openSheet(sheet);
 
         // ボタンは「押したら切り替わる先」を出す。閲覧中は編集へ（ペン）、編集中は閲覧へ（鍵）。
         // ボタンの反映は `_onRender` で走り、`__setMode` が待つ本文の入れ替え
@@ -145,8 +144,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       async (tag) => {
         const actor = window.__actor(`${tag}_char`, "character");
         const sheet = actor.sheet;
-        if (!sheet.rendered) await sheet.render(true);
-        await window.__setMode(sheet, "play");
+        await window.__openSheet(sheet, "play");
 
         // 下限は「いちばん長い技能名が1行に収まるか」で決まっている。閲覧モードは
         // 修得済みしか出さないので、全技能をLv.1にして最長のものを画面に出す
@@ -205,7 +203,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       page,
       async (tag) => {
         const sheet = window.__actor(`${tag}_char`, "character").sheet;
-        if (!sheet.rendered) await sheet.render(true);
+        await window.__openSheet(sheet);
 
         // 閲覧モードの行に ＋/鉛筆/ゴミ箱 が残っていると、卓中に押し間違える。
         // 効果の有効/無効トグルだけは卓中の操作なので閲覧にも残す
@@ -239,7 +237,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       page,
       async (tag) => {
         const sheet = window.__actor(`${tag}_char`, "character").sheet;
-        if (!sheet.rendered) await sheet.render(true);
+        await window.__openSheet(sheet);
 
         // DragDrop#bind が permissions.dragstart の結果を draggable 属性に書く。
         // 属性そのものを見れば「ドラッグが始まるか」を実際の経路で確かめられる
@@ -265,8 +263,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       page,
       async (tag) => {
         const sheet = window.__actor(`${tag}_char`, "character").sheet;
-        if (!sheet.rendered) await sheet.render(true);
-        await window.__setMode(sheet, "play");
+        await window.__openSheet(sheet, "play");
         // アイテムタブを開いてから押す。**本体は座標の無い合成イベントに対して、見えていない
         // ターゲットのメニューを開かない**（`_setFixedPosition` の `checkVisibility`）ので、
         // 隠れたタブの行を右クリックしても何も出ない
