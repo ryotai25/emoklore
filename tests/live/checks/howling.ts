@@ -451,15 +451,6 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         const afterDelete = actor.system.characteristics.mentality.mod.success;
         if (!wasOpen) await actor.sheet.close();
 
-        // ワールドに作った共鳴表と反応は fixtures の後片付け（アクターとシーンだけ）に
-        // 乗らないので、ここで消す
-        for (const doc of [
-          game.items.getName(`${tag}_共振`),
-          game.tables.getName(`${tag}_共鳴表`),
-        ]) {
-          await doc?.delete();
-        }
-
         const ok =
           !inCategories &&
           shortcuts.length === 2 &&
