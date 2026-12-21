@@ -32,14 +32,23 @@ if (!section) {
 // 行の形: | `chat/` | `config/` `rules/` `data/` `utils/`。`dice/` `documents/` は型のみ |
 // セルを「。」で区切り、「型のみ」を含む区切りの層は import type でだけ許す。
 // 「上のすべて」は自層以外のすべて、「なし」は空（層名が出ないので自然に空になる）
-const rules = new Map(); // 層名 → { value: Set, typeOnly: Set, all: boolean }
+type LayerRule = {
+  /** 値でも引いてよい層 */
+  value: Set<string>;
+  /** import type でだけ引いてよい層 */
+  typeOnly: Set<string>;
+  /** 「上のすべて」 */
+  all: boolean;
+};
+const rules = new Map<string, LayerRule>();
 for (const line of section.split("\n")) {
   const cells = line.split("|").map((cell) => cell.trim());
-  const layer = cells.length >= 4 ? /^`([a-z-]+)\/`$/.exec(cells[1])?.[1] : undefined;
+  const [, name = "", targetCell = ""] = cells;
+  const layer = cells.length >= 4 ? /^`([a-z-]+)\/`$/.exec(name)?.[1] : undefined;
   if (layer === undefined) continue;
-  const rule = { value: new Set(), typeOnly: new Set(), all: false };
-  for (const clause of cells[2].split("。")) {
-    const targets = [...clause.matchAll(/`([a-z-]+)\/`/g)].map((m) => m[1]);
+  const rule: LayerRule = { value: new Set(), typeOnly: new Set(), all: false };
+  for (const clause of targetCell.split("。")) {
+    const targets = [...clause.matchAll(/`([a-z-]+)\/`/g)].map((m) => m[1]!);
     if (clause.includes("上のすべて")) rule.all = true;
     else if (clause.includes("型のみ")) for (const t of targets) rule.typeOnly.add(t);
     else for (const t of targets) rule.value.add(t);
@@ -65,7 +74,7 @@ if (unknownDirs.length + missingDirs.length > 0) {
 
 // 行番号を保ったままコメントを消す。ブロックコメントは改行だけ残し、
 // 行コメントは行頭から始まるものだけ落とす（文字列中の "//" を巻き込まない）
-const stripComments = (source) =>
+const stripComments = (source: string) =>
   source
     .replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ""))
     .replace(/^\s*\/\/.*$/gm, "");
@@ -78,44 +87,44 @@ const DYNAMIC_RE = /(typeof\s+)?\bimport\s*\(\s*["']([^"']+)["']\s*\)/g;
 
 // 宣言全体が型だけか。import type / export type、または名前つきimportの
 // 全指定子が type 付き（default importが混ざれば値）
-const isTypeOnly = (statement) => {
+const isTypeOnly = (statement: string) => {
   if (/^(?:import|export)\s+type\b/.test(statement)) return true;
   const braces = /\{([^}]*)\}/.exec(statement);
   if (!braces || /^(?:import|export)\s+[\w$]/.test(statement)) return false;
-  const specifiers = braces[1]
+  const specifiers = braces[1]!
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
   return specifiers.length > 0 && specifiers.every((s) => s.startsWith("type "));
 };
 
-const collectImports = (source) => {
+const collectImports = (source: string) => {
   const stripped = stripComments(source);
-  const lineOf = (index) => stripped.slice(0, index).split("\n").length;
-  const imports = [];
+  const lineOf = (index: number) => stripped.slice(0, index).split("\n").length;
+  const imports: { spec: string; typeOnly: boolean; line: number }[] = [];
   for (const m of stripped.matchAll(STATIC_RE)) {
-    imports.push({ spec: m[1], typeOnly: isTypeOnly(m[0]), line: lineOf(m.index) });
+    imports.push({ spec: m[1]!, typeOnly: isTypeOnly(m[0]), line: lineOf(m.index) });
   }
   for (const m of stripped.matchAll(SIDE_EFFECT_RE)) {
-    imports.push({ spec: m[1], typeOnly: false, line: lineOf(m.index) });
+    imports.push({ spec: m[1]!, typeOnly: false, line: lineOf(m.index) });
   }
   for (const m of stripped.matchAll(DYNAMIC_RE)) {
-    imports.push({ spec: m[2], typeOnly: m[1] !== undefined, line: lineOf(m.index) });
+    imports.push({ spec: m[2]!, typeOnly: m[1] !== undefined, line: lineOf(m.index) });
   }
   return imports;
 };
 
 // 相対importの先が module/<層>/ ならその層名。外部・本体（@client など）と
 // 横断ファイル（constants / settings / types）は対象外
-const targetLayerOf = (file, spec) => {
+const targetLayerOf = (file: string, spec: string) => {
   if (!spec.startsWith(".")) return undefined;
   const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(file), spec));
   const [root, layer] = resolved.split("/");
-  return root === MODULE_DIR && rules.has(layer) ? layer : undefined;
+  return root === MODULE_DIR && layer !== undefined && rules.has(layer) ? layer : undefined;
 };
 
-const files = [];
-const walk = (dir) => {
+const files: string[] = [];
+const walk = (dir: string) => {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const entryPath = path.posix.join(dir, entry.name);
     if (entry.isDirectory()) walk(entryPath);
@@ -124,14 +133,15 @@ const walk = (dir) => {
 };
 walk(MODULE_DIR);
 
-const violations = [];
-const usedAllowlist = new Set();
+const violations: string[] = [];
+const usedAllowlist = new Set<string>();
 let checked = 0;
 for (const file of files) {
   const [, layer, rest] = file.split(/\//);
   // module/ 直下のファイルは層に属さない（エントリと constants / settings）
-  if (rest === undefined || !rules.has(layer)) continue;
+  if (layer === undefined || rest === undefined) continue;
   const rule = rules.get(layer);
+  if (rule === undefined) continue;
   for (const { spec, typeOnly, line } of collectImports(readFileSync(file, "utf-8"))) {
     const target = targetLayerOf(file, spec);
     if (target === undefined || target === layer) continue;

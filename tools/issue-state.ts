@@ -3,13 +3,14 @@
 // 返し、呼び出し側は落とさずスキップする（チェックをネットワークに依存させない）
 import { readFileSync } from "node:fs";
 
-// numbers（Issue/PR番号の集合）→ { repo, states: Map<number, "open"|"closed"|"missing">, unreachable }
-export const fetchIssueStates = async (numbers) => {
-  const { url } = JSON.parse(readFileSync("system.json", "utf-8"));
+export type IssueState = "open" | "closed" | "missing";
+
+export const fetchIssueStates = async (numbers: Iterable<number>) => {
+  const { url }: { url: string } = JSON.parse(readFileSync("system.json", "utf-8"));
   const repo = new URL(url).pathname.replace(/^\/+|\/+$/g, "");
   const token = process.env.GITHUB_TOKEN ?? process.env.GH_TOKEN;
 
-  const fetchState = async (number) => {
+  const fetchState = async (number: number): Promise<IssueState> => {
     const response = await fetch(`https://api.github.com/repos/${repo}/issues/${number}`, {
       headers: {
         accept: "application/vnd.github+json",
@@ -20,16 +21,19 @@ export const fetchIssueStates = async (numbers) => {
     });
     if (response.status === 404) return "missing";
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    return (await response.json()).state; // open | closed
+    const issue: { state: "open" | "closed" } = await response.json();
+    return issue.state;
   };
 
   const list = [...numbers];
-  const states = new Map();
-  const unreachable = [];
+  const states = new Map<number, IssueState>();
+  const unreachable: string[] = [];
   const results = await Promise.allSettled(list.map(fetchState));
-  results.forEach((result, index) => {
-    if (result.status === "fulfilled") states.set(list[index], result.value);
-    else unreachable.push(`#${list[index]}（${result.reason?.message ?? result.reason}）`);
-  });
+  for (const [index, number] of list.entries()) {
+    // allSettled は渡した並びのまま返す
+    const result = results[index]!;
+    if (result.status === "fulfilled") states.set(number, result.value);
+    else unreachable.push(`#${number}（${result.reason?.message ?? result.reason}）`);
+  }
   return { repo, states, unreachable };
 };

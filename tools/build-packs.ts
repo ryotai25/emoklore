@@ -23,10 +23,11 @@ const packs = readdirSync(SRC, { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
   .map((entry) => entry.name);
 
-const declared = JSON.parse(readFileSync("system.json", "utf-8")).packs.map((pack) => pack.name);
+const manifest: { packs: { name: string }[] } = JSON.parse(readFileSync("system.json", "utf-8"));
+const declared = manifest.packs.map((pack) => pack.name);
 const undeclared = packs.filter((name) => !declared.includes(name));
 const missingDirs = declared.filter((name) => !packs.includes(name));
-const missingKeys = [];
+const missingKeys: string[] = [];
 for (const name of packs) {
   for (const file of readdirSync(join(SRC, name)).filter((f) => f.endsWith(".json"))) {
     const source = JSON.parse(readFileSync(join(SRC, name, file), "utf-8"));
