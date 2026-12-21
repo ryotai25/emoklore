@@ -1,13 +1,13 @@
 // 登録の整合。system.json・CONFIG・データモデルが食い違っていないかを見る。
-import { assertInPage } from "../lib/harness.mjs";
+import { assertInPage, type CheckModule } from "../lib/harness.ts";
 
 export const title = "登録";
 
-export async function run({ page, check }) {
+export const run: CheckModule["run"] = async ({ page, check }) => {
   await check("documentTypes と dataModels が一致する", () =>
     assertInPage(page, () => {
       const report = [];
-      for (const documentName of ["Actor", "Item", "ChatMessage"]) {
+      for (const documentName of ["Actor", "Item", "ChatMessage"] as const) {
         const declared = (game.documentTypes[documentName] ?? []).filter((t) => t !== "base");
         const registered = Object.keys(CONFIG[documentName].dataModels ?? {});
         // system.json に無い種別を登録すると、作成できないのに型だけが増えて嘘になる
@@ -25,7 +25,7 @@ export async function run({ page, check }) {
         ok: report.length === 0,
         detail:
           report.length === 0
-            ? ["Actor", "Item", "ChatMessage"]
+            ? (["Actor", "Item", "ChatMessage"] as const)
                 .map((d) => `${d}:${Object.keys(CONFIG[d].dataModels ?? {}).join("/") || "なし"}`)
                 .join(" ")
             : report.join(" / "),
@@ -60,8 +60,8 @@ export async function run({ page, check }) {
       for (const [documentName, types] of [
         ["Actor", game.documentTypes.Actor],
         ["Item", game.documentTypes.Item],
-      ]) {
-        for (const type of types.filter((t) => t !== "base")) {
+      ] as const) {
+        for (const type of types!.filter((t) => t !== "base")) {
           const registered = sheets.getSheetClassesForSubType(documentName, type);
           if (!registered?.defaultClasses || Object.keys(registered.defaultClasses).length === 0) {
             missing.push(`${documentName}.${type}`);
@@ -74,4 +74,4 @@ export async function run({ page, check }) {
       };
     }),
   );
-}
+};

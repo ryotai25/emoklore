@@ -2,13 +2,13 @@
 // 列の組み立てそのものは単体テスト（helpers.test.ts）が持つので、ここでは通るかどうかだけ。
 //
 // 検証関数は文字列にしてページへ送られるので、外の変数は届かない。ピッカーを引く道具は
-// 各検証の中で作り直す（skill-roll.mjs の findDialog と同じ形）。
-import { TAG } from "../lib/config.mjs";
-import { assertInPage } from "../lib/harness.mjs";
+// 各検証の中で作り直す（skill-roll.ts の findDialog と同じ形）。
+import { TAG } from "../lib/config.ts";
+import { assertInPage, type CheckModule } from "../lib/harness.ts";
 
 export const title = "感情ピッカー";
 
-export async function run({ page, check }) {
+export const run: CheckModule["run"] = async ({ page, check }) => {
   await check("ピッカーが5属性の列に47感情を並べる", () =>
     assertInPage(
       page,
@@ -19,10 +19,10 @@ export async function run({ page, check }) {
             (app) => app.constructor.name === "EmotionPicker" && app.rendered,
           );
 
-        const sheet = game.actors.getName(`${tag}_char`).sheet;
+        const sheet = window.__actor(`${tag}_char`, "character").sheet;
         await sheet.render(true);
         await window.__setMode(sheet, "edit");
-        sheet.element.querySelector("[data-action=pickEmotions]").click();
+        sheet.element.querySelector<HTMLElement>("[data-action=pickEmotions]")!.click();
         const picker = await window.__waitFor(findPicker, { label: "感情ピッカー" });
 
         const columns = picker.element.querySelectorAll(".em-emotion-picker__column").length;
@@ -53,22 +53,22 @@ export async function run({ page, check }) {
           [...foundry.applications.instances.values()].find(
             (app) => app.constructor.name === "EmotionPicker" && app.rendered,
           );
-        const isPicked = (app, key) =>
+        const isPicked = (app: foundry.applications.api.ApplicationV2, key: string) =>
           app.element.querySelector(`[data-emotion=${key}]`)?.getAttribute("aria-pressed") ===
           "true";
 
-        const actor = game.actors.getName(`${tag}_char`);
-        actor.sheet.element.querySelector("[data-action=pickEmotions]").click();
+        const actor = window.__actor(`${tag}_char`, "character");
+        actor.sheet.element.querySelector<HTMLElement>("[data-action=pickEmotions]")!.click();
         const picker = await window.__waitFor(findPicker, { label: "感情ピッカー" });
 
         // 行き先は先頭の空き枠（表）から始まり、選ぶたびに次の空き枠へ進む。
         // だから3回押せば表・裏・ルーツが順に埋まる
         for (const key of ["hope", "anger", "regret"]) {
-          picker.element.querySelector(`[data-emotion=${key}]`).click();
+          picker.element.querySelector<HTMLElement>(`[data-emotion=${key}]`)!.click();
           await window.__waitFor(() => isPicked(picker, key), { label: `${key} が選ばれる` });
         }
 
-        picker.element.querySelector("button[type=submit]").click();
+        picker.element.querySelector<HTMLElement>("button[type=submit]")!.click();
         await window.__waitFor(() => actor.system.emotions.surface === "hope", {
           label: "アクターへの書き戻し",
         });
@@ -90,16 +90,16 @@ export async function run({ page, check }) {
           [...foundry.applications.instances.values()].find(
             (app) => app.constructor.name === "EmotionPicker" && app.rendered,
           );
-        const isPicked = (app, key) =>
+        const isPicked = (app: foundry.applications.api.ApplicationV2, key: string) =>
           app.element.querySelector(`[data-emotion=${key}]`)?.getAttribute("aria-pressed") ===
           "true";
 
-        const actor = game.actors.getName(`${tag}_char`);
+        const actor = window.__actor(`${tag}_char`, "character");
         const before = actor.system.emotions.surface;
-        actor.sheet.element.querySelector("[data-action=pickEmotions]").click();
+        actor.sheet.element.querySelector<HTMLElement>("[data-action=pickEmotions]")!.click();
         const picker = await window.__waitFor(findPicker, { label: "感情ピッカー" });
 
-        picker.element.querySelector("[data-emotion=despair]").click();
+        picker.element.querySelector<HTMLElement>("[data-emotion=despair]")!.click();
         await window.__waitFor(() => isPicked(picker, "despair"), { label: "絶望が選ばれる" });
         await picker.close();
         await window.__waitFor(() => !findPicker(), { label: "ピッカーが閉じる" });
@@ -129,16 +129,16 @@ export async function run({ page, check }) {
           [...foundry.applications.instances.values()].find(
             (app) => app.constructor.name === "EmotionPicker" && app.rendered,
           );
-        const isPicked = (app, key) =>
+        const isPicked = (app: foundry.applications.api.ApplicationV2, key: string) =>
           app.element.querySelector(`[data-emotion=${key}]`)?.getAttribute("aria-pressed") ===
           "true";
 
-        const kai = game.actors.getName(`${tag}_kai`);
+        const kai = window.__actor(`${tag}_kai`, "kai");
         const original = [...kai.system.emotions];
         const sheet = kai.sheet;
         await sheet.render(true);
         await window.__setMode(sheet, "edit");
-        sheet.element.querySelector("[data-action=pickEmotions]").click();
+        sheet.element.querySelector<HTMLElement>("[data-action=pickEmotions]")!.click();
         const picker = await window.__waitFor(findPicker, { label: "感情ピッカー" });
 
         // 枠のチップは出ず、すでに持っている感情は押し込まれた状態で始まる
@@ -147,19 +147,19 @@ export async function run({ page, check }) {
         // 選択中はタグでも出る。グリッドの押し込み状態だけだと数えにくいため
         const taggedAtStart = picker.element.querySelectorAll(".tags .tag").length;
 
-        picker.element.querySelector("[data-emotion=fear]").click();
+        picker.element.querySelector<HTMLElement>("[data-emotion=fear]")!.click();
         await window.__waitFor(() => isPicked(picker, "fear"), { label: "恐怖が選ばれる" });
         await window.__waitFor(() => picker.element.querySelectorAll(".tags .tag").length === 2, {
           label: "タグが増える",
         });
 
         // タグの×で外すと、グリッドの押し込みも一緒に戻る
-        picker.element.querySelector(".tag[data-key=fear] .remove").click();
+        picker.element.querySelector<HTMLElement>(".tag[data-key=fear] .remove")!.click();
         await window.__waitFor(() => !isPicked(picker, "fear"), { label: "タグの×で外れる" });
-        picker.element.querySelector("[data-emotion=fear]").click();
+        picker.element.querySelector<HTMLElement>("[data-emotion=fear]")!.click();
         await window.__waitFor(() => isPicked(picker, "fear"), { label: "恐怖を選び直す" });
 
-        picker.element.querySelector("button[type=submit]").click();
+        picker.element.querySelector<HTMLElement>("button[type=submit]")!.click();
         await window.__waitFor(() => kai.system.emotions.has("fear"), {
           label: "怪異への書き戻し",
         });
@@ -193,27 +193,27 @@ export async function run({ page, check }) {
             (app) => app.constructor.name === "EmotionPicker" && app.rendered,
           );
 
-        const actor = game.actors.getName(`${tag}_char`);
+        const actor = window.__actor(`${tag}_char`, "character");
         const slotsBefore = { ...actor.system.emotions };
 
         const sheet = actor.sheet;
         await sheet.render(true);
         await window.__setMode(sheet, "edit");
-        sheet.element.querySelector("[data-action=pickAcquiredEmotions]").click();
+        sheet.element.querySelector<HTMLElement>("[data-action=pickAcquiredEmotions]")!.click();
         const picker = await window.__waitFor(findPicker, { label: "感情ピッカー" });
 
         // 追加取得は枚数が決まらないので、3枠のスロットは出ない
         const noSlots = picker.element.querySelectorAll("[data-action=selectSlot]").length === 0;
 
-        picker.element.querySelector("[data-emotion=jealousy]").click();
-        picker.element.querySelector("button[type=submit]").click();
+        picker.element.querySelector<HTMLElement>("[data-emotion=jealousy]")!.click();
+        picker.element.querySelector<HTMLElement>("button[type=submit]")!.click();
         await window.__waitFor(() => actor.system.emotions.acquired.has("jealousy"), {
           label: "追加取得の書き戻し",
         });
         await window.__waitFor(() => !findPicker(), { label: "ピッカーが閉じる" });
 
         // 3枠は触られていない
-        const slotsKept = ["surface", "hidden", "root"].every(
+        const slotsKept = (["surface", "hidden", "root"] as const).every(
           (key) => actor.system.emotions[key] === slotsBefore[key],
         );
 
@@ -225,7 +225,7 @@ export async function run({ page, check }) {
         );
         // ヘッダの感情は3枠だけ。移したはずのものが両方に出ていないことまで見る
         const notInHeader = !sheet.element
-          .querySelector(".em-sheet-header")
+          .querySelector(".em-sheet-header")!
           .textContent.includes("嫉妬");
 
         // 感情マッチングを見る後続のチェックが素の3枠を前提にしているので戻す
@@ -243,4 +243,4 @@ export async function run({ page, check }) {
       TAG,
     ),
   );
-}
+};

@@ -1,11 +1,11 @@
 // DLからの判定要求。チャット欄のボタン → ダイアログ → カード → 押した人のアクターで振る、
 // までを実際の経路で通す。検証はGamemasterで入るのでPL側の権限の挙動は見ない。
-import { TAG } from "../lib/config.mjs";
-import { assertInPage } from "../lib/harness.mjs";
+import { TAG } from "../lib/config.ts";
+import { assertInPage, type CheckModule } from "../lib/harness.ts";
 
 export const title = "判定要求";
 
-export async function run({ page, check }) {
+export const run: CheckModule["run"] = async ({ page, check }) => {
   await check("チャット欄にDL用の要求ボタンが1つだけ出る", () =>
     assertInPage(page, async () => {
       const found = await window.__waitFor(
@@ -26,20 +26,20 @@ export async function run({ page, check }) {
           x.constructor.name.includes("Dialog"),
         );
 
-      document.querySelector("#chat-controls .em-request-skill").click();
+      document.querySelector<HTMLElement>("#chat-controls .em-request-skill")!.click();
       const dlg = await window.__waitFor(findDialog, { label: "要求作成ダイアログ" });
 
       // 〈検索〉だけを選ぶ。ベース技能の併記は既定でオンなので〈＊調査〉が足される
-      const form = dlg.element.querySelector("form") ?? dlg.element;
-      form.querySelector('option[value="skill:search"]').selected = true;
-      form.querySelector('[name="requiredSuccess"]').value = "2";
-      form.querySelector('[name="bonus"]').value = "2";
+      const form = (dlg.element.querySelector("form") ?? dlg.element) as HTMLFormElement;
+      form.querySelector<HTMLOptionElement>('option[value="skill:search"]')!.selected = true;
+      form.querySelector<HTMLInputElement>('[name="requiredSuccess"]')!.value = "2";
+      form.querySelector<HTMLInputElement>('[name="bonus"]')!.value = "2";
 
       const before = game.messages.size;
-      dlg.element.querySelector("button[data-action=ok]").click();
+      dlg.element.querySelector<HTMLElement>("button[data-action=ok]")!.click();
       await window.__waitFor(() => game.messages.size > before, { label: "要求カード" });
 
-      const message = game.messages.contents.at(-1);
+      const message = window.__messages().at(-1)!;
       const card = await window.__waitFor(
         () => document.querySelector(`[data-message-id="${message.id}"] .em-skill-request`),
         { label: "要求カードの描画" },
@@ -49,11 +49,13 @@ export async function run({ page, check }) {
         b.textContent.trim(),
       );
       const leaked = window.__findUnresolvedKeys(card);
+      if (!window.__isCard(message, "skillRequest")) {
+        return { ok: false, detail: `要求カードが出ていない: ${message.type}` };
+      }
       const ok =
-        message.type === "skillRequest" &&
         message.system.skills.length === 2 &&
-        message.system.skills[1].key === "investigation" &&
-        labels[1].includes("＊") &&
+        message.system.skills[1]!.key === "investigation" &&
+        labels[1]!.includes("＊") &&
         card.textContent.includes("ダブル成功以上") &&
         leaked.length === 0;
 
@@ -61,7 +63,7 @@ export async function run({ page, check }) {
         ok,
         detail: ok
           ? `${labels.join(" / ")} 条件つき 未解決キーなし`
-          : `type=${message.type} ${labels.join(" / ")} 条件=${card.querySelector(".em-terms").textContent.replace(/\s+/g, " ").trim()} 生キー: ${leaked.join(", ")}`,
+          : `${labels.join(" / ")} 条件=${card.querySelector(".em-terms")!.textContent.replace(/\s+/g, " ").trim()} 生キー: ${leaked.join(", ")}`,
       };
     }),
   );
@@ -70,31 +72,31 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const actor = game.actors.getName(`${tag}_char`);
-        const message = game.messages.contents.findLast((m) => m.type === "skillRequest");
-        const card = document.querySelector(`[data-message-id="${message.id}"] .em-skill-request`);
+        const actor = window.__actor(`${tag}_char`, "character");
+        const message = window.__messages().findLast((m) => m.type === "skillRequest")!;
+        const card = document.querySelector(`[data-message-id="${message.id}"] .em-skill-request`)!;
 
         // トークンを選ばずに、担当キャラクターだけで決まることを見る。選択は
         // 前のチェックが残していることがあるので、空になるまで待ってから進む
-        const previous = game.user.character;
-        await game.user.update({ character: actor.id });
+        const previous = window.__user().character;
+        await window.__user().update({ character: actor.id });
         // 選択解除は担当を決めたあとに行う。担当の割り当てで本体がトークンを掴み直す
-        for (const token of [...(canvas?.tokens?.controlled ?? [])]) token.release();
-        await window.__waitFor(() => (canvas?.tokens?.controlled ?? []).length === 0, {
+        for (const token of [...window.__controlled()]) token.release();
+        await window.__waitFor(() => window.__controlled().length === 0, {
           soft: true,
           timeout: 1000,
           label: "トークンの選択解除",
         });
-        const acting = game.user.character?.name;
-        const stillControlled = (canvas?.tokens?.controlled ?? []).map((t) => t.actor?.name);
+        const acting = window.__user().character?.name;
+        const stillControlled = window.__controlled().map((t) => t.actor?.name);
 
         const before = game.messages.size;
-        card.querySelector("[data-action=rollRequested]").click();
+        card.querySelector<HTMLElement>("[data-action=rollRequested]")!.click();
         await window.__waitFor(() => game.messages.size > before, { label: "判定のメッセージ" });
 
-        const rolled = game.messages.contents.at(-1);
+        const rolled = window.__messages().at(-1)!;
         const roll = rolled.rolls[0];
-        await game.user.update({ character: previous?.id ?? null });
+        await window.__user().update({ character: previous?.id ?? null });
 
         const level = actor.system.skills.search.level;
         const ok =
@@ -113,14 +115,14 @@ export async function run({ page, check }) {
 
   await check("振るアクターが決まらなければ通知して振らない", () =>
     assertInPage(page, async () => {
-      const message = game.messages.contents.findLast((m) => m.type === "skillRequest");
-      const card = document.querySelector(`[data-message-id="${message.id}"] .em-skill-request`);
+      const message = window.__messages().findLast((m) => m.type === "skillRequest")!;
+      const card = document.querySelector(`[data-message-id="${message.id}"] .em-skill-request`)!;
 
       // 担当キャラクターを外し、選択も解く。DLは所有アクターへ落とさないので決まらない
-      const previous = game.user.character;
-      await game.user.update({ character: null });
-      for (const token of [...(canvas?.tokens?.controlled ?? [])]) token.release();
-      await window.__waitFor(() => (canvas?.tokens?.controlled ?? []).length === 0, {
+      const previous = window.__user().character;
+      await window.__user().update({ character: null });
+      for (const token of [...window.__controlled()]) token.release();
+      await window.__waitFor(() => window.__controlled().length === 0, {
         soft: true,
         timeout: 1000,
         label: "トークンの選択解除",
@@ -128,7 +130,7 @@ export async function run({ page, check }) {
 
       const noteFrom = window.__notes.length;
       const before = game.messages.size;
-      card.querySelector("[data-action=rollRequested]").click();
+      card.querySelector<HTMLElement>("[data-action=rollRequested]")!.click();
 
       // 「振らないこと」の確認なので、増えるのを待って時間切れになるのが正常
       const rolled =
@@ -137,7 +139,7 @@ export async function run({ page, check }) {
           { soft: true, timeout: 1000, label: "判定のメッセージ" },
         )) ?? 0;
       const notes = window.__expectNotesSince(noteFrom);
-      await game.user.update({ character: previous?.id ?? null });
+      await window.__user().update({ character: previous?.id ?? null });
 
       const ok = rolled === 0 && notes.some((n) => n.type === "warning");
       return {
@@ -146,4 +148,4 @@ export async function run({ page, check }) {
       };
     }),
   );
-}
+};

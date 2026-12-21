@@ -1,16 +1,18 @@
 // 判定。シートのクリックからロールが飛ぶまでを、4つの経路すべてで見る。
-import { TAG } from "../lib/config.mjs";
-import { assertInPage } from "../lib/harness.mjs";
+import { TAG } from "../lib/config.ts";
+import { assertInPage, type CheckModule } from "../lib/harness.ts";
 
 export const title = "判定";
 
-export async function run({ page, check }) {
+export const run: CheckModule["run"] = async ({ page, check }) => {
   await check("技能判定がシートのクリックで飛ぶ", () =>
     assertInPage(
       page,
       async (tag) => {
-        const a = game.actors.getName(`${tag}_char`);
-        const el = a.sheet.element.querySelector("[data-roll-type=skill][data-skill=search]");
+        const a = window.__actor(`${tag}_char`, "character");
+        const el = a.sheet.element.querySelector<HTMLElement>(
+          "[data-roll-type=skill][data-skill=search]",
+        );
         if (!el) return { ok: false, detail: "〈検索〉の判定ボタンが無い" };
         const before = game.messages.size;
         el.click();
@@ -18,7 +20,7 @@ export async function run({ page, check }) {
           soft: true,
           label: "技能判定のメッセージ",
         });
-        const m = game.messages.contents.at(-1);
+        const m = window.__messages().at(-1)!;
         const ok = game.messages.size === before + 1 && /検索/.test(m?.flavor ?? "");
         return {
           ok,
@@ -35,8 +37,8 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const a = game.actors.getName(`${tag}_char`);
-        const el = a.sheet.element.querySelector("[data-roll-type=base-skill]");
+        const a = window.__actor(`${tag}_char`, "character");
+        const el = a.sheet.element.querySelector<HTMLElement>("[data-roll-type=base-skill]");
         if (!el) return { ok: false, detail: "基本技能の判定ボタンが無い" };
         const before = game.messages.size;
         el.click();
@@ -44,7 +46,7 @@ export async function run({ page, check }) {
           soft: true,
           label: "基本技能のメッセージ",
         });
-        const m = game.messages.contents.at(-1);
+        const m = window.__messages().at(-1)!;
         // ＊ は SkillRollContext の isBase から出る。base の受け渡しが切れると消える
         const ok = game.messages.size === before + 1 && (m?.flavor ?? "").includes("＊");
         return { ok, detail: ok ? m.flavor : `flavor=${m?.flavor}（＊が無い）` };
@@ -57,7 +59,7 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const a = game.actors.getName(`${tag}_char`);
+        const a = window.__actor(`${tag}_char`, "character");
         const results = [];
         for (const level of [1, 3]) {
           await a.update({ "system.skills.search.level": level });
@@ -66,7 +68,9 @@ export async function run({ page, check }) {
           const el = await window.__waitFor(
             () =>
               a.system.skills.search.level === level &&
-              a.sheet.element.querySelector("[data-roll-type=skill][data-skill=search]"),
+              a.sheet.element.querySelector<HTMLElement>(
+                "[data-roll-type=skill][data-skill=search]",
+              ),
             { label: "技能レベルの反映" },
           );
           const before = game.messages.size;
@@ -75,7 +79,7 @@ export async function run({ page, check }) {
             soft: true,
             label: "判定のメッセージ",
           });
-          results.push(game.messages.contents.at(-1)?.rolls[0]?.terms[0]?.number);
+          results.push(window.__messages().at(-1)?.rolls[0]?.terms[0]?.number);
         }
         // レベルが上がればダイスが増える。ここが動かないと判定の根幹が壊れている
         const ok = results[0] < results[1];
@@ -94,8 +98,10 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const a = game.actors.getName(`${tag}_char`);
-        const el = a.sheet.element.querySelector("[data-roll-type=skill][data-skill=search]");
+        const a = window.__actor(`${tag}_char`, "character");
+        const el = a.sheet.element.querySelector<HTMLElement>(
+          "[data-roll-type=skill][data-skill=search]",
+        )!;
         const original = el.dataset.skill;
         el.dataset.skill = "serch";
         const before = game.messages.size;
@@ -122,8 +128,8 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const a = game.actors.getName(`${tag}_char`);
-        const el = a.sheet.element.querySelector("[data-roll-type=resonance]");
+        const a = window.__actor(`${tag}_char`, "character");
+        const el = a.sheet.element.querySelector<HTMLElement>("[data-roll-type=resonance]");
         if (!el) return { ok: false, detail: "共鳴判定のボタンが無い" };
 
         // クリックからダイアログまで。強度と一致度は rules/ への入力なので、
@@ -153,7 +159,7 @@ export async function run({ page, check }) {
         // 引数付きの直接呼び出しはダイアログを踏まない
         const before = game.messages.size;
         await a.rollResonance(3, "none");
-        const m = game.messages.contents.at(-1);
+        const m = window.__messages().at(-1)!;
         const ok = Boolean(dlg) && cancelled === 0 && game.messages.size === before + 1;
         return {
           ok,
@@ -170,7 +176,7 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const a = game.actors.getName(`${tag}_char`);
+        const a = window.__actor(`${tag}_char`, "character");
         const el = a.sheet.element.querySelector("[data-roll-type=skill][data-skill=search]");
         if (!el) return { ok: false, detail: "〈検索〉の判定ボタンが無い" };
 
@@ -186,7 +192,9 @@ export async function run({ page, check }) {
           label: "判定オプションのダイアログ",
         });
         const inputs = dlg
-          ? [...dlg.element.querySelectorAll("[name]")].map((i) => i.name).join(",")
+          ? [...dlg.element.querySelectorAll<HTMLInputElement>("[name]")]
+              .map((i) => i.name)
+              .join(",")
           : "";
         if (dlg) {
           await dlg.close();
@@ -217,14 +225,14 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const a = game.actors.getName(`${tag}_char`);
+        const a = window.__actor(`${tag}_char`, "character");
         // レベルは前のチェックが動かすので、その場で読んで期待値を組む
         const level = a.system.skills.search.level;
-        const m = await a.rollSkill(
+        const m = (await a.rollSkill(
           { kind: "skill", key: "search" },
           {},
           { bonus: 3, success: 1, target: -1 },
-        );
+        ))!;
         const roll = m.rolls[0];
         const ok =
           roll.dmFormula.startsWith(`(${level}+3)DM≦(`) &&
@@ -240,12 +248,12 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const a = game.actors.getName(`${tag}_char`);
-        const ref = { kind: "skill", key: "search" };
+        const a = window.__actor(`${tag}_char`, "character");
+        const ref = { kind: "skill", key: "search" } as const;
         // ダイスは出目1固定（クリティカル）で1個あたり成功数2。レベル3なら6で、
         // トリプル要求には届き、ミラクル要求（7以上）には届かない
-        const met = await a.rollSkill(ref, { requiredSuccess: 3 });
-        const missed = await a.rollSkill(ref, { requiredSuccess: 7 });
+        const met = (await a.rollSkill(ref, { requiredSuccess: 3 }))!;
+        const missed = (await a.rollSkill(ref, { requiredSuccess: 7 }))!;
 
         const shown = await window.__waitFor(
           () => document.querySelector(`[data-message-id="${missed.id}"] .em-requirement`),
@@ -269,8 +277,8 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const a = game.actors.getName(`${tag}_char`);
-        const m = await a.rollSkill({ kind: "skill", key: "search" });
+        const a = window.__actor(`${tag}_char`, "character");
+        const m = (await a.rollSkill({ kind: "skill", key: "search" }))!;
         const shown = await window.__waitFor(
           () => document.querySelector(`[data-message-id="${m.id}"] .dice-roll`),
           { label: "判定カードの描画" },
@@ -290,8 +298,8 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const a = game.actors.getName(`${tag}_char`);
-        const m = await a.rollSkill({ kind: "skill", key: "search" });
+        const a = window.__actor(`${tag}_char`, "character");
+        const m = (await a.rollSkill({ kind: "skill", key: "search" }))!;
         const shown = await window.__waitFor(
           () => document.querySelector(`[data-message-id="${m.id}"] .em-success-count`),
           { soft: true, label: "成功数の描画" },
@@ -311,15 +319,17 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const a = game.actors.getName(`${tag}_char`);
+        const a = window.__actor(`${tag}_char`, "character");
         await game.settings.set("core", "messageMode", "gm");
         try {
           const before = game.messages.size;
-          a.sheet.element.querySelector("[data-roll-type=skill][data-skill=search]").click();
+          a.sheet.element
+            .querySelector<HTMLElement>("[data-roll-type=skill][data-skill=search]")!
+            .click();
           await window.__waitFor(() => game.messages.size > before, { label: "判定のメッセージ" });
 
-          const posted = game.messages.contents.at(-1);
-          const gmIds = game.users.filter((u) => u.isGM).map((u) => u.id);
+          const posted = window.__messages().at(-1)!;
+          const gmIds = window.__gmIds();
           const whispered = gmIds.length > 0 && gmIds.every((id) => posted.whisper.includes(id));
           if (!whispered) {
             return { ok: false, detail: `DLへの限定になっていない: whisper=${posted.whisper}` };
@@ -337,12 +347,14 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const a = game.actors.getName(`${tag}_char`);
+        const a = window.__actor(`${tag}_char`, "character");
         const before = game.messages.size;
-        a.sheet.element.querySelector("[data-roll-type=skill][data-skill=search]").click();
+        a.sheet.element
+          .querySelector<HTMLElement>("[data-roll-type=skill][data-skill=search]")!
+          .click();
         await window.__waitFor(() => game.messages.size > before, { label: "判定のメッセージ" });
 
-        const posted = game.messages.contents.at(-1);
+        const posted = window.__messages().at(-1)!;
         return {
           ok: posted.whisper.length === 0 && posted.blind === false,
           detail: `whisper=${posted.whisper.length}件 blind=${posted.blind}`,
@@ -351,4 +363,4 @@ export async function run({ page, check }) {
       TAG,
     ),
   );
-}
+};

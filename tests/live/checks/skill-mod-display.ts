@@ -1,17 +1,17 @@
 // 技能タブの効果修正の可視化。実効値のセル・強調・ツールチップの配線を見る。
 // 帰属の突き合わせそのものは utils/effect-breakdown.test.ts（vitest）が持ち、
 // ここで見るのは効果を乗せたときに画面がそのとおり変わるか。
-import { TAG } from "../lib/config.mjs";
-import { assertInPage } from "../lib/harness.mjs";
+import { TAG } from "../lib/config.ts";
+import { assertInPage, type CheckModule } from "../lib/harness.ts";
 
 export const title = "技能タブの修正表示";
 
-export async function run({ page, check }) {
+export const run: CheckModule["run"] = async ({ page, check }) => {
   await check("判定値修正が実効値でセルに乗り、強調と内訳が付く", () =>
     assertInPage(
       page,
       async (tag) => {
-        const actor = game.actors.getName(`${tag}_char`);
+        const actor = window.__actor(`${tag}_char`, "character");
         const sheet = actor.sheet;
         await sheet.render(true);
         await window.__waitFor(
@@ -24,7 +24,7 @@ export async function run({ page, check }) {
 
         const base = actor.system.skills.search.target;
         const cell = () =>
-          sheet.element.querySelector('.em-skill-row[data-skill="search"] .em-target');
+          sheet.element.querySelector<HTMLElement>('.em-skill-row[data-skill="search"] .em-target');
         const before = cell()?.textContent.trim();
 
         const [effect] = await actor.createEmbeddedDocuments("ActiveEffect", [
@@ -67,7 +67,7 @@ export async function run({ page, check }) {
             detail: `判定値 ${before} → ${shown}（強調=${highlighted} 内訳に効果名と金額=${named} 編集は基準値のまま=${editBase}）`,
           };
         } finally {
-          await effect.delete();
+          await effect!.delete();
         }
       },
       TAG,
@@ -78,7 +78,7 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const actor = game.actors.getName(`${tag}_char`);
+        const actor = window.__actor(`${tag}_char`, "character");
         const sheet = actor.sheet;
         if (!sheet.rendered) await sheet.render(true);
         await window.__setMode(sheet, "play");
@@ -87,7 +87,7 @@ export async function run({ page, check }) {
         // 色を付ける場所は効果が掛かっている対象。能力値なら、その能力値のアイコン
         // （技能の行とサイドバーの両方）で、行のLvや判定値には付けない
         const row = () => sheet.element.querySelector('.em-skill-row[data-skill="search"]');
-        const icon = () => row()?.querySelector(".em-skill-row__stat.em-mod-mark");
+        const icon = () => row()?.querySelector<HTMLElement>(".em-skill-row__stat.em-mod-mark");
         const side = () =>
           sheet.element.querySelector(`.em-stat-tile[data-characteristic="${chc}"] .em-mod-mark`);
 
@@ -109,13 +109,14 @@ export async function run({ page, check }) {
         try {
           await window.__waitFor(() => icon(), { soft: true, label: "アイコンの色付け" });
           const marked = !!icon() && !!side();
-          const up = marked && !icon().classList.contains("em-mod-mark--down");
+          const up = marked && !icon()!.classList.contains("em-mod-mark--down");
           const plainRow = !row()?.querySelector(
             ".em-skill-row__level.em-mod-mark, .em-target.em-mod-mark",
           );
           const iconTip = icon()?.dataset.tooltipHtml ?? "";
           // 行の数字は色を付けないが、効果込みの値の内訳は引き続き数字のツールチップで読める
-          const tooltip = row()?.querySelector(".em-target")?.dataset.tooltipHtml ?? "";
+          const tooltip =
+            row()?.querySelector<HTMLElement>(".em-target")?.dataset.tooltipHtml ?? "";
           const named =
             iconTip.includes("号令") && tooltip.includes("ダイス") && tooltip.includes("号令");
           return {
@@ -123,7 +124,7 @@ export async function run({ page, check }) {
             detail: `アイコンの印=${marked}（上昇=${up}） 行の数字は素=${plainRow} 内訳に効果名=${named}（能力値=${chc}）`,
           };
         } finally {
-          await effect.delete();
+          await effect!.delete();
         }
       },
       TAG,
@@ -134,7 +135,7 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const actor = game.actors.getName(`${tag}_char`);
+        const actor = window.__actor(`${tag}_char`, "character");
         const sheet = actor.sheet;
         if (!sheet.rendered) await sheet.render(true);
         await window.__setMode(sheet, "play");
@@ -145,7 +146,7 @@ export async function run({ page, check }) {
           sheet.element
             .querySelector('.em-skill-row[data-skill="search"]')
             ?.closest(".em-skill-group")
-            ?.querySelector(".em-skill-group__label");
+            ?.querySelector<HTMLElement>(".em-skill-group__label");
 
         const [effect] = await actor.createEmbeddedDocuments("ActiveEffect", [
           {
@@ -178,7 +179,7 @@ export async function run({ page, check }) {
             detail: `見出しの印=${marked}（下降=${down}） 内訳に効果名=${named} 行の数字は素=${plainRow}（系統=${group}）`,
           };
         } finally {
-          await effect.delete();
+          await effect!.delete();
         }
       },
       TAG,
@@ -189,7 +190,7 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const actor = game.actors.getName(`${tag}_char`);
+        const actor = window.__actor(`${tag}_char`, "character");
         const sheet = actor.sheet;
         if (!sheet.rendered) await sheet.render(true);
         await window.__setMode(sheet, "play");
@@ -221,13 +222,13 @@ export async function run({ page, check }) {
           const targetDown = target?.classList.contains("em-mod-mark--down") ?? false;
           const levelUp =
             (level?.classList.contains("em-mod-mark") ?? false) &&
-            !level.classList.contains("em-mod-mark--down");
+            !level?.classList.contains("em-mod-mark--down");
           return {
             ok: targetDown && levelUp,
             detail: `判定値-2は下降の色=${targetDown} ／ ダイス+1は上昇の色=${levelUp}`,
           };
         } finally {
-          await effect.delete();
+          await effect!.delete();
         }
       },
       TAG,
@@ -238,7 +239,7 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const actor = game.actors.getName(`${tag}_char`);
+        const actor = window.__actor(`${tag}_char`, "character");
         const sheet = actor.sheet;
         if (!sheet.rendered) await sheet.render(true);
         await window.__setMode(sheet, "play");
@@ -249,7 +250,7 @@ export async function run({ page, check }) {
           sheet.element
             .querySelector('.em-skill-row a[data-roll-type="base-skill"][data-skill="knowledge"]')
             ?.closest(".em-skill-row")
-            ?.querySelector(".em-target");
+            ?.querySelector<HTMLElement>(".em-target");
 
         const [effect] = await actor.createEmbeddedDocuments("ActiveEffect", [
           {
@@ -281,7 +282,7 @@ export async function run({ page, check }) {
             detail: `基本技能の判定値 ${base} → ${applied?.textContent.trim()}（強調=${applied?.classList.contains("em-mod-mark")}）`,
           };
         } finally {
-          await effect.delete();
+          await effect!.delete();
         }
       },
       TAG,
@@ -292,14 +293,14 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const actor = game.actors.getName(`${tag}_char`);
+        const actor = window.__actor(`${tag}_char`, "character");
         const sheet = actor.sheet;
         if (!sheet.rendered) await sheet.render(true);
         await window.__setMode(sheet, "play");
 
         const base = actor.system.skills.search.target;
         const cell = () =>
-          sheet.element.querySelector('.em-skill-row[data-skill="search"] .em-target');
+          sheet.element.querySelector<HTMLElement>('.em-skill-row[data-skill="search"] .em-target');
 
         const [effect] = await actor.createEmbeddedDocuments("ActiveEffect", [
           {
@@ -318,8 +319,8 @@ export async function run({ page, check }) {
           });
           const armed = cell()?.classList.contains("em-mod-mark") ?? false;
 
-          await effect.update({ disabled: true });
-          await window.__waitFor(() => cell() && !cell().classList.contains("em-mod-mark"), {
+          await effect!.update({ disabled: true });
+          await window.__waitFor(() => cell() && !cell()!.classList.contains("em-mod-mark"), {
             soft: true,
             label: "強調の解除",
           });
@@ -334,7 +335,7 @@ export async function run({ page, check }) {
             detail: `強調 付与=${armed} → 無効化で解除=${!plain?.classList.contains("em-mod-mark")}、値=${plain?.textContent.trim()}（基準${base}）`,
           };
         } finally {
-          await effect.delete();
+          await effect!.delete();
         }
       },
       TAG,
@@ -345,7 +346,7 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const actor = game.actors.getName(`${tag}_npc`);
+        const actor = window.__actor(`${tag}_npc`, "npc");
         const sheet = actor.sheet;
         if (!sheet.rendered) await sheet.render(true);
         await window.__setMode(sheet, "play");
@@ -379,7 +380,7 @@ export async function run({ page, check }) {
             detail: `判定値 ${base} → ${applied?.textContent.trim()}（強調=${applied?.classList.contains("em-mod-mark")}）`,
           };
         } finally {
-          await effect.delete();
+          await effect!.delete();
         }
       },
       TAG,
@@ -390,7 +391,7 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const actor = game.actors.getName(`${tag}_char`);
+        const actor = window.__actor(`${tag}_char`, "character");
         const sheet = actor.sheet;
         if (!sheet.rendered) await sheet.render(true);
         await window.__setMode(sheet, "play");
@@ -398,7 +399,7 @@ export async function run({ page, check }) {
         const base = actor.system.skills.search.target;
         const level = actor.system.skills.search.level;
         const cell = () =>
-          sheet.element.querySelector('.em-skill-row[data-skill="search"] .em-target');
+          sheet.element.querySelector<HTMLElement>('.em-skill-row[data-skill="search"] .em-target');
 
         const [effect] = await actor.createEmbeddedDocuments("ActiveEffect", [
           {
@@ -433,10 +434,10 @@ export async function run({ page, check }) {
             detail: `判定値 ${base} → ${applied?.textContent.trim()}（内訳に +${level} と効果名=${ok}）`,
           };
         } finally {
-          await effect.delete();
+          await effect!.delete();
         }
       },
       TAG,
     ),
   );
-}
+};

@@ -1,10 +1,10 @@
 // HP/MP境界の案内。適用結果カードの案内文と、状態を付与するボタンの配線を見る。
-import { TAG } from "../lib/config.mjs";
-import { assertInPage, DICE, pinDice } from "../lib/harness.mjs";
+import { TAG } from "../lib/config.ts";
+import { assertInPage, type CheckModule, DICE, pinDice } from "../lib/harness.ts";
 
 export const title = "境界の案内";
 
-export async function run({ page, check }) {
+export const run: CheckModule["run"] = async ({ page, check }) => {
   // 出目を固定して damageTotal を決定的にする（全ダイス1: ダメージは最大HP未満に収まる）
   await pinDice(page, DICE.alwaysHit);
 
@@ -13,36 +13,38 @@ export async function run({ page, check }) {
       page,
       async (tag) => {
         // カードを起こして 攻撃→ダメージ まで進める（ページ側で完結させるため毎回組む）
-        const a = game.actors.getName(`${tag}_char`);
-        const msg = await a.items.getName(`${tag}_刀`).use();
-        const id = msg.id;
+        const a = window.__actor(`${tag}_char`, "character");
+        const msg = (await a.items.getName(`${tag}_刀`)!.use())!;
+        const id = msg.id!;
         await window.__waitFor(() => game.messages.get(id), { label: "武器カードの作成" });
         await window.__cardAction(game.messages.get(id), "rollAttack");
-        await window.__waitFor(() => game.messages.get(id).system.successCount !== null, {
+        await window.__waitFor(() => window.__card(id, "weapon").system.successCount !== null, {
           soft: true,
           label: "攻撃判定",
         });
         await window.__cardAction(game.messages.get(id), "rollDamage");
-        await window.__waitFor(() => game.messages.get(id).system.damageTotal !== null, {
+        await window.__waitFor(() => window.__card(id, "weapon").system.damageTotal !== null, {
           soft: true,
           label: "ダメージ",
         });
-        const damage = game.messages.get(id).system.damageTotal;
+        const damage = window.__card(id, "weapon").system.damageTotal!;
 
-        const world = game.actors.getName(`${tag}_target`);
-        const token = game.scenes.active?.tokens.contents.find((t) => t.actor?.id === world.id);
+        const world = window.__actor(`${tag}_target`, "character");
+        const token = window.__tokenOf(world)!;
         token.object.setTarget(true, { releaseOthers: true });
-        await window.__waitFor(() => game.user.targets.size > 0, { label: "ターゲットの設定" });
+        await window.__waitFor(() => window.__user().targets.size > 0, {
+          label: "ターゲットの設定",
+        });
 
         // ちょうど0で止まるHPから撃つ。ダメージが最大HPを超えていても 0 には落ちる
         const max = token.actor.system.resources.hp.max;
         await token.actor.update({ "system.resources.hp.value": Math.min(damage, max) });
         const before = token.actor.system.resources.hp.value;
 
-        const targets = [...game.user.targets].map((t) => t.actor);
+        const targets = [...window.__user().targets].map((t) => t.actor);
         await game.system.api.applyDamageAndReport(targets, damage);
 
-        const applied = game.messages.contents.at(-1);
+        const applied = window.__messages().at(-1)!;
         if (applied.type !== "damageApplied") {
           return { ok: false, detail: `適用結果が damageApplied でない: ${applied.type}` };
         }
@@ -54,7 +56,7 @@ export async function run({ page, check }) {
         // メッセージのDOM描画は作成より遅れて届くので、現れるまで待つ
         const button = await window.__waitFor(
           () =>
-            document.querySelector(
+            document.querySelector<HTMLElement>(
               `[data-message-id="${applied.id}"] button[data-action="applyStatus"]`,
             ),
           { soft: true, label: "案内ボタンの描画" },
@@ -80,14 +82,16 @@ export async function run({ page, check }) {
       page,
       async (tag) => {
         // 直前のチェックが作ったダメージ済みカードを使い回す
-        const card = game.messages.contents.reverse().find((m) => m.system?.damageTotal != null);
+        const card = window.__lastDamageCard();
         if (!card) return { ok: false, detail: "ダメージ済みのカードが無い" };
-        const damage = card.system.damageTotal;
+        const damage = card.system.damageTotal!;
 
-        const world = game.actors.getName(`${tag}_target`);
-        const token = game.scenes.active?.tokens.contents.find((t) => t.actor?.id === world.id);
+        const world = window.__actor(`${tag}_target`, "character");
+        const token = window.__tokenOf(world)!;
         token.object.setTarget(true, { releaseOthers: true });
-        await window.__waitFor(() => game.user.targets.size > 0, { label: "ターゲットの設定" });
+        await window.__waitFor(() => window.__user().targets.size > 0, {
+          label: "ターゲットの設定",
+        });
 
         const max = token.actor.system.resources.hp.max;
         if (damage >= max) {
@@ -98,10 +102,10 @@ export async function run({ page, check }) {
         await token.actor.update({ "system.resources.hp.value": Math.min(damage * 2, max) });
         const before = token.actor.system.resources.hp.value;
 
-        const targets = [...game.user.targets].map((t) => t.actor);
+        const targets = [...window.__user().targets].map((t) => t.actor);
         await game.system.api.applyDamageAndReport(targets, damage);
 
-        const applied = game.messages.contents.at(-1);
+        const applied = window.__messages().at(-1)!;
         const ok =
           applied.content.includes('data-status-id="unconscious"') &&
           !applied.content.includes('data-status-id="cardiacArrest"');
@@ -120,7 +124,7 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const world = game.actors.getName(`${tag}_target`);
+        const world = window.__actor(`${tag}_target`, "character");
         await world.update({ "system.resources.mp.value": 2 });
         await world.update({ "system.resources.mp.value": 0 });
 
@@ -128,15 +132,15 @@ export async function run({ page, check }) {
         // メッセージが現れるまで待つ
         const notice = await window.__waitFor(
           () => {
-            const m = game.messages.contents.at(-1);
-            return m?.type === "damageApplied" && m.system?.resource === "mp" ? m : null;
+            const m = window.__messages().at(-1);
+            return window.__isCard(m, "damageApplied") && m.system.resource === "mp" ? m : null;
           },
           { soft: true, label: "MPの案内メッセージ" },
         );
         if (!notice) {
           return {
             ok: false,
-            detail: `MPの案内が出ていない: type=${game.messages.contents.at(-1)?.type}`,
+            detail: `MPの案内が出ていない: type=${window.__messages().at(-1)?.type}`,
           };
         }
         if (!notice.content.includes('data-status-id="faint"')) {
@@ -145,7 +149,7 @@ export async function run({ page, check }) {
 
         const button = await window.__waitFor(
           () =>
-            document.querySelector(
+            document.querySelector<HTMLElement>(
               `[data-message-id="${notice.id}"] button[data-action="applyStatus"]`,
             ),
           { soft: true, label: "案内ボタンの描画" },
@@ -160,10 +164,10 @@ export async function run({ page, check }) {
 
         // 0のままの再更新では出さない（境界をまたいだときだけ）。
         // 「出ない」ことの確認なので、非同期の作成が届きうる猶予だけ置いて数を見る
-        const count = game.messages.contents.length;
+        const count = window.__messages().length;
         await world.update({ "system.resources.mp.value": 0 });
         await new Promise((resolve) => setTimeout(resolve, 500));
-        if (game.messages.contents.length !== count) {
+        if (window.__messages().length !== count) {
           return { ok: false, detail: "0のままの更新でも案内が出てしまう" };
         }
 
@@ -174,4 +178,4 @@ export async function run({ page, check }) {
       TAG,
     ),
   );
-}
+};
