@@ -82,14 +82,7 @@ export class EmokloreCharacterSheet extends EmokloreActorSheet {
     },
     skills: {
       template: systemPath("templates/actor/skills-tab.hbs"),
-      templates: [
-        "templates/actor/skills.hbs",
-        "templates/actor/partials/skill-row-play.hbs",
-        "templates/actor/partials/skill-row-edit.hbs",
-        "templates/actor/partials/custom-skill-row-edit.hbs",
-        "templates/actor/partials/segments.hbs",
-        "templates/partials/doc-controls.hbs",
-      ].map(systemPath),
+      templates: EmokloreActorSheet.SKILLS_TEMPLATES,
       scrollable: [""],
     },
     biography: {
@@ -97,11 +90,7 @@ export class EmokloreCharacterSheet extends EmokloreActorSheet {
       templates: ["templates/partials/field.hbs"].map(systemPath),
       scrollable: [""],
     },
-    items: {
-      template: systemPath("templates/actor/items.hbs"),
-      templates: ["templates/partials/doc-controls.hbs"].map(systemPath),
-      scrollable: [""],
-    },
+    items: EmokloreActorSheet.ITEMS_TAB_PART,
     effects: {
       template: systemPath("templates/actor/effects.hbs"),
       templates: [
@@ -128,7 +117,6 @@ export class EmokloreCharacterSheet extends EmokloreActorSheet {
     return {
       ...baseContext,
       document: this.actor,
-      tabs: baseContext.tabs ?? {},
       system,
       emotionRows: getEmotionRows(system.emotions, resonantEmotions, emotionAttributes),
       acquiredEmotionRows: getAcquiredEmotionRows(
