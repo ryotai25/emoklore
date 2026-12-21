@@ -1,5 +1,5 @@
 import { type BaseSkillKey, isBaseSkillKey } from "../config/base-skills";
-import type { CharacteristicKey } from "../config/characteristics";
+import { type CharacteristicKey, characteristicChoices } from "../config/characteristics";
 import type { SkillGroupKey } from "../config/skill-groups";
 import { isSkillKey, type SkillKey } from "../config/skills";
 import { calculateArmorTotal } from "../rules/armor";
@@ -306,10 +306,7 @@ export class CharacterLikeDataModel extends EmokloreSystemDataModel {
                   ...(characteristicOptions
                     ? {
                         choices: Object.fromEntries(
-                          characteristicOptions.map((key) => [
-                            key,
-                            `EMOKLORE.Config.characteristics.${key}`,
-                          ]),
+                          characteristicOptions.map((key) => [key, characteristicChoices[key]]),
                         ),
                       }
                     : {}),
