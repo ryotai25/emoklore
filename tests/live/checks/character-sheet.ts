@@ -1,5 +1,4 @@
 // キャラクターシートの描画。全パートが描け、モードが切り替わり、翻訳が解決しているか。
-import type { SkillKey } from "../../../module/config/skills";
 import { TAG } from "../lib/config.ts";
 import { assertInPage, type CheckModule } from "../lib/harness.ts";
 
@@ -151,10 +150,11 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
 
         // 下限は「いちばん長い技能名が1行に収まるか」で決まっている。閲覧モードは
         // 修得済みしか出さないので、全技能をLv.1にして最長のものを画面に出す
+        const skills: Record<string, { level: number }> = actor.system.skills;
         const before = Object.fromEntries(
-          (Object.keys(CONFIG.EMOKLORE.skills) as SkillKey[]).map((key) => [
+          Object.keys(CONFIG.EMOKLORE.skills).map((key) => [
             `system.skills.${key}.level`,
-            actor.system.skills[key].level,
+            skills[key]!.level,
           ]),
         );
         await actor.update(Object.fromEntries(Object.keys(before).map((path) => [path, 1])));

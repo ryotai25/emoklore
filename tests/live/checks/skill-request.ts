@@ -30,10 +30,9 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       const dlg = await window.__waitFor(findDialog, { label: "要求作成ダイアログ" });
 
       // 〈検索〉だけを選ぶ。ベース技能の併記は既定でオンなので〈＊調査〉が足される
-      const form = (dlg.element.querySelector("form") ?? dlg.element) as HTMLFormElement;
-      form.querySelector<HTMLOptionElement>('option[value="skill:search"]')!.selected = true;
-      form.querySelector<HTMLInputElement>('[name="requiredSuccess"]')!.value = "2";
-      form.querySelector<HTMLInputElement>('[name="bonus"]')!.value = "2";
+      dlg.element.querySelector<HTMLOptionElement>('option[value="skill:search"]')!.selected = true;
+      dlg.element.querySelector<HTMLInputElement>('[name="requiredSuccess"]')!.value = "2";
+      dlg.element.querySelector<HTMLInputElement>('[name="bonus"]')!.value = "2";
 
       const before = game.messages.size;
       dlg.element.querySelector<HTMLElement>("button[data-action=ok]")!.click();

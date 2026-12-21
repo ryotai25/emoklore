@@ -53,10 +53,12 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         const s = window.__actor(`${tag}_char`, "character").system;
         const chcKeys = Object.keys(CONFIG.EMOKLORE.characteristics);
         const groupKeys = Object.keys(CONFIG.EMOKLORE.skillGroups);
+        const skills: SavedEntries = s.skills;
+        const baseSkills: SavedEntries = s.baseSkills;
         const bad = [];
 
         for (const [key, config] of Object.entries(CONFIG.EMOKLORE.skills)) {
-          const entry = (s.skills as SavedEntries)[key];
+          const entry = skills[key];
           for (const field of ["level", "characteristic", "mod", "target"] as const) {
             if (entry?.[field] === undefined) bad.push(`skills.${key}.${field}`);
           }
@@ -75,7 +77,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         }
 
         for (const [key, config] of Object.entries(CONFIG.EMOKLORE.baseSkills)) {
-          const entry = (s.baseSkills as SavedEntries)[key];
+          const entry = baseSkills[key];
           for (const field of ["level", "characteristic", "mod", "target"] as const) {
             if (entry?.[field] === undefined) bad.push(`baseSkills.${key}.${field}`);
           }

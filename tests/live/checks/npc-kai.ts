@@ -304,7 +304,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
           // 検証はDL（常にOWNER）で走るので、所有していない状態を作って通す
           if (!asOwner) Object.defineProperty(card, "isOwner", { get: () => false });
           card.system.addListeners(el);
-          if (!asOwner) delete (card as { isOwner?: boolean }).isOwner;
+          if (!asOwner) Reflect.deleteProperty(card, "isOwner");
           return el;
         };
 

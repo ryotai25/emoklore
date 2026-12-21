@@ -224,6 +224,7 @@ declare global {
     __cardAction: (message: ChatMessage | undefined, action: string) => Promise<void>;
     __modeToggle: (sheet: ModeSheet) => HTMLElement;
     __setMode: (sheet: ModeSheet, mode: string) => Promise<void>;
+    __input: (root: ParentNode, name: string) => HTMLInputElement;
     __findUnresolvedKeys: (root: ParentNode) => string[];
     __waitFor: {
       <T>(fn: () => T, options: WaitOptions & { soft: true }): Promise<Settled<T> | undefined>;
@@ -247,6 +248,8 @@ declare global {
  * `__actor` と `__card` は、名前・idと種別から型の付いたドキュメントを引く。種別が
  * 違えば投げるので、型の主張は実体を確かめたうえのものになる。`__messages` `__user`
  * `__tokenOf` `__controlled` は、本体の型に出ないメンバーを補って返すだけの入口。
+ *
+ * `__input` は name からダイアログの入力欄を引く。無ければ名前を添えて投げる。
  *
  * `__cardAction` はチャットカードのボタンを、DOMを介さずに押す。ハンドラの実体は
  * バンドルの中なので、カードが公開している `ACTIONS`（モジュール向けの拡張点）から引く。
@@ -335,6 +338,12 @@ export const installPageHelpers = (page: Page) =>
         .__messages()
         .filter((m) => window.__isCard(m, "weapon") || window.__isCard(m, "kaiAttack"))
         .findLast((m) => m.system.damageTotal !== null);
+
+    window.__input = (root, name) => {
+      const el = root.querySelector(`[name="${name}"]`);
+      if (!(el instanceof HTMLInputElement)) throw new Error(`入力欄が無い: ${name}`);
+      return el;
+    };
 
     window.__user = () => game.user as GameUser;
 
