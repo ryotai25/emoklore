@@ -1,13 +1,11 @@
 import type { CardActions } from "../../utils/chat-card";
+import type { StoredSkillRef } from "../../utils/skill-ref";
 import { type CardIdentity, ChatCardModel } from "./card-model";
 
 const { ArrayField, NumberField, SchemaField, StringField } = foundry.data.fields;
 
-/** 要求された技能1つぶん。`kind` は判定の経路、`key` は技能キー */
-export type RequestedSkill = {
-  kind: "skill" | "base";
-  key: string;
-};
+/** 要求された技能1つぶん */
+export type RequestedSkill = StoredSkillRef;
 
 /** カードに焼き込む要求の内容。スキーマと同じ形 */
 export type SkillRequestState = {

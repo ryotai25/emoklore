@@ -1,7 +1,7 @@
-import { type BaseSkillKey, isBaseSkillKey } from "../config/base-skills";
+import type { BaseSkillKey } from "../config/base-skills";
 import { type CharacteristicKey, characteristicChoices } from "../config/characteristics";
 import type { SkillGroupKey } from "../config/skill-groups";
-import { isSkillKey, type SkillKey } from "../config/skills";
+import type { SkillKey } from "../config/skills";
 import { calculateArmorTotal } from "../rules/armor";
 import { resolveCustomSkill } from "../rules/custom-skill";
 import {
@@ -24,6 +24,7 @@ import type { SkillRollParams } from "../rules/skill-roll";
 import { type ModifierSet, NO_MODIFIER } from "../rules/types";
 import { isActorDocument, isItemDocument } from "../utils/documents";
 import { typedEntries } from "../utils/object";
+import type { TableSkillRef } from "../utils/skill-ref";
 import type { ArmorDataModel, SkillDataModel } from "./item-models";
 import { EmokloreSystemDataModel } from "./system-model";
 
@@ -38,21 +39,9 @@ const { NumberField, SchemaField, StringField, TypedObjectField } = foundry.data
  * 種別とキーが必ず対応するようにする。
  */
 export type SkillRef =
-  | { kind: "skill"; key: SkillKey }
-  | { kind: "base"; key: BaseSkillKey }
+  | TableSkillRef
   /** カスタム技能。表ではなく所持アイテムに居るので、キーではなくアイテムのidで指す */
   | { kind: "custom"; id: string };
-
-/**
- * 外から来た文字列を SkillRef に変える。キーとして通らなければ null。
- *
- * 種別が実行時にしか決まらない呼び出し側（武器カードなど）が使う。
- * どちらの表を見るか静的に分かっているなら、型述語を直に使えばよい。
- */
-export const resolveSkillRef = (key: string, { base }: { base: boolean }): SkillRef | null => {
-  if (base) return isBaseSkillKey(key) ? { kind: "base", key } : null;
-  return isSkillKey(key) ? { kind: "skill", key } : null;
-};
 
 /**
  * カスタム技能1件ぶんのミラー。

@@ -9,10 +9,7 @@
 import { createResonanceOutcomeMessage } from "../chat/resonance-outcome";
 import { createResonanceRequestMessage } from "../chat/resonance-request";
 import { createSkillRequestMessage } from "../chat/skill-request";
-import { isBaseSkillKey } from "../config/base-skills";
-import { isSkillKey } from "../config/skills";
 import type { CharacterDataModel } from "../data/character";
-import type { SkillRef } from "../data/character-like";
 import type {
   ResonanceRequestModel,
   ResonanceRequestState,
@@ -30,6 +27,7 @@ import {
 } from "../rules/resonance-roll";
 import { getSetting } from "../settings";
 import { matchEmotion } from "../utils/emotion";
+import { resolveSkillRef } from "../utils/skill-ref";
 import { resolveActingActor, resolveActingActors } from "../utils/targets";
 import { promptResonanceRequest } from "./dialogs/resonance-request-dialog";
 import { promptResonanceRoll } from "./dialogs/resonance-roll-dialog";
@@ -42,7 +40,9 @@ import { promptSkillRequest } from "./dialogs/skill-request-dialog";
  * それぞれの判定メッセージとして出る。
  */
 export async function rollRequested(this: SkillRequestModel, target: HTMLElement): Promise<void> {
-  const ref = toSkillRef(target.dataset.kind, target.dataset.key);
+  // カスタム技能はアクター固有なので要求には入らない
+  const { kind, key } = target.dataset;
+  const ref = resolveSkillRef({ kind, key });
   if (!ref) return;
 
   const actor = resolveActingActor();
@@ -71,20 +71,6 @@ export async function requestSkillCheck(): Promise<void> {
   if (!input) return;
 
   await createSkillRequestMessage(input);
-}
-
-/**
- * ボタンの dataset から判定の参照を組み立てる。
- *
- * dataset もカードの保存データも外から来た文字列なので、キーとして名乗る前に確かめる。
- * カスタム技能はアクター固有なので要求には入らない。
- */
-function toSkillRef(kind: string | undefined, key: string | undefined): SkillRef | null {
-  if (!key) return null;
-  if (kind === "base") return isBaseSkillKey(key) ? { kind: "base", key } : null;
-  if (kind === "skill") return isSkillKey(key) ? { kind: "skill", key } : null;
-
-  return null;
 }
 
 /**
