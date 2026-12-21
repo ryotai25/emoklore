@@ -267,11 +267,16 @@ export const installPageHelpers = (page: Page) =>
       return notify(message, type, options);
     };
 
-    /** 通知で説明のつかないエラーだけを返す。これが空でないなら本当に何かが壊れている */
-    window.__unexpectedErrors = () =>
-      window.__errs.filter(
-        (e) => !window.__notes.some((n) => n.message && e.includes(n.message.trim())),
-      );
+    /**
+     * 通知で説明のつかないエラーだけを返す。これが空でないなら本当に何かが壊れている。
+     *
+     * 中身の無い通知は何も説明しない。空文字はどのエラーにも含まれるので、除いておかないと
+     * 空白だけの通知が1件出ただけで全部のエラーが説明のつくものになる
+     */
+    window.__unexpectedErrors = () => {
+      const explained = window.__notes.map((n) => n.message.trim()).filter((text) => text !== "");
+      return window.__errs.filter((e) => !explained.some((text) => e.includes(text)));
+    };
 
     /** 意図して出させた通知に印を付ける。総合チェックはこれを見逃す */
     window.__expectNotesSince = (from) => {
