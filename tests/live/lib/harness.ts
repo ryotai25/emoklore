@@ -262,6 +262,12 @@ declare global {
     ) => Promise<T>;
     __input: (root: ParentNode, name: string) => HTMLInputElement;
     __findUnresolvedKeys: (root: ParentNode) => string[];
+    /** 閲覧・編集の両モードを描かせて、未解決の翻訳キーを拾う。編集モードで終わる */
+    __leakedKeys: (sheet: ModeSheet) => Promise<string[]>;
+    /** 効果タブを開き、編集モードに出る区分と、閲覧モードに残った空の区分の数を返す */
+    __effectSections: (
+      sheet: ModeSheet,
+    ) => Promise<{ sections: (string | undefined)[]; emptyInPlay: number }>;
     __waitFor: {
       <T>(fn: () => T, options: WaitOptions & { soft: true }): Promise<Settled<T> | undefined>;
       <T>(fn: () => T, options?: WaitOptions): Promise<Settled<T>>;
@@ -624,6 +630,30 @@ export const installPageHelpers = (page: Page) =>
         }
       }
       return [...found];
+    };
+
+    window.__leakedKeys = async (sheet) => {
+      const leaked = new Set<string>();
+      for (const mode of ["play", "edit"] as const) {
+        await window.__setMode(sheet, mode);
+        for (const key of window.__findUnresolvedKeys(sheet.element)) leaked.add(key);
+      }
+      return [...leaked];
+    };
+
+    // 区分の帯は、編集モードでは3つとも出す（作成の ＋ を置く場所）。閲覧モードでは
+    // 中身のある区分だけを出すので、空の帯が残っていないことを見る
+    window.__effectSections = async (sheet) => {
+      const sections = () => [
+        ...sheet.element.querySelectorAll<HTMLElement>("section.tab.effects [data-effect-type]"),
+      ];
+      await window.__setMode(sheet, "edit");
+      sheet.changeTab("effects", "primary");
+      const inEdit = sections().map((el) => el.dataset.effectType);
+      await window.__setMode(sheet, "play");
+      sheet.changeTab("effects", "primary");
+      const empty = sections().filter((el) => !el.querySelector(".em-data-table__row"));
+      return { sections: inEdit, emptyInPlay: empty.length };
     };
 
     window.__waitFor = async (
