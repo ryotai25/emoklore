@@ -311,8 +311,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         kai.sheet.element.querySelector<HTMLElement>("[data-action=requestResonance]")!.click();
 
         const dlg = await window.__waitFor(findDialog, { label: "要求作成ダイアログ" });
-        const form = (dlg.element.querySelector("form") ?? dlg.element) as HTMLFormElement;
-        (form.elements.namedItem("intensity") as HTMLInputElement).value = "9";
+        window.__input(dlg.element, "intensity").value = "9";
 
         let before = game.messages.size;
         dlg.element.querySelector<HTMLElement>("button[data-action=ok]")!.click();

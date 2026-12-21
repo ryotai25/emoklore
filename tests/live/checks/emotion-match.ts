@@ -41,8 +41,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         picker.element.querySelector<HTMLElement>("button[type=submit]")!.click();
         await window.__waitFor(() => !findApp("EmotionPicker"), { label: "ピッカーが閉じる" });
 
-        const form = (dlg.element.querySelector("form") ?? dlg.element) as HTMLFormElement;
-        const value = (form.elements.namedItem("emotions") as HTMLInputElement).value;
+        const value = window.__input(dlg.element, "emotions").value;
         // 表示は本体と同じタグ。長い名前が並んでも折り返せる形になっている
         const tags = [...dlg.element.querySelectorAll(".em-emotion-field .tag")].map((t) =>
           t.querySelector("span")!.textContent.trim(),
@@ -52,12 +51,9 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         dlg.element
           .querySelector<HTMLElement>(".em-emotion-field .tag[data-key=regret] .remove")!
           .click();
-        await window.__waitFor(
-          () => (form.elements.namedItem("emotions") as HTMLInputElement).value === "hope",
-          {
-            label: "タグの削除",
-          },
-        );
+        await window.__waitFor(() => window.__input(dlg.element, "emotions").value === "hope", {
+          label: "タグの削除",
+        });
         const afterRemove = [...dlg.element.querySelectorAll(".em-emotion-field .tag")].length;
 
         await dlg.close();
@@ -86,10 +82,10 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
           actor.sheet.element.querySelector<HTMLElement>("[data-roll-type=resonance]")!.click();
           const dlg = await window.__waitFor(findDialog, { label: "共鳴判定のダイアログ" });
 
-          const form = (dlg.element.querySelector("form") ?? dlg.element) as HTMLFormElement;
-          (form.elements.namedItem("intensity") as HTMLInputElement).value = "5";
-          (form.elements.namedItem("emotions") as HTMLInputElement).value = emotions;
-          form.querySelector<HTMLInputElement>(`[name=choice][value=${choice}]`)!.checked = true;
+          window.__input(dlg.element, "intensity").value = "5";
+          window.__input(dlg.element, "emotions").value = emotions;
+          dlg.element.querySelector<HTMLInputElement>(`[name=choice][value=${choice}]`)!.checked =
+            true;
 
           const before = game.messages.size;
           dlg.element.querySelector<HTMLElement>("button[data-action=ok]")!.click();
@@ -110,7 +106,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
 
         // 完全一致は3種の枠と追加取得のどれでも成立し、ダイス数が2倍になる。
         // ルーツ属性一致（孤独＝傷）は+1、どの属性とも重ならない所有（欲望）は素通し
-        const results = {
+        const results: Record<string, string> = {
           裏: await rollWith("anger", "auto"),
           追加取得: await rollWith("fear", "auto"),
           ルーツ属性: await rollWith("loneliness", "auto"),
@@ -120,16 +116,14 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         };
         await actor.update({ "system.emotions.acquired": [] });
 
-        const expected = {
+        const expected: Record<string, string> = {
           裏: "6DM≦5",
           追加取得: "6DM≦5",
           ルーツ属性: "4DM≦5",
           一致なし: "3DM≦5",
           複数指定: "6DM≦5",
         };
-        const wrong = (Object.keys(expected) as (keyof typeof expected)[]).filter(
-          (k) => results[k] !== expected[k],
-        );
+        const wrong = Object.keys(expected).filter((k) => results[k] !== expected[k]);
 
         return {
           ok: wrong.length === 0,
@@ -156,10 +150,10 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         const dlg = await window.__waitFor(findDialog, { label: "共鳴判定のダイアログ" });
 
         // 自動なら一致なしになる感情を指定しつつ、完全一致を手で選ぶ
-        const form = (dlg.element.querySelector("form") ?? dlg.element) as HTMLFormElement;
-        (form.elements.namedItem("intensity") as HTMLInputElement).value = "5";
-        (form.elements.namedItem("emotions") as HTMLInputElement).value = "possession";
-        form.querySelector<HTMLInputElement>("[name=choice][value=completely]")!.checked = true;
+        window.__input(dlg.element, "intensity").value = "5";
+        window.__input(dlg.element, "emotions").value = "possession";
+        dlg.element.querySelector<HTMLInputElement>("[name=choice][value=completely]")!.checked =
+          true;
 
         const before = game.messages.size;
         dlg.element.querySelector<HTMLElement>("button[data-action=ok]")!.click();

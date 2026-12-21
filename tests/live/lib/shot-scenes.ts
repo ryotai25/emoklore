@@ -114,10 +114,11 @@ const skillRequest = (page: Page) =>
 
     // ベース技能の併記は既定でオン。〈観察眼〉を選ぶと〈＊知覚〉が足され、
     // 印つきの並びが1枚に収まる（#82 の判断に要る）
-    const form = (dialog.element.querySelector("form") ?? dialog.element) as HTMLFormElement;
-    form.querySelector<HTMLOptionElement>('option[value="skill:keenObservation"]')!.selected = true;
-    form.querySelector<HTMLInputElement>('[name="requiredSuccess"]')!.value = "2";
-    form.querySelector<HTMLInputElement>('[name="bonus"]')!.value = "1";
+    dialog.element.querySelector<HTMLOptionElement>(
+      'option[value="skill:keenObservation"]',
+    )!.selected = true;
+    dialog.element.querySelector<HTMLInputElement>('[name="requiredSuccess"]')!.value = "2";
+    dialog.element.querySelector<HTMLInputElement>('[name="bonus"]')!.value = "1";
 
     const before = game.messages.size;
     dialog.element.querySelector<HTMLElement>("button[data-action=ok]")!.click();
@@ -161,8 +162,7 @@ const resonanceChain = (page: Page) =>
       kai.sheet.element.querySelector<HTMLElement>("[data-action=requestResonance]")!.click();
 
       const dialog = await window.__waitFor(findDialog, { label: "要求作成ダイアログ" });
-      const form = (dialog.element.querySelector("form") ?? dialog.element) as HTMLFormElement;
-      (form.elements.namedItem("intensity") as HTMLInputElement).value = "9";
+      window.__input(dialog.element, "intensity").value = "9";
 
       let before = game.messages.size;
       dialog.element.querySelector<HTMLElement>("button[data-action=ok]")!.click();

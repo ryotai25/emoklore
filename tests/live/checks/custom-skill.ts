@@ -3,7 +3,6 @@
 // ここは「保存はItem、判定に効く値はアクターのミラー」という二段構えなので、
 // どちらか片方だけ見ても意味がない。作る・振る・レベルを変える・消す のそれぞれで
 // 両側が噛み合っていることを確かめる。
-import type { CharacteristicKey } from "../../../module/config/characteristics";
 import { TAG } from "../lib/config.ts";
 import { assertInPage, type CheckModule } from "../lib/harness.ts";
 
@@ -188,10 +187,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         if (!select) throw new Error("参照能力値の選択欄が出ていない（2件以上のはず）");
 
         const before = window.__item(actor, item.id, "skill").system.characteristic;
-        // 選択肢は CONFIG.EMOKLORE.characteristics から作られる
-        const next = [...select.options]
-          .map((o) => o.value as CharacteristicKey)
-          .find((v) => v !== before)!;
+        const next = [...select.options].map((o) => o.value).find((v) => v !== before)!;
 
         // 本体のフォームの change を _onChangeForm で拾う経路。actions（クリック）には載らない
         select.value = next;
@@ -204,7 +200,8 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         );
 
         const entry = actor.system.customSkills[item.id]!;
-        const expected = entry.level + actor.system.characteristics[next].value;
+        const characteristics: Record<string, { value: number }> = actor.system.characteristics;
+        const expected = entry.level + characteristics[next]!.value;
         await window.__setMode(sheet, "play");
 
         const ok = entry.characteristic === next && entry.target === expected;
