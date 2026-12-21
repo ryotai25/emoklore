@@ -3,7 +3,14 @@
 import type { KaiAttackCardModel } from "../../../module/data/messages/kai-attack-card";
 import type { WeaponCardModel } from "../../../module/data/messages/weapon-card";
 import { TAG } from "../lib/config.ts";
-import { assertInPage, type CardOf, type CheckModule, DICE, pinDice } from "../lib/harness.ts";
+import {
+  type ActorOf,
+  assertInPage,
+  type CardOf,
+  type CheckModule,
+  DICE,
+  pinDice,
+} from "../lib/harness.ts";
 
 export const title = "NPC・怪異";
 
@@ -391,6 +398,89 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         // 10 - 装甲5 = 5 だけ減る
         const ok = change.before === before && change.after === before - 5;
         return { ok, detail: `HP ${change.before} → ${change.after}（10 - 装甲5）` };
+      },
+      TAG,
+    ),
+  );
+
+  await check("怪異1体への「軽減して適用」では、防御判定を理由つきで押せなくする", () =>
+    assertInPage(
+      page,
+      async (tag) => {
+        const kai = window.__actor(`${tag}_kai`, "kai");
+        const target = window.__actor(`${tag}_target`, "character");
+        const scene = game.scenes.active!;
+        const [created] = await scene.createEmbeddedDocuments("Token", [
+          { name: kai.name, actorId: kai.id, x: 300, y: 300 },
+        ]);
+        const card = window.__lastDamageCard();
+        if (!created || !card) return { ok: false, detail: "トークンかダメージ済みのカードが無い" };
+
+        // 1体だけをターゲットにして開き、防御判定を押したときの様子を集めて閉じる
+        const probe = async (actor: ActorOf<"kai"> | ActorOf<"character">) => {
+          const token = window.__tokenOf(actor)!;
+          await window.__waitFor(() => token.object, { label: "トークンの配置" });
+          token.object.setTarget(true, { releaseOthers: true });
+          await window.__waitFor(() => window.__user().targets.size === 1, {
+            label: "ターゲットの設定",
+          });
+
+          const done = window.__cardAction(card, "applyDamageWithReduction");
+          const dialog = await window.__waitFor(
+            () =>
+              [...foundry.applications.instances.values()].find(
+                (x) => x.rendered && x.element.querySelector("[data-action=rollDefense]"),
+              ),
+            { label: "軽減のダイアログ" },
+          );
+          const button = dialog.element.querySelector<HTMLElement>("[data-action=rollDefense]")!;
+          const enabled = !button.matches(":disabled");
+          const hints = [...dialog.element.querySelectorAll("fieldset .hint")].map((hint) =>
+            hint.textContent.trim(),
+          );
+
+          const errors = window.__errs.length;
+          const messages = game.messages.size;
+          button.click();
+          // 押せないときは「何も起きないこと」を見るので、条件では待てない
+          if (enabled) {
+            await window.__waitFor(
+              () => game.messages.size > messages || window.__errs.length > errors,
+              { soft: true, label: "防御判定" },
+            );
+          } else {
+            await new Promise((r) => setTimeout(r, 300));
+          }
+          const rolled = game.messages.size > messages;
+          const error = window.__errs[errors];
+
+          await dialog.close();
+          await done;
+          return { enabled, hints, rolled, error };
+        };
+
+        try {
+          const onKai = await probe(kai);
+          const onCharacter = await probe(target);
+
+          const reason = game.i18n.localize("EMOKLORE.ApplyDamage.NoSkillRollHint");
+          const noArmor = game.i18n.localize("EMOKLORE.ApplyDamage.ArmorNone");
+          const ok =
+            !onKai.enabled &&
+            !onKai.rolled &&
+            onKai.error === undefined &&
+            onKai.hints[0] === reason &&
+            onKai.hints[1] === noArmor &&
+            onCharacter.enabled &&
+            onCharacter.rolled &&
+            onCharacter.error === undefined;
+          return {
+            ok,
+            detail: `怪異: 押せる=${onKai.enabled} 例外=${onKai.error ?? "なし"} 説明=${onKai.hints.join(" / ")} ／ 共鳴者: 押せる=${onCharacter.enabled} 判定=${onCharacter.rolled}`,
+          };
+        } finally {
+          await scene.deleteEmbeddedDocuments("Token", [created.id!]);
+        }
       },
       TAG,
     ),

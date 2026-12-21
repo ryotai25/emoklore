@@ -488,6 +488,7 @@
       "RollAndFill": "Roll and Fill",
       "DefenseHint": "Rolls with the target character and fills the reduction with the successes.",
       "MultiTargetHint": "The defense roll is unavailable with multiple targets. Enter the reduction directly, or apply to one target at a time.",
+      "NoSkillRollHint": "This target has no skill rolls, so the defense roll is unavailable. Enter the reduction directly.",
       "Armor": "Armor",
       "ArmorHint": "All equipped armor counts toward the reduction by default. Uncheck pieces that should not apply, such as for hit location.",
       "ArmorNone": "No equipped armor.",
