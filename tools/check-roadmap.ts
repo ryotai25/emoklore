@@ -7,12 +7,12 @@
 // pre-commit をネットワークに依存させない。CIでは GITHUB_TOKEN（issues: read）を
 // 渡してレート制限を避ける
 import { readFileSync } from "node:fs";
-import { fetchIssueStates } from "./issue-state.mjs";
+import { fetchIssueStates } from "./issue-state.ts";
 
 const DOC = "docs/roadmap.md";
 
 // 対象は箇条書きの行だけ。本文の段落でIssueに触れるのは履歴・経緯の説明なので見ない
-const items = [];
+const items: { line: number; text: string; number: number; checked: boolean }[] = [];
 readFileSync(DOC, "utf-8")
   .split("\n")
   .forEach((line, index) => {
@@ -38,7 +38,7 @@ if (unreachable.length > 0) {
   );
 }
 
-const problems = [];
+const problems: string[] = [];
 for (const { line, text, number, checked } of items) {
   const state = states.get(number);
   if (state === "closed" && !checked) {

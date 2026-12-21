@@ -4,15 +4,16 @@
 // ことをここが機械で見る
 import { readFileSync } from "node:fs";
 
-const scripts = Object.keys(JSON.parse(readFileSync("package.json", "utf-8")).scripts).filter(
-  (name) => name.startsWith("check:"),
+const manifest: { scripts: Record<string, string> } = JSON.parse(
+  readFileSync("package.json", "utf-8"),
 );
-const WIRED = [
+const scripts = Object.keys(manifest.scripts).filter((name) => name.startsWith("check:"));
+const WIRED: [file: string, source: string][] = [
   ["lefthook.yml", readFileSync("lefthook.yml", "utf-8")],
   [".github/workflows/ci.yml", readFileSync(".github/workflows/ci.yml", "utf-8")],
 ];
 
-const problems = [];
+const problems: string[] = [];
 for (const name of scripts) {
   // 前方一致の別名（check:lang と check:lang-xxx など）を同一視しないよう、
   // 名前の直後がスクリプト名の続きでないことまで見る

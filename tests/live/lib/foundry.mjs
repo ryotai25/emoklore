@@ -9,7 +9,7 @@ import {
   ensureWorld,
   findCompose,
   zipPath,
-} from "../../../tools/foundry-compose.mjs";
+} from "../../../tools/foundry-compose.ts";
 import { DEV_DATA, FOUNDRY_APP, ORIGIN, PORT, USER, WORLD } from "./config.mjs";
 
 /**

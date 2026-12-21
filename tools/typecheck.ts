@@ -17,12 +17,12 @@ if (tsc.error) {
 // どちらも拾わないと、後者が握り潰されて終了コードごと失われる
 const output = `${tsc.stdout ?? ""}${tsc.stderr ?? ""}`;
 const lines = output.split("\n");
-const isDiagnosticHead = (line) =>
+const isDiagnosticHead = (line: string) =>
   /^(\S.*\(\d+,\d+\)|error TS\d+)/.test(line) && /error TS\d+:/.test(line);
 let keep = false;
 let headCount = 0;
 let errorCount = 0;
-const kept = [];
+const kept: string[] = [];
 for (const line of lines) {
   if (isDiagnosticHead(line)) {
     headCount += 1;

@@ -11,9 +11,10 @@ import { readFileSync } from "node:fs";
 
 const PACKAGE_JSON = "package.json";
 
-const declared = JSON.parse(readFileSync(PACKAGE_JSON, "utf-8")).devDependencies?.[
-  "@biomejs/biome"
-];
+const manifest: { devDependencies?: Record<string, string> } = JSON.parse(
+  readFileSync(PACKAGE_JSON, "utf-8"),
+);
+const declared = manifest.devDependencies?.["@biomejs/biome"];
 
 if (declared === undefined) {
   console.error(`${PACKAGE_JSON}: devDependencies に @biomejs/biome が無い`);

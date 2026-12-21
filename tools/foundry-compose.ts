@@ -1,10 +1,10 @@
 // compose.yaml のFoundry本体を扱う道具。`npm run foundry:up` などの入口と、
-// 実機検証（tests/live/lib/foundry.mjs）の両方から使う。
+// 実機検証（tests/live/lib/foundry.ts）の両方から使う。
 //
-//   node tools/foundry-compose.mjs up      ワールドを用意して起動する
-//   node tools/foundry-compose.mjs down    止める
-//   node tools/foundry-compose.mjs types   zipから client/ と common/ を foundry/ に展開する
-import { spawnSync } from "node:child_process";
+//   node tools/foundry-compose.ts up      ワールドを用意して起動する
+//   node tools/foundry-compose.ts down    止める
+//   node tools/foundry-compose.ts types   zipから client/ と common/ を foundry/ に展開する
+import { type SpawnSyncOptions, spawnSync } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -15,10 +15,15 @@ const ROOT = fileURLToPath(new URL("..", import.meta.url));
 /** compose.yaml がマウントするdataPath。検証専用で、git管理外 */
 export const COMPOSE_DATA = join(ROOT, ".foundry/data");
 
-const run = (cmd, args, options = {}) =>
+type RunOptions = Pick<SpawnSyncOptions, "env" | "stdio">;
+
+const run = (cmd: string, args: string[], options: RunOptions = {}) =>
   spawnSync(cmd, args, { cwd: ROOT, encoding: "utf-8", ...options });
 
-let composeCommand;
+type ComposeCommand = [cmd: string, ...args: string[]];
+
+/** 調べた結果。未調査なら undefined、使えるものが無ければ null */
+let composeCommand: ComposeCommand | null | undefined;
 /**
  * `docker compose`（プラグイン）と `docker-compose`（単体）のうち、使えるほうを返す。
  *
@@ -33,7 +38,7 @@ export const findCompose = () => {
   return composeCommand;
 };
 
-export const compose = (args, options = {}) => {
+export const compose = (args: string[], options: RunOptions = {}) => {
   const command = findCompose();
   if (!command) throw new Error("docker compose が見つからない");
   return run(command[0], [...command.slice(1), ...args], options);
@@ -63,7 +68,7 @@ export const zipPath = () => {
  * `compatibility.verified` を世代（"14"）で書くのが要点。ビルド単位（"14.370"）で書くと、
  * 本体を上げるたびに `World#canAutoLaunch` が偽になり、FOUNDRY_WORLD を指定しても開かない。
  */
-export const ensureWorld = (world) => {
+export const ensureWorld = (world: string) => {
   const dir = join(COMPOSE_DATA, "Data/worlds", world);
   const file = join(dir, "world.json");
   if (existsSync(file)) return false;
@@ -90,6 +95,10 @@ export const ensureWorld = (world) => {
 /** dist/ が無いままマウントすると、Dockerが空のディレクトリを作ってシステムが見つからなくなる */
 export const distBuilt = () => existsSync(join(ROOT, "dist/system.json"));
 
+/** ファイルが無いことによる失敗か */
+const isMissing = (error: unknown) =>
+  error instanceof Error && "code" in error && error.code === "ENOENT";
+
 const extractTypes = () => {
   const zip = zipPath();
   if (!existsSync(zip)) {
@@ -104,7 +113,7 @@ const extractTypes = () => {
     try {
       if (lstatSync(path).isSymbolicLink()) unlinkSync(path);
     } catch (error) {
-      if (error.code !== "ENOENT") throw error;
+      if (!isMissing(error)) throw error;
     }
   }
   const unzip = run("unzip", ["-q", "-o", zip, "client/*", "common/*", "-d", "foundry"], {
@@ -125,19 +134,17 @@ const main = () => {
       const world = process.env.FVTT_WORLD ?? "emoklore-test";
       if (ensureWorld(world)) console.log(`ワールド ${world} を作った`);
       const result = compose(["up", "-d"], { stdio: "inherit" });
-      process.exit(result.status ?? 1);
-      break;
+      return process.exit(result.status ?? 1);
     }
     case "down": {
       const result = compose(["down"], { stdio: "inherit" });
-      process.exit(result.status ?? 1);
-      break;
+      return process.exit(result.status ?? 1);
     }
     case "types":
       extractTypes();
       break;
     default:
-      console.error("使い方: node tools/foundry-compose.mjs <up|down|types>");
+      console.error("使い方: node tools/foundry-compose.ts <up|down|types>");
       process.exit(1);
   }
 };

@@ -14,13 +14,15 @@ import { readFileSync } from "node:fs";
 
 const REPO = "https://github.com/ryotai-trpg/emoklore";
 
-const system = JSON.parse(readFileSync("system.json", "utf-8"));
+const system: { version: string; manifest: string; download: string } = JSON.parse(
+  readFileSync("system.json", "utf-8"),
+);
 const { version, manifest, download } = system;
 
 const expectedManifest = `${REPO}/releases/latest/download/system.json`;
 const expectedDownload = `${REPO}/releases/download/${version}/dist.zip`;
 
-const problems = [];
+const problems: string[] = [];
 
 if (manifest !== expectedManifest) {
   problems.push(`manifest が規約と違う\n      期待: ${expectedManifest}\n      実際: ${manifest}`);

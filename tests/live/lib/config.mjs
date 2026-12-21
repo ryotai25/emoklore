@@ -13,7 +13,7 @@
 //   CHROME_BIN / CDP_PORT … lib/cdp.mjs 参照
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { COMPOSE_DATA } from "../../../tools/foundry-compose.mjs";
+import { COMPOSE_DATA } from "../../../tools/foundry-compose.ts";
 
 /**
  * リポジトリルートの `.env` を読む（無ければ何もしない）。雛形は `.env.example`。

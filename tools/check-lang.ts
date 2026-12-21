@@ -16,14 +16,17 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const flatten = (obj, prefix = "") =>
+/** lang/*.json の木。葉は訳文 */
+type LangTree = { [key: string]: string | LangTree };
+
+const flatten = (obj: LangTree, prefix = ""): [key: string, value: string][] =>
   Object.entries(obj).flatMap(([key, value]) => {
     const path = prefix ? `${prefix}.${key}` : key;
     return value !== null && typeof value === "object" ? flatten(value, path) : [[path, value]];
   });
 
-const jaRaw = JSON.parse(readFileSync("lang/ja.json", "utf-8"));
-const enRaw = JSON.parse(readFileSync("lang/en.json", "utf-8"));
+const jaRaw: LangTree = JSON.parse(readFileSync("lang/ja.json", "utf-8"));
+const enRaw: LangTree = JSON.parse(readFileSync("lang/en.json", "utf-8"));
 const jaEntries = flatten(jaRaw);
 const enEntries = flatten(enRaw);
 const jaKeys = jaEntries.map(([key]) => key);
@@ -41,7 +44,7 @@ const misordered =
 
 // プレースホルダが片方だけに書かれていると、展開されずに `{name}` と画面に出るか、
 // 渡した値がどこにも出ない。翻訳のときに落としやすいので機械で見る
-const placeholders = (value) =>
+const placeholders = (value: string | undefined) =>
   [...String(value).matchAll(/\{([^}]+)\}/g)].map((match) => match[1]).sort();
 const mismatched =
   missing.length + extra.length === 0
@@ -55,8 +58,8 @@ const mismatched =
 // キーの形。ドットを含むキーは本体は読めるが木として辿れず、EMOKLORE 直下の
 // 裸のリーフは名前空間と同じ列に文字列が並んでどちらなのか読めない。
 // flatten はドットで繋ぐので区別が消える — ここだけ木のまま見る
-const dotted = [];
-const walkKeys = (lang, node, path) => {
+const dotted: string[] = [];
+const walkKeys = (lang: string, node: LangTree, path: string) => {
   for (const [key, value] of Object.entries(node)) {
     const joined = path ? `${path}.${key}` : key;
     if (key.includes(".")) dotted.push(`[${lang}] ${joined}`);
@@ -66,11 +69,11 @@ const walkKeys = (lang, node, path) => {
 walkKeys("ja", jaRaw, "");
 walkKeys("en", enRaw, "");
 
-const bareLeaves = [];
+const bareLeaves: string[] = [];
 for (const [lang, raw] of [
   ["ja", jaRaw],
   ["en", enRaw],
-]) {
+] as const) {
   for (const [key, value] of Object.entries(raw.EMOKLORE ?? {})) {
     if (value === null || typeof value !== "object") bareLeaves.push(`[${lang}] EMOKLORE.${key}`);
   }
@@ -92,11 +95,11 @@ const BANNED = [
   { pattern: /♾/, label: "絵文字の無限記号（∞ U+221E を使う）" },
 ];
 
-const banned = [];
+const banned: { lang: string; key: string; label: string; value: string }[] = [];
 for (const [lang, entries] of [
   ["ja", jaEntries],
   ["en", enEntries],
-]) {
+] as const) {
   for (const [key, value] of entries) {
     for (const { pattern, label } of BANNED) {
       if (pattern.test(String(value))) banned.push({ lang, key, label, value });
@@ -117,7 +120,7 @@ for (const [lang, entries] of [
 const baseSkillLabels = jaEntries
   .filter(([key]) => key.startsWith("EMOKLORE.Config.baseSkills."))
   .map(([, value]) => String(value));
-const unmarked = [];
+const unmarked: { key: string; label: string; value: string }[] = [];
 for (const [key, value] of jaEntries) {
   for (const label of baseSkillLabels) {
     if (String(value).includes(`〈${label}〉`)) unmarked.push({ key, label, value });
@@ -141,8 +144,8 @@ const unterminated = jaEntries.filter(([, value]) => {
  * **変数越しに渡しているキーは見えない**（`ui.notifications.error(validation.error)` の形）。
  * 静的に辿るなら値の追跡が要るので、そこは人が揃える。
  */
-const notificationKeys = new Set();
-const listTs = (dir) =>
+const notificationKeys = new Set<string>();
+const listTs = (dir: string) =>
   readdirSync(dir, { recursive: true })
     .map(String)
     .filter((file) => file.endsWith(".ts"))
@@ -152,7 +155,7 @@ for (const file of listTs("module")) {
   for (const [, key] of source.matchAll(
     /ui\.notifications\??\.\w+\(\s*"((?:EMOKLORE|SETTINGS)[\w.]+)"/g,
   )) {
-    notificationKeys.add(key);
+    if (key !== undefined) notificationKeys.add(key);
   }
 }
 
@@ -207,7 +210,7 @@ if (misordered.length > 0) {
   console.error(`en.json のキーの並びが ja.json と違う: ${misordered.length}件`);
   // 先頭のずれだけ出す。1つ動かせば以降は連鎖して直ることが多い
   console.error(
-    `  - 最初のずれ: ja=${misordered[0]} / en=${enKeys[jaKeys.indexOf(misordered[0])]}`,
+    `  - 最初のずれ: ja=${misordered[0]} / en=${enKeys[jaKeys.indexOf(misordered[0]!)]}`,
   );
 }
 if (mismatched.length > 0) {
