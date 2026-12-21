@@ -43,13 +43,9 @@ export default (base: ApplicationV2Constructor) => {
       const context = {
         ...(await super._prepareContext(options)),
         isPlay: this.isPlayMode,
-        owner: this.document.isOwner,
-        limited: this.document.limited,
-        gm: game.user?.isGM ?? false,
         document: this.document,
         system: this.document.system,
         systemFields: this.document.system.schema.fields,
-        flags: this.document.flags,
       };
 
       if (getSetting("developerMode")) {

@@ -123,23 +123,18 @@ export class EmokloreCharacterSheet extends EmokloreActorSheet {
   override async _prepareContext(options: EmokloreRenderOptions): Promise<CharacterContext> {
     const baseContext = await super._prepareContext(options);
     const { system } = this.actor;
-    const config = CONFIG.EMOKLORE;
+    const { resonantEmotions, emotionAttributes } = CONFIG.EMOKLORE;
 
     return {
       ...baseContext,
       document: this.actor,
       tabs: baseContext.tabs ?? {},
       system,
-      config,
-      emotionRows: getEmotionRows(
-        system.emotions,
-        config.resonantEmotions,
-        config.emotionAttributes,
-      ),
+      emotionRows: getEmotionRows(system.emotions, resonantEmotions, emotionAttributes),
       acquiredEmotionRows: getAcquiredEmotionRows(
         system.emotions.acquired,
-        config.resonantEmotions,
-        config.emotionAttributes,
+        resonantEmotions,
+        emotionAttributes,
       ),
     };
   }
