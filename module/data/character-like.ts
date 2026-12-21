@@ -21,6 +21,7 @@ import {
 } from "../rules/limits";
 import type { SkillRollParams } from "../rules/skill-roll";
 import { type ModifierSet, NO_MODIFIER } from "../rules/types";
+import { isActorDocument, isItemDocument } from "../utils/documents";
 import { typedEntries } from "../utils/object";
 import type { ArmorDataModel, SkillDataModel } from "./item-models";
 import { EmokloreSystemDataModel } from "./system-model";
@@ -432,21 +433,18 @@ export class CharacterLikeDataModel extends EmokloreSystemDataModel {
    * 種別で絞るのは本体の `itemTypes` に任せる。埋め込みコレクション側でメモ化されており
    * （`common/abstract/embedded-collection.mjs` の `documentsByType`）、自前で毎回
    * 全アイテムを回すより、何より「どれが技能か」を決める場所が増えない。
-   *
-   * `TypeDataModel#parent` は Document 止まりで埋め込みコレクションが型に出ないため、
-   * ここで1回だけ絞る（`data/messages/weapon-card.ts` の `this.parent as CardMessage` と同じ扱い）。
    */
   #skillItems(): SkillItemLike[] {
-    const actor = this.parent as { itemTypes?: { skill?: SkillItemLike[] } };
-
-    return actor.itemTypes?.skill ?? [];
+    return isActorDocument(this.parent)
+      ? (this.parent.itemTypes.skill ?? []).filter(isItemDocument).filter((item) => item.isSkill())
+      : [];
   }
 
   /** 種別で絞るのは #skillItems と同じく本体の itemTypes に任せる */
   #armorItems(): ArmorItemLike[] {
-    const actor = this.parent as { itemTypes?: { armor?: ArmorItemLike[] } };
-
-    return actor.itemTypes?.armor ?? [];
+    return isActorDocument(this.parent)
+      ? (this.parent.itemTypes.armor ?? []).filter(isItemDocument).filter((item) => item.isArmor())
+      : [];
   }
 
   override prepareDerivedData() {

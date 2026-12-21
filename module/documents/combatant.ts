@@ -1,4 +1,4 @@
-import type { EmokloreCombat } from "./combat";
+import { EmokloreCombat } from "./combat";
 
 /**
  * Combatant のドキュメント実装。イニシアチブ式を所属Combatの基準から引く。
@@ -19,7 +19,7 @@ export class EmokloreCombatant extends Combatant {
    * combatがあれば system は常に基準を持つ。
    */
   override _getInitiativeFormula(): string {
-    const combat = this.combat as EmokloreCombat | null;
-    return combat?.system.formula ?? super._getInitiativeFormula();
+    const { combat } = this;
+    return combat instanceof EmokloreCombat ? combat.system.formula : super._getInitiativeFormula();
   }
 }

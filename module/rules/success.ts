@@ -38,8 +38,10 @@ export function facePoints(outcome: FaceOutcome): number {
 /**
  * DLが判定に要求できる成功度。ルールブックの難易度の目安に対応する
  * （ダブル＝非常に難しい、トリプル＝極めて難しい、ミラクル＝奇跡でも不可能）。
+ * この並びで選択肢に出す
  */
-export type SuccessRequirement = "single" | "double" | "triple" | "miracle";
+export const SUCCESS_REQUIREMENTS = ["single", "double", "triple", "miracle"] as const;
+export type SuccessRequirement = (typeof SUCCESS_REQUIREMENTS)[number];
 
 /** 要求を満たすのに要る成功数 */
 const REQUIRED_SUCCESSES: Record<SuccessRequirement, number> = {
@@ -48,14 +50,6 @@ const REQUIRED_SUCCESSES: Record<SuccessRequirement, number> = {
   triple: 3,
   miracle: 4,
 };
-
-/**
- * 選べる成功度の並び。難易度の目安の順に出す。
- *
- * 表から起こすので、要求を足したときに並びだけ書き忘れることがない
- */
-// Object.keys は keyof へ狭めず string[] を返すためのキャスト（docs/code-design.md「as の使いどころ」）
-export const SUCCESS_REQUIREMENTS = Object.keys(REQUIRED_SUCCESSES) as SuccessRequirement[];
 
 /** 要求された成功度に要る成功数を返す */
 export function requiredSuccesses(requirement: SuccessRequirement): number {
