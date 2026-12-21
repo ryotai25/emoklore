@@ -1,13 +1,14 @@
 // 検証用データの作成と後片付け。
 //
 // ワールドの手作りデータに依存すると、他人の環境で落ちる。毎回自分で作って自分で消す。
-import { IMPORTED_NAME, TAG } from "./config.mjs";
+import type { Page } from "./cdp.ts";
+import { IMPORTED_NAME, TAG } from "./config.ts";
 
-export const createFixtures = (page) =>
+export const createFixtures = (page: Page) =>
   page.eval(async (tag) => {
     const made = [];
 
-    const char = await Actor.implementation.create({
+    const char = await window.__createActor({
       name: `${tag}_char`,
       type: "character",
       system: { characteristics: { physical: { value: 5 }, intelligence: { value: 5 } } },
@@ -26,7 +27,7 @@ export const createFixtures = (page) =>
       { name: `${tag}_手榴弾`, type: "weapon", system: { skill: "throw", attackPower: "2" } },
     ]);
 
-    const target = await Actor.implementation.create({
+    const target = await window.__createActor({
       name: `${tag}_target`,
       type: "character",
     });
@@ -36,14 +37,14 @@ export const createFixtures = (page) =>
     await target.createEmbeddedDocuments("Item", [
       { name: `${tag}_鎧`, type: "armor", system: { defense: 2, equipped: false } },
     ]);
-    const importee = await Actor.implementation.create({
+    const importee = await window.__createActor({
       name: `${tag}_import`,
       type: "character",
     });
     made.push(importee.name);
 
     // 人間NPC: 能力値＋技能で共鳴者と同じ計算を振れることを見るため、技能を1本取らせる
-    const npc = await Actor.implementation.create({
+    const npc = await window.__createActor({
       name: `${tag}_npc`,
       type: "npc",
       system: { characteristics: { physical: { value: 4 } } },
@@ -67,7 +68,7 @@ export const createFixtures = (page) =>
     ]);
 
     // 怪異: 固定初速・装甲・共鳴感情・共鳴プリセット・攻撃（自由ダメージ式のD4と判定なし）
-    const kai = await Actor.implementation.create({
+    const kai = await window.__createActor({
       name: `${tag}_kai`,
       type: "kai",
       system: {
@@ -111,35 +112,43 @@ export const createFixtures = (page) =>
     made.push(kai.name);
 
     // ダメージ適用はターゲット（トークン）を経由するので、シーンとトークンが要る
-    let scene = game.scenes.getName(`${tag}_scene`);
+    let scene: foundry.documents.Scene | undefined = game.scenes.getName(`${tag}_scene`);
     if (!scene) {
-      scene = await Scene.implementation.create({
+      scene = (await foundry.documents.Scene.implementation.create({
         name: `${tag}_scene`,
         width: 1000,
         height: 1000,
-      });
+      })) as foundry.documents.Scene;
     }
-    await scene.activate();
-    await window.__waitFor(() => canvas?.ready && canvas.scene?.id === scene.id, {
+    await scene!.activate();
+    await window.__waitFor(() => canvas?.ready && canvas.scene?.id === scene!.id, {
       label: "シーンの有効化",
     });
-    await scene.createEmbeddedDocuments("Token", [
+    await scene!.createEmbeddedDocuments("Token", [
       { name: target.name, actorId: target.id, x: 500, y: 500, disposition: -1 },
     ]);
     // トークンはDocumentが出来てから canvas に描かれるので、描画側まで待つ
     await window.__waitFor(
-      () => canvas.tokens?.placeables.some((t) => t.document.actorId === target.id),
+      () =>
+        (
+          canvas as { tokens?: { placeables: { document: { actorId: string } }[] } }
+        ).tokens?.placeables.some((t) => t.document.actorId === target.id),
       { label: "トークンの配置" },
     );
 
     return made;
   }, TAG);
 
-export const removeFixtures = (page) =>
+/** `name` はスキーマ由来で、本体の型に出ない */
+export type Named<D> = D & { name: string };
+
+export const removeFixtures = (page: Page) =>
   page.eval(
     async (tag, importedName) => {
       const removed = [];
-      for (const actor of game.actors.contents.filter((a) => a.name.startsWith(tag))) {
+      for (const actor of (game.actors.contents as Named<foundry.documents.Actor>[]).filter((a) =>
+        a.name.startsWith(tag),
+      )) {
         removed.push(actor.name);
         await actor.delete();
       }
@@ -149,7 +158,9 @@ export const removeFixtures = (page) =>
         removed.push(importedName);
         await stray.delete();
       }
-      for (const scene of game.scenes.contents.filter((s) => s.name.startsWith(tag))) {
+      for (const scene of (game.scenes.contents as Named<foundry.documents.Scene>[]).filter((s) =>
+        s.name.startsWith(tag),
+      )) {
         removed.push(scene.name);
         await scene.delete();
       }

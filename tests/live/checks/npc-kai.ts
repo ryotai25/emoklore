@@ -1,17 +1,19 @@
 // 人間NPC（npc）と怪異（kai）の作成・シート描画・判定・攻撃・初速・装甲。
 // 静的チェックでは通らない、種別ごとのランタイムの形を見る。
-import { TAG } from "../lib/config.mjs";
-import { assertInPage, DICE, pinDice } from "../lib/harness.mjs";
+import type { KaiAttackCardModel } from "../../../module/data/messages/kai-attack-card";
+import type { WeaponCardModel } from "../../../module/data/messages/weapon-card";
+import { TAG } from "../lib/config.ts";
+import { assertInPage, type CardOf, type CheckModule, DICE, pinDice } from "../lib/harness.ts";
 
 export const title = "NPC・怪異";
 
-export async function run({ page, check }) {
+export const run: CheckModule["run"] = async ({ page, check }) => {
   await check("npc・kai が作成でき、種別ごとの形を持つ", () =>
     assertInPage(
       page,
       (tag) => {
-        const npc = game.actors.getName(`${tag}_npc`);
-        const kai = game.actors.getName(`${tag}_kai`);
+        const npc = window.__actor(`${tag}_npc`, "npc");
+        const kai = window.__actor(`${tag}_kai`, "kai");
         // 人間NPCは共鳴者と同じ能力値・技能・HP/MPを持ち、邪気は持たない
         const npcOk =
           npc?.type === "npc" &&
@@ -38,7 +40,7 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const sheet = game.actors.getName(`${tag}_npc`).sheet;
+        const sheet = window.__actor(`${tag}_npc`, "npc").sheet;
         await sheet.render(true);
         await window.__waitFor(
           () => sheet.rendered && sheet.element?.querySelector("[data-roll-type=skill]"),
@@ -68,7 +70,7 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const npc = game.actors.getName(`${tag}_npc`);
+        const npc = window.__actor(`${tag}_npc`, "npc");
         // 能力値＋技能から派生した目標値がそのまま判定式に乗る（getSkillRollContext を共有）
         const { roll } = await npc.buildSkillRoll({ kind: "skill", key: "search" });
         const target = npc.system.skills.search.target;
@@ -86,7 +88,7 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const sheet = game.actors.getName(`${tag}_kai`).sheet;
+        const sheet = window.__actor(`${tag}_kai`, "kai").sheet;
         await sheet.render(true);
         await window.__waitFor(
           () => sheet.rendered && sheet.element?.querySelector(".em-kai__header"),
@@ -106,7 +108,8 @@ export async function run({ page, check }) {
           (label) => label.firstChild?.textContent?.trim() ?? "",
         );
         const namePlaceholder =
-          sheet.element.querySelector(".em-kai__attack-name-input")?.placeholder ?? "";
+          sheet.element.querySelector<HTMLInputElement>(".em-kai__attack-name-input")
+            ?.placeholder ?? "";
         const blank = labels.filter((label) => label === "").length;
         await window.__setMode(sheet, "play");
 
@@ -132,13 +135,13 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const kai = game.actors.getName(`${tag}_kai`);
-        const msg = await kai.useKaiAttack(0);
-        const id = msg.id;
+        const kai = window.__actor(`${tag}_kai`, "kai");
+        const msg = (await kai.useKaiAttack(0))!;
+        const id = msg.id!;
         await window.__waitFor(() => game.messages.get(id), { label: "怪異の攻撃カードの作成" });
 
         // 出した時点では何も振っていない。押す前に判定のボタンだけが出ている
-        const fresh = game.messages.get(id).system;
+        const fresh = window.__card(id, "kaiAttack").system;
         if (fresh.successCount !== null || fresh.damageTotal !== null) {
           return { ok: false, detail: "カードを出しただけで振られている" };
         }
@@ -150,7 +153,7 @@ export async function run({ page, check }) {
         await window.__cardAction(game.messages.get(id), "rollAttack");
         const afterAttack = await window.__waitFor(
           () => {
-            const sys = game.messages.get(id).system;
+            const sys = window.__card(id, "kaiAttack").system;
             return sys.successCount === null ? null : sys;
           },
           { soft: true, label: "判定の成功数" },
@@ -158,18 +161,18 @@ export async function run({ page, check }) {
         if (!afterAttack) return { ok: false, detail: "判定のあとも successCount が null" };
 
         await window.__cardAction(game.messages.get(id), "rollDamage");
-        await window.__waitFor(() => game.messages.get(id).system.damageTotal !== null, {
+        await window.__waitFor(() => window.__card(id, "kaiAttack").system.damageTotal !== null, {
           soft: true,
           label: "ダメージの反映",
         });
 
-        const card = game.messages.get(id);
+        const card = window.__card(id, "kaiAttack");
         // alwaysHit（出目1）なので各D4=1。ダメージ式 @successd4+3 は成功数個のD4＋3になり、
         // damageTotal === 成功数 + 3 が成り立てば @success の差し替えと D4 の評価が効いている
         const ok =
           card.type === "kaiAttack" &&
-          afterAttack.successCount > 0 &&
-          card.system.damageTotal === afterAttack.successCount + 3 &&
+          afterAttack.successCount! > 0 &&
+          card.system.damageTotal === afterAttack.successCount! + 3 &&
           card.rolls.length === 2 &&
           card.system.buttons.canApplyDamage;
         return {
@@ -185,13 +188,13 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const kai = game.actors.getName(`${tag}_kai`);
-        const msg = await kai.useKaiAttack(1);
-        const id = msg.id;
+        const kai = window.__actor(`${tag}_kai`, "kai");
+        const msg = (await kai.useKaiAttack(1))!;
+        const id = msg.id!;
         await window.__waitFor(() => game.messages.get(id), { label: "怪異の攻撃カードの作成" });
 
         // judgeless は振るものが無いので、固定成功数3が最初から入って出る
-        const fresh = game.messages.get(id).system;
+        const fresh = window.__card(id, "kaiAttack").system;
         if (fresh.successCount !== 3 || fresh.buttons.canRollAttack) {
           return {
             ok: false,
@@ -200,12 +203,12 @@ export async function run({ page, check }) {
         }
 
         await window.__cardAction(game.messages.get(id), "rollDamage");
-        await window.__waitFor(() => game.messages.get(id).system.damageTotal !== null, {
+        await window.__waitFor(() => window.__card(id, "kaiAttack").system.damageTotal !== null, {
           soft: true,
           label: "ダメージの反映",
         });
 
-        const card = game.messages.get(id);
+        const card = window.__card(id, "kaiAttack");
         // ダメージ "1" の1本だけが載る。判定を振っていないので rolls[0] はダメージで、
         // 位置で解釈すると判定として読まれる。描いた見出しと、番号を決める getter の両方を見る
         const headings = [
@@ -230,19 +233,19 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const kai = game.actors.getName(`${tag}_kai`);
-        const msg = await kai.useKaiAttack(2);
-        const id = msg.id;
+        const kai = window.__actor(`${tag}_kai`, "kai");
+        const msg = (await kai.useKaiAttack(2))!;
+        const id = msg.id!;
         await window.__waitFor(() => game.messages.get(id), { label: "怪異の攻撃カードの作成" });
 
         await window.__cardAction(game.messages.get(id), "rollAttack");
-        await window.__waitFor(() => game.messages.get(id).system.successCount !== null, {
+        await window.__waitFor(() => window.__card(id, "kaiAttack").system.successCount !== null, {
           soft: true,
           label: "判定の成功数",
         });
 
-        const card = game.messages.get(id);
-        const ok = card.system.successCount > 0 && !card.system.buttons.canRollDamage;
+        const card = window.__card(id, "kaiAttack");
+        const ok = card.system.successCount! > 0 && !card.system.buttons.canRollDamage;
         return {
           ok,
           detail: `成功数${card.system.successCount} ボタン${JSON.stringify(card.system.buttons)}`,
@@ -258,19 +261,19 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const kai = game.actors.getName(`${tag}_kai`);
-        const msg = await kai.useKaiAttack(0);
-        const id = msg.id;
+        const kai = window.__actor(`${tag}_kai`, "kai");
+        const msg = (await kai.useKaiAttack(0))!;
+        const id = msg.id!;
         await window.__waitFor(() => game.messages.get(id), { label: "怪異の攻撃カードの作成" });
 
         await window.__cardAction(game.messages.get(id), "rollAttack");
-        await window.__waitFor(() => game.messages.get(id).system.successCount !== null, {
+        await window.__waitFor(() => window.__card(id, "kaiAttack").system.successCount !== null, {
           soft: true,
           label: "判定の成功数",
         });
 
-        const card = game.messages.get(id);
-        const ok = card.system.successCount <= 0 && !card.system.buttons.canRollDamage;
+        const card = window.__card(id, "kaiAttack");
+        const ok = card.system.successCount! <= 0 && !card.system.buttons.canRollDamage;
         return {
           ok,
           detail: `成功数${card.system.successCount} ボタン${JSON.stringify(card.system.buttons)}`,
@@ -285,48 +288,48 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const kai = game.actors.getName(`${tag}_kai`);
+        const kai = window.__actor(`${tag}_kai`, "kai");
         // ボタン列だけを見る。ロールの描画には本体の expandRoll が入っていて、
         // あれはカードのボタンではないので数に含めない
-        const actionsOf = (html) =>
-          [...html.querySelectorAll(".em-kai-attack-card__buttons [data-action]")]
+        const actionsOf = (html: HTMLElement) =>
+          [...html.querySelectorAll<HTMLElement>(".em-kai-attack-card__buttons [data-action]")]
             .map((el) => el.dataset.action)
             .join(",");
 
         // 保存された content は作成者が描いた1本で、全員に同じものが届く。
         // 落とすのは addListeners の側なので、同じ content を2通りに描いて比べる
-        const render = (card, asOwner) => {
+        const render = (card: CardOf<"kaiAttack">, asOwner: boolean) => {
           const el = document.createElement("div");
           el.innerHTML = card.content;
           // 検証はDL（常にOWNER）で走るので、所有していない状態を作って通す
           if (!asOwner) Object.defineProperty(card, "isOwner", { get: () => false });
           card.system.addListeners(el);
-          if (!asOwner) delete card.isOwner;
+          if (!asOwner) delete (card as { isOwner?: boolean }).isOwner;
           return el;
         };
 
         // まだ振っていないカード。〔判定〕を持つのはこの段だけ
-        const freshMsg = await kai.useKaiAttack(0);
-        await window.__waitFor(() => game.messages.get(freshMsg.id), { label: "カードの作成" });
-        const fresh = game.messages.get(freshMsg.id);
+        const freshMsg = (await kai.useKaiAttack(0))!;
+        await window.__waitFor(() => game.messages.get(freshMsg.id!), { label: "カードの作成" });
+        const fresh = window.__card(freshMsg.id, "kaiAttack");
         const freshOwner = actionsOf(render(fresh, true));
         const freshOther = render(fresh, false);
 
         // 振り終わったカード。適用は権限が足りなければGMへ委譲するので落とさない
-        const doneMsg = await kai.useKaiAttack(0);
-        const id = doneMsg.id;
+        const doneMsg = (await kai.useKaiAttack(0))!;
+        const id = doneMsg.id!;
         await window.__waitFor(() => game.messages.get(id), { label: "カードの作成" });
         await window.__cardAction(game.messages.get(id), "rollAttack");
-        await window.__waitFor(() => game.messages.get(id).system.successCount !== null, {
+        await window.__waitFor(() => window.__card(id, "kaiAttack").system.successCount !== null, {
           soft: true,
           label: "判定の成功数",
         });
         await window.__cardAction(game.messages.get(id), "rollDamage");
-        await window.__waitFor(() => game.messages.get(id).system.damageTotal !== null, {
+        await window.__waitFor(() => window.__card(id, "kaiAttack").system.damageTotal !== null, {
           soft: true,
           label: "ダメージの反映",
         });
-        const done = game.messages.get(id);
+        const done = window.__card(id, "kaiAttack");
         const doneOther = actionsOf(render(done, false));
 
         const ok =
@@ -349,11 +352,13 @@ export async function run({ page, check }) {
 
   await check("怪異カードにも武器カードと同じ適用ボタンが配線されている", () =>
     assertInPage(page, () => {
-      const kai = CONFIG.ChatMessage.dataModels.kaiAttack;
-      const weapon = CONFIG.ChatMessage.dataModels.weapon;
-      // 適用の2つは実体を共有する。名前だけ揃えて別物を指していないことを見る
+      const kai = CONFIG.ChatMessage.dataModels.kaiAttack as typeof KaiAttackCardModel;
+      const weapon = CONFIG.ChatMessage.dataModels.weapon as typeof WeaponCardModel;
+      // 適用の2つは実体を共有する。名前だけ揃えて別物を指していないことを見る。
+      // ハンドラの引数の型は種別ごとに違うので、比べる側は型を落として受ける
+      const weaponActions: Record<string, unknown> = weapon.ACTIONS;
       const shared = ["applyDamage", "applyDamageWithReduction"].filter(
-        (name) => kai.ACTIONS[name] && kai.ACTIONS[name] === weapon.ACTIONS[name],
+        (name) => kai.ACTIONS[name] && kai.ACTIONS[name] === weaponActions[name],
       );
       const own = ["rollAttack", "rollDamage"].filter((name) => !!kai.ACTIONS[name]);
       return {
@@ -367,8 +372,8 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const kai = game.actors.getName(`${tag}_kai`);
-        const roll = new Roll("@initiative", kai.getRollData());
+        const kai = window.__actor(`${tag}_kai`, "kai");
+        const roll = new foundry.dice.Roll("@initiative", kai.getRollData());
         await roll.evaluate();
         return { ok: roll.total === 6, detail: `@initiative → ${roll.total}` };
       },
@@ -380,9 +385,9 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const kai = game.actors.getName(`${tag}_kai`);
+        const kai = window.__actor(`${tag}_kai`, "kai");
         const before = kai.system.resources.hp.value;
-        const change = await kai.applyDamage(10);
+        const change = (await kai.applyDamage(10))!;
         // 10 - 装甲5 = 5 だけ減る
         const ok = change.before === before && change.after === before - 5;
         return { ok, detail: `HP ${change.before} → ${change.after}（10 - 装甲5）` };
@@ -395,7 +400,7 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const sheet = game.actors.getName(`${tag}_kai`).sheet;
+        const sheet = window.__actor(`${tag}_kai`, "kai").sheet;
         if (!sheet.rendered) await sheet.render(true);
         await window.__setMode(sheet, "play");
         const el = sheet.element;
@@ -416,7 +421,7 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const sheet = game.actors.getName(`${tag}_npc`).sheet;
+        const sheet = window.__actor(`${tag}_npc`, "npc").sheet;
         if (!sheet.rendered) await sheet.render(true);
         // 組込技能の行だけを数える（共鳴者と同じ行partial）。閲覧モードは基本技能も
         // 同じ行の形で並ぶので判定の引き方で絞り、編集モードの行はロールの口を
@@ -439,13 +444,14 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const sheet = game.actors.getName(`${tag}_npc`).sheet;
+        const sheet = window.__actor(`${tag}_npc`, "npc").sheet;
         if (!sheet.rendered) await sheet.render(true);
 
-        const tabs = [...sheet.element.querySelectorAll("nav.tabs [data-tab]")].map(
+        const tabs = [...sheet.element.querySelectorAll<HTMLElement>("nav.tabs [data-tab]")].map(
           (el) => el.dataset.tab,
         );
-        const active = () => sheet.element.querySelector("section.tab.active")?.dataset.tab;
+        const active = () =>
+          sheet.element.querySelector<HTMLElement>("section.tab.active")?.dataset.tab;
         const initial = active();
         sheet.changeTab("items", "primary");
         const afterChange = active();
@@ -465,24 +471,24 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const actor = game.actors.getName(`${tag}_npc`);
+        const actor = window.__actor(`${tag}_npc`, "npc");
         const sheet = actor.sheet;
         if (!sheet.rendered) await sheet.render(true);
         // 装備は卓中の操作なので、閲覧モードのまま通す
         await window.__setMode(sheet, "play");
         sheet.changeTab("items", "primary");
 
-        const armor = actor.itemTypes.armor[0];
+        const armor = actor.itemTypes.armor![0]!;
         const row = () =>
           sheet.element.querySelector(`.em-data-table__row[data-item-id="${armor.id}"]`);
-        const toggle = () => row()?.querySelector("[data-action=toggleEquipped]");
+        const toggle = () => row()?.querySelector<HTMLInputElement>("[data-action=toggleEquipped]");
         if (!toggle()) {
           sheet.changeTab("skills", "primary");
           return { ok: false, detail: "防具の行か装備トグルが無い" };
         }
 
         const before = actor.system.armor;
-        toggle().click();
+        toggle()!.click();
         await window.__waitFor(() => actor.system.armor === before + 1, {
           soft: true,
           label: "装甲への反映",
@@ -494,7 +500,7 @@ export async function run({ page, check }) {
           soft: true,
           label: "トグルの再描画",
         });
-        toggle().click();
+        toggle()!.click();
         await window.__waitFor(() => actor.system.armor === before, {
           soft: true,
           label: "装備解除の反映",
@@ -515,13 +521,13 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const actor = game.actors.getName(`${tag}_npc`);
+        const actor = window.__actor(`${tag}_npc`, "npc");
         const sheet = actor.sheet;
         if (!sheet.rendered) await sheet.render(true);
         // 区分の帯は、編集モードでは3つとも出す（作成の ＋ を置く場所）。閲覧モードでは
         // 中身のある区分だけを出すので、空の帯が残っていないことを見る
         const sectionEls = () => [
-          ...sheet.element.querySelectorAll("section.tab.effects [data-effect-type]"),
+          ...sheet.element.querySelectorAll<HTMLElement>("section.tab.effects [data-effect-type]"),
         ];
         await window.__setMode(sheet, "edit");
         sheet.changeTab("effects", "primary");
@@ -536,17 +542,17 @@ export async function run({ page, check }) {
           { name: `${tag}_npc効果`, img: "icons/svg/aura.svg" },
         ]);
         const row = () =>
-          sheet.element.querySelector(`.em-data-table__row[data-effect-id="${effect.id}"]`);
+          sheet.element.querySelector(`.em-data-table__row[data-effect-id="${effect!.id}"]`);
         await window.__waitFor(() => row(), { label: "効果の行の描画" });
 
-        row().querySelector("[data-action=toggleEffect]").click();
-        await window.__waitFor(() => actor.effects.get(effect.id)?.disabled, {
+        row()!.querySelector<HTMLElement>("[data-action=toggleEffect]")!.click();
+        await window.__waitFor(() => actor.effects.get(effect!.id)?.disabled, {
           soft: true,
           label: "無効化の反映",
         });
-        const disabled = actor.effects.get(effect.id)?.disabled === true;
+        const disabled = actor.effects.get(effect!.id)?.disabled === true;
 
-        await actor.deleteEmbeddedDocuments("ActiveEffect", [effect.id]);
+        await actor.deleteEmbeddedDocuments("ActiveEffect", [effect!.id]);
         sheet.changeTab("skills", "primary");
 
         const ok =
@@ -566,7 +572,7 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const actor = game.actors.getName(`${tag}_npc`);
+        const actor = window.__actor(`${tag}_npc`, "npc");
         const sheet = actor.sheet;
         if (!sheet.rendered) await sheet.render(true);
         sheet.changeTab("skills", "primary");
@@ -574,13 +580,15 @@ export async function run({ page, check }) {
 
         // insight は fixture では Lv.0
         const segment = () =>
-          sheet.element.querySelector('input[name="system.skills.insight.level"][value="2"]');
+          sheet.element.querySelector<HTMLInputElement>(
+            'input[name="system.skills.insight.level"][value="2"]',
+          );
         if (!segment()) {
           await window.__setMode(sheet, "play");
           return { ok: false, detail: "段入力が描かれていない" };
         }
 
-        segment().click();
+        segment()!.click();
         await window.__waitFor(() => actor.system.skills.insight.level === 2, {
           soft: true,
           label: "レベルの書き込み",
@@ -591,7 +599,7 @@ export async function run({ page, check }) {
           soft: true,
           label: "段の再描画",
         });
-        segment().click();
+        segment()!.click();
         await window.__waitFor(() => actor.system.skills.insight.level === 0, {
           soft: true,
           label: "未修得への戻し",
@@ -610,13 +618,14 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const sheet = game.actors.getName(`${tag}_kai`).sheet;
+        const sheet = window.__actor(`${tag}_kai`, "kai").sheet;
         if (!sheet.rendered) await sheet.render(true);
 
-        const tabs = [...sheet.element.querySelectorAll("nav.tabs [data-tab]")].map(
+        const tabs = [...sheet.element.querySelectorAll<HTMLElement>("nav.tabs [data-tab]")].map(
           (el) => el.dataset.tab,
         );
-        const active = () => sheet.element.querySelector("section.tab.active")?.dataset.tab;
+        const active = () =>
+          sheet.element.querySelector<HTMLElement>("section.tab.active")?.dataset.tab;
         const initial = active();
         sheet.changeTab("attacks", "primary");
         const afterChange = active();
@@ -636,7 +645,7 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const actor = game.actors.getName(`${tag}_kai`);
+        const actor = window.__actor(`${tag}_kai`, "kai");
         const sheet = actor.sheet;
         if (!sheet.rendered) await sheet.render(true);
         sheet.changeTab("attacks", "primary");
@@ -646,7 +655,7 @@ export async function run({ page, check }) {
         const rows = () => sheet.element.querySelectorAll(".em-kai__attack").length;
         const before = actor.system.attacks.length;
 
-        sheet.element.querySelector("[data-action=addAttack]").click();
+        sheet.element.querySelector<HTMLElement>("[data-action=addAttack]")!.click();
         await window.__waitFor(() => actor.system.attacks.length === before + 1, {
           soft: true,
           label: "攻撃の追加",
@@ -655,9 +664,9 @@ export async function run({ page, check }) {
         const added = actor.system.attacks.length;
 
         sheet.element
-          .querySelector(
+          .querySelector<HTMLElement>(
             `.em-kai__attack[data-attack-index="${added - 1}"] [data-action=deleteAttack]`,
-          )
+          )!
           .click();
         await window.__waitFor(() => actor.system.attacks.length === before, {
           soft: true,
@@ -668,13 +677,15 @@ export async function run({ page, check }) {
         await window.__setMode(sheet, "play");
         const messagesBefore = game.messages.size;
         sheet.element
-          .querySelector('.em-kai__attack[data-attack-index="0"] [data-action=useAttack]')
+          .querySelector<HTMLElement>(
+            '.em-kai__attack[data-attack-index="0"] [data-action=useAttack]',
+          )!
           .click();
         await window.__waitFor(() => game.messages.size > messagesBefore, {
           soft: true,
           label: "攻撃カードの作成",
         });
-        const card = game.messages.contents.at(-1);
+        const card = window.__messages().at(-1);
         sheet.changeTab("status", "primary");
 
         const ok =
@@ -694,13 +705,13 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const actor = game.actors.getName(`${tag}_kai`);
+        const actor = window.__actor(`${tag}_kai`, "kai");
         const sheet = actor.sheet;
         if (!sheet.rendered) await sheet.render(true);
         // 区分の帯は、編集モードでは3つとも出す（作成の ＋ を置く場所）。閲覧モードでは
         // 中身のある区分だけを出すので、空の帯が残っていないことを見る
         const sectionEls = () => [
-          ...sheet.element.querySelectorAll("section.tab.effects [data-effect-type]"),
+          ...sheet.element.querySelectorAll<HTMLElement>("section.tab.effects [data-effect-type]"),
         ];
         await window.__setMode(sheet, "edit");
         sheet.changeTab("effects", "primary");
@@ -715,11 +726,11 @@ export async function run({ page, check }) {
           { name: `${tag}_kai効果`, img: "icons/svg/aura.svg" },
         ]);
         const row = () =>
-          sheet.element.querySelector(`.em-data-table__row[data-effect-id="${effect.id}"]`);
+          sheet.element.querySelector(`.em-data-table__row[data-effect-id="${effect!.id}"]`);
         await window.__waitFor(() => row(), { label: "効果の行の描画" });
         const rendered = !!row();
 
-        await actor.deleteEmbeddedDocuments("ActiveEffect", [effect.id]);
+        await actor.deleteEmbeddedDocuments("ActiveEffect", [effect!.id]);
         sheet.changeTab("status", "primary");
 
         const ok =
@@ -738,19 +749,21 @@ export async function run({ page, check }) {
       page,
       async (tag) => {
         const results = [];
-        for (const type of ["npc", "kai"]) {
-          const sheet = game.actors.getName(`${tag}_${type}`).sheet;
+        for (const type of ["npc", "kai"] as const) {
+          const sheet = window.__actor(`${tag}_${type}`, type).sheet;
           if (!sheet.rendered) await sheet.render(true);
           await window.__setMode(sheet, "play");
 
           // 卓中に減っていく値なので、閲覧モードでも入力でなければならない
           const inputs = ["hp", "mp"].map((key) =>
-            sheet.element.querySelector(`input[name="system.resources.${key}.value"]`),
+            sheet.element.querySelector<HTMLInputElement>(
+              `input[name="system.resources.${key}.value"]`,
+            ),
           );
           if (inputs.some((input) => !input)) {
             return { ok: false, detail: `${type}: 閲覧モードに現在値の入力が無い` };
           }
-          results.push(`${type}=${inputs.map((input) => input.value).join("/")}`);
+          results.push(`${type}=${inputs.map((input) => input!.value).join("/")}`);
         }
         return { ok: true, detail: results.join(" ") };
       },
@@ -762,7 +775,7 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const sheet = game.actors.getName(`${tag}_kai`).sheet;
+        const sheet = window.__actor(`${tag}_kai`, "kai").sheet;
         if (!sheet.rendered) await sheet.render(true);
         const maxInput = () =>
           !!sheet.element.querySelector('input[name="system.resources.hp.max"]');
@@ -783,7 +796,7 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const actor = game.actors.getName(`${tag}_npc`);
+        const actor = window.__actor(`${tag}_npc`, "npc");
         const sheet = actor.sheet;
         if (!sheet.rendered) await sheet.render(true);
         const before = [...actor.system.shownBaseSkills];
@@ -824,7 +837,7 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const sheet = game.actors.getName(`${tag}_npc`).sheet;
+        const sheet = window.__actor(`${tag}_npc`, "npc").sheet;
         if (!sheet.rendered) await sheet.render(true);
         const el = sheet.element;
         const hp = !!el.querySelector(".em-npc__resource-icon.fa-heart");
@@ -851,13 +864,13 @@ export async function run({ page, check }) {
         for (const [type, sel] of [
           ["npc", "section.tab.active"],
           ["kai", "section.tab.active"],
-        ]) {
-          const sheet = game.actors.getName(`${tag}_${type}`).sheet;
+        ] as const) {
+          const sheet = window.__actor(`${tag}_${type}`, type).sheet;
           if (!sheet.rendered) await sheet.render(true);
           // 編集モードは全項目が出て確実にはみ出す。枠を小さくして溢れさせる
           await window.__setMode(sheet, "edit");
           await sheet.setPosition({ height: 220 });
-          const part = sheet.element.querySelector(sel);
+          const part = sheet.element.querySelector(sel)!;
           await window.__waitFor(() => part.scrollHeight > part.clientHeight + 4, {
             soft: true,
             label: `${type}のはみ出し`,
@@ -889,13 +902,13 @@ export async function run({ page, check }) {
         for (const [type, targets] of [
           ["npc", [".em-npc__resource"]],
           ["kai", [".em-kai__stat", ".em-kai__field"]],
-        ]) {
-          const sheet = game.actors.getName(`${tag}_${type}`).sheet;
+        ] as const) {
+          const sheet = window.__actor(`${tag}_${type}`, type).sheet;
           if (!sheet.rendered) await sheet.render(true);
           await window.__setMode(sheet, "edit");
 
           for (const selector of targets) {
-            for (const row of sheet.element.querySelectorAll(selector)) {
+            for (const row of sheet.element.querySelectorAll<HTMLElement>(selector)) {
               // ラベルは行の先頭の span（怪異）か、tooltip（NPCはアイコンだけなので）
               const text = row.querySelector("span")?.textContent?.trim() ?? "";
               const tooltip = row.dataset.tooltip ?? "";
@@ -926,22 +939,22 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const actor = game.actors.getName(`${tag}_npc`);
+        const actor = window.__actor(`${tag}_npc`, "npc");
         const sheet = actor.sheet;
         if (!sheet.rendered) await sheet.render(true);
         await window.__setMode(sheet, "edit");
         sheet.changeTab("items", "primary");
 
-        const item = actor.itemTypes.weapon[0];
+        const item = actor.itemTypes.weapon![0]!;
         const row = () =>
           sheet.element.querySelector(`.em-data-table__row[data-item-id="${item.id}"]`);
 
-        row().querySelector("[data-action=viewDoc]").click();
+        row()!.querySelector<HTMLElement>("[data-action=viewDoc]")!.click();
         await window.__waitFor(() => item.sheet?.rendered, { label: "武器シートの表示" });
         const opened = item.sheet.rendered;
         await item.sheet.close();
 
-        row().querySelector("[data-action=deleteDoc]").click();
+        row()!.querySelector<HTMLElement>("[data-action=deleteDoc]")!.click();
         await window.__waitFor(() => !actor.items.get(item.id), { label: "武器の削除" });
         await window.__waitFor(() => !row(), { label: "行の消失" });
 
@@ -956,4 +969,4 @@ export async function run({ page, check }) {
       TAG,
     ),
   );
-}
+};

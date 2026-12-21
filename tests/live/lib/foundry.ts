@@ -3,6 +3,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import {
+  COMPOSE_DATA,
   compose,
   composeRunning,
   dockerReachable,
@@ -10,7 +11,8 @@ import {
   findCompose,
   zipPath,
 } from "../../../tools/foundry-compose.ts";
-import { DEV_DATA, FOUNDRY_APP, ORIGIN, PORT, USER, WORLD } from "./config.mjs";
+import type { Page } from "./cdp.ts";
+import { DEV_DATA, FOUNDRY_APP, ORIGIN, PORT, USER, WORLD } from "./config.ts";
 
 /**
  * 前提が整っているかを先に見る。
@@ -18,7 +20,7 @@ import { DEV_DATA, FOUNDRY_APP, ORIGIN, PORT, USER, WORLD } from "./config.mjs";
  * 足りないまま進むと、Chromeのタイムアウトなど遠い場所で失敗して原因が分からなくなる。
  */
 export function preflight() {
-  const problems = FOUNDRY_APP ? nativeProblems() : composeProblems();
+  const problems = FOUNDRY_APP ? nativeProblems(FOUNDRY_APP) : composeProblems();
   if (PORT === 30000) {
     problems.push("FVTT_PORT が 30000。メイン環境のポートなので使わない");
   }
@@ -28,10 +30,10 @@ export function preflight() {
   }
 }
 
-function nativeProblems() {
-  const problems = [];
-  if (!existsSync(join(FOUNDRY_APP, "main.mjs"))) {
-    problems.push(`FOUNDRY_APP に main.mjs が無い: ${FOUNDRY_APP}`);
+function nativeProblems(app: string) {
+  const problems: string[] = [];
+  if (!existsSync(join(app, "main.mjs"))) {
+    problems.push(`FOUNDRY_APP に main.mjs が無い: ${app}`);
   }
   if (!DEV_DATA) {
     problems.push("FOUNDRY_APP を指定したときは FVTT_DEV_DATA も要る");
@@ -57,7 +59,7 @@ function nativeProblems() {
  * （ワールドは無ければ起動時に作り、システムは compose.yaml が dist/ をマウントする）。
  */
 function composeProblems() {
-  const problems = [];
+  const problems: string[] = [];
   if (!findCompose()) {
     problems.push(
       "本体の動かし方が決まっていない。.env に FOUNDRY_APP を書いて直接起動するか、" +
@@ -69,7 +71,7 @@ function composeProblems() {
     problems.push("Dockerに接続できない。デーモン（colima start など）を起動する");
   }
   // 展開済みならzipは要らない。どちらも無いときだけ、置き場所を伝える
-  const installed = existsSync(join(DEV_DATA, "Config/options.json"));
+  const installed = existsSync(join(COMPOSE_DATA, "Config/options.json"));
   if (!installed && !existsSync(zipPath())) {
     problems.push(`本体のzipが無い: ${zipPath()}\n    Node配布版をこの名前で置く`);
   }
@@ -89,13 +91,13 @@ export function build() {
 }
 
 export async function startFoundry() {
-  return FOUNDRY_APP ? startNative() : startCompose();
+  return FOUNDRY_APP ? startNative(FOUNDRY_APP) : startCompose();
 }
 
-async function startNative() {
+async function startNative(app: string) {
   const child = spawn(
     process.execPath,
-    [join(FOUNDRY_APP, "main.mjs"), `--dataPath=${DEV_DATA}`, `--port=${PORT}`, `--world=${WORLD}`],
+    [join(app, "main.mjs"), `--dataPath=${DEV_DATA}`, `--port=${PORT}`, `--world=${WORLD}`],
     { stdio: "ignore" },
   );
 
@@ -165,7 +167,7 @@ async function startCompose() {
   );
 }
 
-export async function joinAsUser(page) {
+export async function joinAsUser(page: Page) {
   await page.nav(`${ORIGIN}/join`);
 
   // ユーザー選択の欄はビルドで形が変わる。14.366 は <input name=username> の自由入力
@@ -173,8 +175,8 @@ export async function joinAsUser(page) {
   // 両方を受ける。自由入力では実在しない名前も即座には弾かれず、game.ready に
   // ならないまま下のループが尽きる形になる
   const filled = await page.eval((name) => {
-    const select = document.querySelector("select[name=userId]");
-    const input = document.querySelector("input[name=username]");
+    const select = document.querySelector<HTMLSelectElement>("select[name=userId]");
+    const input = document.querySelector<HTMLInputElement>("input[name=username]");
     if (select) {
       const option = [...select.options].find((o) => o.textContent.trim() === name);
       if (!option) return "no-user";
@@ -186,14 +188,14 @@ export async function joinAsUser(page) {
     } else {
       return "no-field";
     }
-    document.querySelector("button[name=join]").click();
+    document.querySelector<HTMLButtonElement>("button[name=join]")!.click();
     return "ok";
   }, USER);
   if (filled === "no-field") throw new Error("joinページにユーザーの選択欄が無い");
   if (filled === "no-user") throw new Error(`joinページの一覧に ${USER} がいない`);
 
   for (let i = 0; i < 200; i++) {
-    if (await page.eval(() => globalThis.game?.ready === true)) return USER;
+    if (await page.eval(() => typeof game !== "undefined" && game?.ready === true)) return USER;
     await new Promise((r) => setTimeout(r, 200));
   }
   throw new Error(`${USER} でログインできない（その名前のユーザーが無いか、アクセスキーが要る）`);

@@ -1,15 +1,15 @@
 // 防具。装備中の防御力がダメージ適用の引き算に自動で乗る配線を見る。
-import { TAG } from "../lib/config.mjs";
-import { assertInPage, DICE, pinDice } from "../lib/harness.mjs";
+import { TAG } from "../lib/config.ts";
+import { assertInPage, type CheckModule, DICE, pinDice } from "../lib/harness.ts";
 
 export const title = "防具";
 
-export async function run({ page, check }) {
+export const run: CheckModule["run"] = async ({ page, check }) => {
   await check("防具シートが描画される", () =>
     assertInPage(
       page,
       async (tag) => {
-        const item = game.actors.getName(`${tag}_target`).items.getName(`${tag}_鎧`);
+        const item = window.__actor(`${tag}_target`, "character").items.getName(`${tag}_鎧`);
         if (!item) return { ok: false, detail: "防具フィクスチャが無い" };
 
         await item.sheet.render(true);
@@ -45,29 +45,31 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const world = game.actors.getName(`${tag}_target`);
-        await world.items.getName(`${tag}_鎧`).update({ "system.equipped": true });
+        const world = window.__actor(`${tag}_target`, "character");
+        await world.items.getName(`${tag}_鎧`)!.update({ "system.equipped": true });
 
         // カードを起こして 攻撃→ダメージ と進める
-        const a = game.actors.getName(`${tag}_char`);
-        const msg = await a.items.getName(`${tag}_刀`).use();
-        const id = msg.id;
+        const a = window.__actor(`${tag}_char`, "character");
+        const msg = (await a.items.getName(`${tag}_刀`)!.use())!;
+        const id = msg.id!;
         await window.__waitFor(() => game.messages.get(id), { label: "武器カードの作成" });
         await window.__cardAction(game.messages.get(id), "rollAttack");
-        await window.__waitFor(() => game.messages.get(id).system.successCount !== null, {
+        await window.__waitFor(() => window.__card(id, "weapon").system.successCount !== null, {
           soft: true,
           label: "攻撃判定",
         });
         await window.__cardAction(game.messages.get(id), "rollDamage");
-        await window.__waitFor(() => game.messages.get(id).system.damageTotal !== null, {
+        await window.__waitFor(() => window.__card(id, "weapon").system.damageTotal !== null, {
           soft: true,
           label: "ダメージ",
         });
-        const damage = game.messages.get(id).system.damageTotal;
+        const damage = window.__card(id, "weapon").system.damageTotal!;
 
-        const token = game.scenes.active?.tokens.contents.find((t) => t.actor?.id === world.id);
+        const token = window.__tokenOf(world)!;
         token.object.setTarget(true, { releaseOthers: true });
-        await window.__waitFor(() => game.user.targets.size > 0, { label: "ターゲットの設定" });
+        await window.__waitFor(() => window.__user().targets.size > 0, {
+          label: "ターゲットの設定",
+        });
 
         // 防具はワールド側に持たせている。合成アクターの装備合計にも波及していること
         if (token.actor.system.armor !== 2) {
@@ -90,8 +92,8 @@ export async function run({ page, check }) {
           };
         }
 
-        const applied = game.messages.contents.at(-1);
-        if (applied.system?.targets?.[0]?.armor !== 2) {
+        const applied = window.__messages().at(-1)!;
+        if (!window.__isCard(applied, "damageApplied") || applied.system.targets[0]?.armor !== 2) {
           return { ok: false, detail: "適用結果に防具の値が焼き込まれていない" };
         }
         if (!applied.content.includes("防具 2")) {
@@ -107,15 +109,17 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const world = game.actors.getName(`${tag}_target`);
-        const token = game.scenes.active?.tokens.contents.find((t) => t.actor?.id === world.id);
+        const world = window.__actor(`${tag}_target`, "character");
+        const token = window.__tokenOf(world)!;
         token.object.setTarget(true, { releaseOthers: true });
-        await window.__waitFor(() => game.user.targets.size > 0, { label: "ターゲットの設定" });
+        await window.__waitFor(() => window.__user().targets.size > 0, {
+          label: "ターゲットの設定",
+        });
 
         // 前のチェックのカード（装備は付けたまま）を使い回す
-        const card = game.messages.contents.reverse().find((m) => m.system?.damageTotal != null);
+        const card = window.__lastDamageCard();
         if (!card) return { ok: false, detail: "ダメージ済みのカードが無い" };
-        const damage = card.system.damageTotal;
+        const damage = card.system.damageTotal!;
 
         await token.actor.update({
           "system.resources.hp.value": token.actor.system.resources.hp.max,
@@ -123,7 +127,7 @@ export async function run({ page, check }) {
         const before = token.actor.system.resources.hp.value;
 
         // ダイアログの操作は目視の領分。UIを迂回して「全部外した」相当の armor: 0 を送る
-        const targets = [...game.user.targets].map((t) => t.actor);
+        const targets = [...window.__user().targets].map((t) => t.actor);
         await game.system.api.applyDamageAndReport(targets, damage, { reduction: 1, armor: 0 });
 
         const expected = Math.max(0, before - Math.max(0, damage - 1));
@@ -135,7 +139,7 @@ export async function run({ page, check }) {
           };
         }
 
-        const applied = game.messages.contents.at(-1);
+        const applied = window.__messages().at(-1)!;
         const ok = applied.content.includes("軽減 1") && !applied.content.includes("防具");
         return {
           ok,
@@ -152,13 +156,15 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const world = game.actors.getName(`${tag}_target`);
-        const token = game.scenes.active?.tokens.contents.find((t) => t.actor?.id === world.id);
+        const world = window.__actor(`${tag}_target`, "character");
+        const token = window.__tokenOf(world)!;
         token.object.setTarget(true, { releaseOthers: true });
-        await window.__waitFor(() => game.user.targets.size > 0, { label: "ターゲットの設定" });
+        await window.__waitFor(() => window.__user().targets.size > 0, {
+          label: "ターゲットの設定",
+        });
 
-        const card = game.messages.contents.reverse().find((m) => m.system?.damageTotal != null);
-        const damage = card.system.damageTotal;
+        const card = window.__lastDamageCard()!;
+        const damage = card.system.damageTotal!;
 
         await token.actor.update({
           "system.resources.hp.value": token.actor.system.resources.hp.max,
@@ -166,7 +172,7 @@ export async function run({ page, check }) {
         const before = token.actor.system.resources.hp.value;
 
         // armor は送らない。既定（装備合計の自動）に軽減が重なる経路
-        const targets = [...game.user.targets].map((t) => t.actor);
+        const targets = [...window.__user().targets].map((t) => t.actor);
         await game.system.api.applyDamageAndReport(targets, damage, { reduction: 1 });
 
         const expected = Math.max(0, before - Math.max(0, damage - 1 - 2));
@@ -178,7 +184,7 @@ export async function run({ page, check }) {
           };
         }
 
-        const applied = game.messages.contents.at(-1);
+        const applied = window.__messages().at(-1)!;
         const ok = applied.content.includes("軽減 1 ＋ 防具 2");
         return {
           ok,
@@ -195,16 +201,18 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const world = game.actors.getName(`${tag}_target`);
+        const world = window.__actor(`${tag}_target`, "character");
         // 後片付けを兼ねて外す（他のチェックのHP検算に影響を残さない）
-        await world.items.getName(`${tag}_鎧`).update({ "system.equipped": false });
+        await world.items.getName(`${tag}_鎧`)!.update({ "system.equipped": false });
 
-        const token = game.scenes.active?.tokens.contents.find((t) => t.actor?.id === world.id);
+        const token = window.__tokenOf(world)!;
         token.object.setTarget(true, { releaseOthers: true });
-        await window.__waitFor(() => game.user.targets.size > 0, { label: "ターゲットの設定" });
+        await window.__waitFor(() => window.__user().targets.size > 0, {
+          label: "ターゲットの設定",
+        });
 
-        const card = game.messages.contents.reverse().find((m) => m.system?.damageTotal != null);
-        const damage = card.system.damageTotal;
+        const card = window.__lastDamageCard()!;
+        const damage = card.system.damageTotal!;
 
         await token.actor.update({
           "system.resources.hp.value": token.actor.system.resources.hp.max,
@@ -215,7 +223,7 @@ export async function run({ page, check }) {
 
         const expected = Math.max(0, before - damage);
         const after = token.actor.system.resources.hp.value;
-        const ok = after === expected && !game.messages.contents.at(-1).content.includes("防具");
+        const ok = after === expected && !window.__messages().at(-1)!.content.includes("防具");
         return {
           ok,
           detail: ok
@@ -226,4 +234,4 @@ export async function run({ page, check }) {
       TAG,
     ),
   );
-}
+};

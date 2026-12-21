@@ -10,7 +10,7 @@
 //   FVTT_WORLD    … 既定 emoklore-test
 //   FVTT_USER     … ログインするユーザー名。既定 Gamemaster
 //   SKIP_BUILD    … 1 ならビルドを省く
-//   CHROME_BIN / CDP_PORT … lib/cdp.mjs 参照
+//   CHROME_BIN / CDP_PORT … lib/cdp.ts 参照
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { COMPOSE_DATA } from "../../../tools/foundry-compose.ts";
@@ -27,16 +27,15 @@ import { COMPOSE_DATA } from "../../../tools/foundry-compose.ts";
  */
 const loadEnvFile = () => {
   const path = fileURLToPath(new URL("../../../.env", import.meta.url));
-  let text;
+  let text: string;
   try {
     text = readFileSync(path, "utf-8");
   } catch {
     return;
   }
   for (const line of text.split("\n")) {
-    const match = line.match(/^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.*)$/i);
-    if (!match) continue;
-    const [, key, raw] = match;
+    const [, key, raw] = line.match(/^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.*)$/i) ?? [];
+    if (key === undefined || raw === undefined) continue;
     if (process.env[key] !== undefined) continue;
     process.env[key] = raw.trim().replace(/^["'](.*)["']$/, "$1");
   }

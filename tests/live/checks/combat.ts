@@ -1,10 +1,10 @@
 // イニシアチブのCombat統合。登録・基準の保存と式の配線・トラッカーのバー・生存リマインダを見る。
-import { TAG } from "../lib/config.mjs";
-import { assertInPage } from "../lib/harness.mjs";
+import { TAG } from "../lib/config.ts";
+import { assertInPage, type CheckModule } from "../lib/harness.ts";
 
 export const title = "イニシアチブ";
 
-export async function run({ page, check }) {
+export const run: CheckModule["run"] = async ({ page, check }) => {
   await check("Combat・Combatant・トラッカーが差し替わっている", () =>
     assertInPage(page, () => {
       const combat = CONFIG.Combat.documentClass?.name;
@@ -27,7 +27,7 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const char = await Actor.implementation.create({
+        const char = await window.__createActor({
           name: `${tag}_initiative`,
           type: "character",
           system: { characteristics: { physical: { value: 5 } } },
@@ -35,7 +35,7 @@ export async function run({ page, check }) {
         // スピードとダイブを取らせて技能の加算が式に出るか見る（既定は 身体+スピード）
         await char.update({ "system.skills.speed.level": 3, "system.skills.dive.level": 2 });
 
-        const combat = await Combat.implementation.create({});
+        const combat = await window.__createCombat();
         try {
           // _initializeSource で全Combatが standard に寄り、基準の既定は 身体+スピード
           if (combat.type !== "standard") {
@@ -46,21 +46,21 @@ export async function run({ page, check }) {
           }
 
           await combat.createEmbeddedDocuments("Combatant", [{ actorId: char.id }]);
-          const cid = combat.combatants.contents[0].id;
+          const cid = combat.combatants.contents[0]!.id!;
 
           // 既定（身体5 + スピード3 = 8。@initiative 経由）
           await combat.rollInitiative([cid]);
-          const def = combat.combatants.get(cid).initiative;
+          const def = combat.combatants.get(cid)!.initiative;
 
           // 技能を足す非既定の基準（身体5 + ダイブ2 = 7。@skills.X.level の経路）
           await combat.update({ system: { characteristic: "physical", skill: "dive" } });
           await combat.recomputeAll();
-          const dive = combat.combatants.get(cid).initiative;
+          const dive = combat.combatants.get(cid)!.initiative;
 
           // 技能なし（器用1のみ）。全員再算出で既存の値も振り直す
           await combat.update({ system: { characteristic: "dexterity", skill: "" } });
           await combat.recomputeAll();
-          const arrest = combat.combatants.get(cid).initiative;
+          const arrest = combat.combatants.get(cid)!.initiative;
 
           const ok = def === 8 && dive === 7 && arrest === 1;
           return { ok, detail: `既定=${def} / 身体+ダイブ=${dive} / 器用=${arrest}` };
@@ -75,7 +75,7 @@ export async function run({ page, check }) {
 
   await check("トラッカーに基準バーが描かれる", () =>
     assertInPage(page, async () => {
-      const combat = await Combat.implementation.create({});
+      const combat = await window.__createCombat();
       try {
         await combat.activate();
         await ui.combat.render({ force: true });
@@ -105,7 +105,7 @@ export async function run({ page, check }) {
   // 見るので、表示していないCombatの更新で落ちる（#100）。差分を先に外して super へ渡している
   await check("表示していないCombatの更新でトラッカーが落ちない", () =>
     assertInPage(page, async () => {
-      const combat = await Combat.implementation.create({});
+      const combat = await window.__createCombat();
       try {
         await ui.combat.render({ force: true });
         if (ui.combat.viewed?.id === combat.id) {
@@ -118,14 +118,19 @@ export async function run({ page, check }) {
         // 本体が update のときに載せてくるのと同じ形。実際の経路では render が await
         // されないので未処理のPromise拒否になる。ここでは await して直接受ける
         try {
-          await ui.combat.render({
+          // renderContext と renderData は本体の型に無い。変数に置いてから渡す
+          const options = {
             parts: ["tracker"],
             renderContext: "updateCombat",
             // biome-ignore lint: 本体が差分に載せるIDのキーそのもの。改名すると再現しない
             renderData: [{ _id: combat.id, round: 1 }],
-          });
+          };
+          await ui.combat.render(options);
         } catch (err) {
-          return { ok: false, detail: `トラッカーの再描画が落ちた: ${err.message}` };
+          return {
+            ok: false,
+            detail: `トラッカーの再描画が落ちた: ${err instanceof Error ? err.message : err}`,
+          };
         }
 
         return { ok: true, detail: "表示中のCombatに一致しない差分でも再描画が通った" };
@@ -139,22 +144,26 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const char = await Actor.implementation.create({
+        const char = await window.__createActor({
           name: `${tag}_arrest`,
           type: "character",
         });
         await char.toggleStatusEffect("cardiacArrest", { active: true });
 
-        const combat = await Combat.implementation.create({});
+        const combat = await window.__createCombat();
         try {
           await combat.createEmbeddedDocuments("Combatant", [{ actorId: char.id }]);
           await combat.startCombat();
 
-          const before = game.messages.contents.length;
+          const before = window.__messages().length;
           await combat.nextRound();
 
           const reminder = await window.__waitFor(
-            () => game.messages.contents.slice(before).find((m) => m.type === "survivalReminder"),
+            () =>
+              window
+                .__messages()
+                .slice(before)
+                .find((m) => m.type === "survivalReminder"),
             { soft: true, label: "生存リマインダの作成" },
           );
           if (!reminder) return { ok: false, detail: "リマインダが出ない" };
@@ -165,7 +174,7 @@ export async function run({ page, check }) {
           // DOMのボタンを押し、リスナ→ACTIONS→rollSkill の配線ごと確かめる
           const button = await window.__waitFor(
             () =>
-              document.querySelector(
+              document.querySelector<HTMLElement>(
                 `[data-message-id="${reminder.id}"] button[data-action="rollSurvival"]`,
               ),
             { soft: true, label: "リマインダボタンの描画" },
@@ -179,11 +188,10 @@ export async function run({ page, check }) {
             return { ok: false, detail: `ボタンの技能名に印が無い: ${label}` };
           }
 
-          const rollsBefore = game.messages.contents.length;
+          const rollsBefore = window.__messages().length;
           button.click();
           const rolled = await window.__waitFor(
-            () =>
-              game.messages.contents.length > rollsBefore && game.messages.contents.at(-1).isRoll,
+            () => window.__messages().length > rollsBefore && window.__messages().at(-1)!.isRoll,
             { soft: true, label: "生存判定の実行" },
           );
           if (!rolled) return { ok: false, detail: "ボタンを押しても〈＊生存〉判定が飛ばない" };
@@ -197,4 +205,4 @@ export async function run({ page, check }) {
       TAG,
     ),
   );
-}
+};

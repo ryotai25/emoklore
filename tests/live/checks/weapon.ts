@@ -1,15 +1,15 @@
 // 武器。シートの描画と、カードの 攻撃 → ダメージ → 適用 の連鎖を見る。
-import { TAG } from "../lib/config.mjs";
-import { assertInPage, DICE, pinDice } from "../lib/harness.mjs";
+import { TAG } from "../lib/config.ts";
+import { assertInPage, type CheckModule, DICE, pinDice } from "../lib/harness.ts";
 
 export const title = "武器";
 
-export async function run({ page, check }) {
+export const run: CheckModule["run"] = async ({ page, check }) => {
   await check("武器シートが描画される", () =>
     assertInPage(
       page,
       async (tag) => {
-        const item = game.actors.getName(`${tag}_char`).items.getName(`${tag}_刀`);
+        const item = window.__actor(`${tag}_char`, "character").items.getName(`${tag}_刀`)!;
         await item.sheet.render(true);
         await window.__waitFor(() => item.sheet.rendered && item.sheet.element, {
           label: "武器シートの描画",
@@ -46,20 +46,20 @@ export async function run({ page, check }) {
       assertInPage(
         page,
         async (tag, name, template) => {
-          const a = game.actors.getName(`${tag}_char`);
+          const a = window.__actor(`${tag}_char`, "character");
           const item = a.items.getName(`${tag}_${name}`);
           if (!item) return { ok: false, detail: `${name} が無い` };
           if (!item.isWeapon()) return { ok: false, detail: "isWeapon() が false" };
 
-          const msg = await item.use();
-          const id = msg.id;
+          const msg = (await item.use())!;
+          const id = msg.id!;
           await window.__waitFor(() => game.messages.get(id), { label: "武器カードの作成" });
 
           // update のたびにモデルは作り直されるので、毎回メッセージから取り直す
           await window.__cardAction(game.messages.get(id), "rollAttack");
           const afterAttack = await window.__waitFor(
             () => {
-              const sys = game.messages.get(id).system;
+              const sys = window.__card(id, "weapon").system;
               return sys.successCount === null ? null : sys;
             },
             { soft: true, label: "攻撃判定の成功数" },
@@ -69,11 +69,11 @@ export async function run({ page, check }) {
           }
 
           await window.__cardAction(game.messages.get(id), "rollDamage");
-          await window.__waitFor(() => game.messages.get(id).system.damageTotal !== null, {
+          await window.__waitFor(() => window.__card(id, "weapon").system.damageTotal !== null, {
             soft: true,
             label: "ダメージの反映",
           });
-          const card = game.messages.get(id).system;
+          const card = window.__card(id, "weapon").system;
           if (card.damageTotal === null || !card.buttons.canApplyDamage) {
             return {
               ok: false,
@@ -82,8 +82,8 @@ export async function run({ page, check }) {
           }
 
           // 式そのものを見る。〈ストレングス〉加算が近接にだけ乗っているかの配線検証
-          const formula = game.messages.get(id).rolls.at(-1).formula;
-          const expected = template.replace("{n}", String(afterAttack.successCount));
+          const formula = window.__card(id, "weapon").rolls.at(-1).formula;
+          const expected = template!.replace("{n}", String(afterAttack.successCount));
           if (formula.toLowerCase() !== expected.toLowerCase()) {
             return { ok: false, detail: `式が期待とずれた: ${formula}（期待 ${expected}）` };
           }
@@ -103,14 +103,16 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const world = game.actors.getName(`${tag}_target`);
-        const token = game.scenes.active?.tokens.contents.find((t) => t.actor?.id === world.id);
+        const world = window.__actor(`${tag}_target`, "character");
+        const token = window.__tokenOf(world);
         if (!token) return { ok: false, detail: "ターゲット用トークンがシーンに無い" };
 
         token.object.setTarget(true, { releaseOthers: true });
-        await window.__waitFor(() => game.user.targets.size > 0, { label: "ターゲットの設定" });
+        await window.__waitFor(() => window.__user().targets.size > 0, {
+          label: "ターゲットの設定",
+        });
 
-        const card = game.messages.contents.reverse().find((m) => m.system?.damageTotal != null);
+        const card = window.__lastDamageCard();
         if (!card) return { ok: false, detail: "ダメージ済みのカードが無い" };
 
         // 非リンクトークンでは token.actor が合成アクターで、ワールドのアクターとは別物。
@@ -118,7 +120,7 @@ export async function run({ page, check }) {
         // 置いた雑魚が全員まとめて減る。docs/architecture.md「GMへの委譲」を参照）
         const before = token.actor.system.resources.hp.value;
         const worldBefore = world.system.resources.hp.value;
-        const damage = card.system.damageTotal;
+        const damage = card.system.damageTotal!;
 
         await window.__cardAction(card, "applyDamage");
         await window.__waitFor(() => token.actor.system.resources.hp.value !== before, {
@@ -154,14 +156,16 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const world = game.actors.getName(`${tag}_target`);
-        const token = game.scenes.active?.tokens.contents.find((t) => t.actor?.id === world.id);
+        const world = window.__actor(`${tag}_target`, "character");
+        const token = window.__tokenOf(world);
         if (!token) return { ok: false, detail: "ターゲット用トークンがシーンに無い" };
 
         token.object.setTarget(true, { releaseOthers: true });
-        await window.__waitFor(() => game.user.targets.size > 0, { label: "ターゲットの設定" });
+        await window.__waitFor(() => window.__user().targets.size > 0, {
+          label: "ターゲットの設定",
+        });
 
-        const card = game.messages.contents.reverse().find((m) => m.system?.damageTotal != null);
+        const card = window.__lastDamageCard();
         if (!card) return { ok: false, detail: "ダメージ済みのカードが無い" };
 
         // 前のチェックで減っているので、0でのクランプに紛れないよう満タンへ戻す
@@ -170,11 +174,11 @@ export async function run({ page, check }) {
         });
 
         const before = token.actor.system.resources.hp.value;
-        const damage = card.system.damageTotal;
+        const damage = card.system.damageTotal!;
         const reduction = 2;
 
         // ダイアログの操作は目視の領分。UIを迂回して、reduction が適用まで届くかだけを見る
-        const targets = [...game.user.targets].map((t) => t.actor);
+        const targets = [...window.__user().targets].map((t) => t.actor);
         await game.system.api.applyDamageAndReport(targets, damage, { reduction });
 
         const expected = Math.max(0, before - Math.max(0, damage - reduction));
@@ -192,7 +196,7 @@ export async function run({ page, check }) {
         }
 
         // 結果チャットに内訳が出ることも見る
-        const applied = game.messages.contents.at(-1);
+        const applied = window.__messages().at(-1);
         if (!applied?.content?.includes(`軽減 ${reduction}`)) {
           return { ok: false, detail: "結果チャットに軽減の内訳が出ていない" };
         }
@@ -212,17 +216,17 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const a = game.actors.getName(`${tag}_char`);
-        const msg = await a.items.getName(`${tag}_刀`).use();
-        const id = msg.id;
+        const a = window.__actor(`${tag}_char`, "character");
+        const msg = (await a.items.getName(`${tag}_刀`)!.use())!;
+        const id = msg.id!;
         await window.__waitFor(() => game.messages.get(id), { label: "武器カードの作成" });
         await window.__cardAction(game.messages.get(id), "rollAttack");
-        await window.__waitFor(() => game.messages.get(id).system.successCount !== null, {
+        await window.__waitFor(() => window.__card(id, "weapon").system.successCount !== null, {
           soft: true,
           label: "攻撃判定の成功数",
         });
 
-        const card = game.messages.get(id).system;
+        const card = window.__card(id, "weapon").system;
         // 成功数0以下ならダイスの数が決まらないので、式としても成り立たない
         const ok =
           card.successCount !== null && card.successCount < 1 && !card.buttons.canRollDamage;
@@ -246,21 +250,24 @@ export async function run({ page, check }) {
     assertInPage(
       page,
       async (tag) => {
-        const a = game.actors.getName(`${tag}_char`);
+        const a = window.__actor(`${tag}_char`, "character");
         // 刀は martialArt（通常技能）。これを throw（基本技能）に差し替える
-        const hookId = Hooks.on("emoklore.preRollAttack", (_message, config) => {
-          config.skill = "throw";
-        });
+        const hookId = Hooks.on(
+          "emoklore.preRollAttack",
+          (_message: unknown, config: { skill: string }) => {
+            config.skill = "throw";
+          },
+        );
 
         try {
-          const msg = await a.items.getName(`${tag}_刀`).use();
-          const id = msg.id;
+          const msg = (await a.items.getName(`${tag}_刀`)!.use())!;
+          const id = msg.id!;
           await window.__waitFor(() => game.messages.get(id), { label: "武器カードの作成" });
 
           await window.__cardAction(game.messages.get(id), "rollAttack");
           const card = await window.__waitFor(
             () => {
-              const sys = game.messages.get(id).system;
+              const sys = window.__card(id, "weapon").system;
               return sys.successCount === null ? null : sys;
             },
             { soft: true, label: "差し替え後の攻撃判定" },
@@ -271,7 +278,7 @@ export async function run({ page, check }) {
             return { ok: false, detail: "差し替え後に判定が飛ばず successCount が null のまま" };
           }
 
-          const roll = game.messages.get(id).rolls.at(-1);
+          const roll = window.__card(id, "weapon").rolls.at(-1);
           const expected = a.system.baseSkills.throw.target;
           // em はカスタムDieの修飾子なので、目標値の指定だけを見る
           const ok = roll.terms[0].faces === 10 && roll.formula.endsWith(`<=${expected}`);
@@ -288,4 +295,4 @@ export async function run({ page, check }) {
       TAG,
     ),
   );
-}
+};
