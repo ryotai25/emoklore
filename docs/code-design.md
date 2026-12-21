@@ -233,7 +233,6 @@ CSSの命名規約が [UI設計の規約](/ui-design) にあるのと同じく�
 | Biome `useImportExtensions` | 470件 | bundlerの解決方式と噛み合わない |
 | Biome `noMisleadingReturnType` | 3件 | 全部が本体API契約の戻り値型（`_preUpdate` など、実装より広いunionを本体が要求するもの）。`useAwait` と同型のノイズ |
 | Biome `useNullishCoalescing` | 3件 | 3件とも `name` や `img` の空文字を既定値へ倒す意図的な論理和で、`??` に直すと挙動が変わる |
-| Biome `noBaseToString` | 0件 | 今は当たる箇所が無い。わざと違反させたコードには発火する |
 | Biome `useExhaustiveSwitchCases` | 0件 | `useDefaultSwitchClause` が全switchにdefaultを求めるため実質発火しない。設定だけ増える |
 | Biome `noLateEventControl` | 1件 | 誤検出。`return` で抜ける分岐の中の `await` まで「`preventDefault()` より前に待っている」と数える（`applications/actor-sheet.ts`） |
 | Biome `noMisusedSpread` | 1件 | `getRollData` が `{ ...this.system }` でデータだけを写す箇所。本体の流儀どおりで、メソッドが落ちるのは意図どおり |
