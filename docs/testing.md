@@ -116,7 +116,7 @@ cp .env.example .env   # git管理外。書いた項目だけが効く
 
 2. **本体のzipを置く**（「本体のzipが無い」）
 
-   [foundryvtt.com](https://foundryvtt.com/) の購入者ページから **Node.js** 版をダウンロードし、**展開せずに** `~/.cache/foundry/foundryvtt-14.370.zip` の名前で置く（ビルド番号は `compose.yaml` の `FOUNDRY_VERSION` に合わせる）。イメージは本体を含まず、初回起動時にこのzipをコンテナの中で展開する。Safariはzipを自動で展開して元をゴミ箱へ移すので、その場合はゴミ箱から拾う
+   [foundryvtt.com](https://foundryvtt.com/) の購入者ページから **Node.js** 版をダウンロードし、**展開せずに** `~/.cache/foundry/foundryvtt-14.371.zip` の名前で置く（ビルド番号は `compose.yaml` の `FOUNDRY_VERSION` に合わせる）。イメージは本体を含まず、初回起動時にこのzipをコンテナの中で展開する。Safariはzipを自動で展開して元をゴミ箱へ移すので、その場合はゴミ箱から拾う
 
 3. **ライセンスキーを `.env` に書き、EULAに同意する**（「ライセンスが未署名」）
 
