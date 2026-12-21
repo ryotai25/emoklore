@@ -98,7 +98,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         const sheet = window.__actor(`${tag}_kai`, "kai").sheet;
         await sheet.render(true);
         await window.__waitFor(
-          () => sheet.rendered && sheet.element?.querySelector(".em-kai__header"),
+          () => sheet.rendered && sheet.element?.querySelector(".em-actor-header"),
           { label: "kaiシートの描画" },
         );
 
@@ -930,12 +930,12 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         const sheet = window.__actor(`${tag}_npc`, "npc").sheet;
         if (!sheet.rendered) await sheet.render(true);
         const el = sheet.element;
-        const hp = !!el.querySelector(".em-npc__resource-icon.fa-heart");
-        const mp = !!el.querySelector(".em-npc__resource-icon.fa-wand-magic-sparkles");
+        const hp = !!el.querySelector(".em-actor-header__resource-icon.fa-heart");
+        const mp = !!el.querySelector(".em-actor-header__resource-icon.fa-wand-magic-sparkles");
         // 「現在」の生ラベルは出ていない（アイコンに置き換えた）
-        const noLabel = !(el.querySelector(".em-npc__resources")?.textContent ?? "").includes(
-          "現在",
-        );
+        const noLabel = !(
+          el.querySelector(".em-actor-header__resources")?.textContent ?? ""
+        ).includes("現在");
         return {
           ok: hp && mp && noLabel,
           detail: `HP=fa-heart:${hp} MP=fa-wand-magic-sparkles:${mp} 「現在」なし=${noLabel}`,
@@ -1037,7 +1037,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         const empty = [];
         const seen = [];
         for (const [type, targets] of [
-          ["npc", [".em-npc__resource"]],
+          ["npc", [".em-actor-header__resource"]],
           ["kai", [".em-kai__stat", ".em-kai__field"]],
         ] as const) {
           const sheet = window.__actor(`${tag}_${type}`, type).sheet;

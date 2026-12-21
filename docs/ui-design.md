@@ -250,7 +250,7 @@ CSS・テンプレート・ダイアログの規約と、その背後にある�
 
 ```css
 /* 層の中で閉じているもの: セレクタを並べる（css/applications/actor-sheet.css） */
-.em-npc__resource,
+.em-npc__characteristic,
 .em-kai__stat,
 .em-kai__field { display: flex; align-items: center; gap: var(--spacer-4); }
 ```
