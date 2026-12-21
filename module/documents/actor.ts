@@ -7,7 +7,7 @@ import type { CharacterLikeDataModel, SkillRef } from "../data/character-like";
 import type { KaiDataModel } from "../data/kai";
 import type { KaiAttackCardState } from "../data/messages/kai-attack-card";
 import type { NpcDataModel } from "../data/npc";
-import { EmokloreRoll } from "../dice/emoklore-roll";
+import { EmokloreRoll, type EmokloreRollOptions } from "../dice/emoklore-roll";
 import { type ResonanceMatch, resolveResonanceRoll } from "../rules/resonance-roll";
 import { resolveMpBoundary } from "../rules/resource-boundary";
 import { resolveSkillRoll } from "../rules/skill-roll";
@@ -17,6 +17,9 @@ import { getSetting } from "../settings";
 import { buildCharSheetImport, type CharSheetJSON } from "../utils/charsheet-importer";
 import { joinList } from "../utils/format";
 import type { EmokloreItem } from "./item";
+
+/** 判定を呼ぶ側が指定できるもの。式と成功数修正は判定の内容から決まるので受けない */
+export type CheckOptions = Pick<EmokloreRollOptions, "requiredSuccess">;
 
 /** ダメージ適用の結果。チャットに「HP: 15 → 12」と出すために使う */
 export type HpChange = {
@@ -196,7 +199,7 @@ export class EmokloreActor extends Actor {
   async rollResonance(
     intensity: number,
     emotionMatch: ResonanceMatch,
-    options: Record<string, unknown> = {},
+    options: CheckOptions = {},
     situational: ModifierSet = NO_MODIFIER,
   ): Promise<ChatMessage | undefined> {
     // 共鳴判定は共鳴者だけが持つ（〈∞共鳴〉値がダイス数になる）。入口は共鳴者シートに
@@ -283,7 +286,7 @@ export class EmokloreActor extends Actor {
 
   async rollSkill(
     ref: SkillRef,
-    options: Record<string, unknown> = {},
+    options: CheckOptions = {},
     situational: ModifierSet = NO_MODIFIER,
   ): Promise<ChatMessage | undefined> {
     const { roll, flavor, messageMode } = await this.buildSkillRoll(ref, options, situational);
@@ -299,7 +302,7 @@ export class EmokloreActor extends Actor {
    */
   async buildSkillRoll(
     ref: SkillRef,
-    options: Record<string, unknown> = {},
+    options: CheckOptions = {},
     situational: ModifierSet = NO_MODIFIER,
   ): Promise<{ roll: EmokloreRoll; flavor: string; messageMode: MessageMode }> {
     // 技能判定は能力値＋技能を持つ共鳴者・人間NPCだけ。怪異は直接判定の攻撃を使う
@@ -326,7 +329,7 @@ export class EmokloreActor extends Actor {
   /** 判定内容からRollを作って評価する。モードは呼び出し側が解決したものを受ける */
   async #buildRoll(
     spec: RollSpec,
-    options: Record<string, unknown>,
+    options: CheckOptions,
     messageMode: MessageMode,
   ): Promise<EmokloreRoll> {
     // 本体の evaluate() の戻り型は Roll なので、戻り値ではなくインスタンスを取り回す
@@ -344,7 +347,7 @@ export class EmokloreActor extends Actor {
   async #postRoll(
     spec: RollSpec,
     skillName: string,
-    options: Record<string, unknown>,
+    options: CheckOptions,
   ): Promise<ChatMessage | undefined> {
     const messageMode = currentMessageMode();
 
