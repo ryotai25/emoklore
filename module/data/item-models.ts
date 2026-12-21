@@ -12,6 +12,7 @@ import { resolveCustomSkill } from "../rules/custom-skill";
 import { SKILL_LEVEL_MAX, SKILL_LEVEL_MIN } from "../rules/limits";
 import { skillRefChoices } from "../utils/skill";
 import { resolveAttackSkill } from "../utils/weapon";
+import { diceFormulaField } from "./fields";
 import { EmokloreSystemDataModel } from "./system-model";
 
 const { BooleanField, HTMLField, NumberField, SchemaField, SetField, StringField } =
@@ -28,18 +29,7 @@ const defineWeaponDataModelSchema = () => {
     }),
     // 攻撃力は数値ではなく式。ルールブックの例が 肉体(1)・棒(2) と ナイフ(1D3)・拳銃(2D6) を
     // 同じ「武器攻撃力」として並べているため、どちらも書ける形にする
-    attackPower: new StringField({
-      required: true,
-      blank: true,
-      initial: "",
-      // 妥当なら undefined を返す。true を返すと後続のバリデータが飛ばされる
-      // （common/data/fields.mjs の DataField#validators を参照）
-      validate: (value: unknown) => {
-        if (typeof value === "string" && !foundry.dice.Roll.validate(value)) return false;
-        return undefined;
-      },
-      validationError: "is not a valid dice formula",
-    }),
+    attackPower: diceFormulaField(),
     // ルールブックに距離の規定がないので自由記述。近接武器では使わない
     range: new StringField({ required: true, blank: true, initial: "" }),
     // いま構えているかの記録。防具と違って機構には繋がっていない。

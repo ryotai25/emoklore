@@ -1,21 +1,14 @@
 import type { CardActions } from "../../utils/chat-card";
+import {
+  type ActorTarget,
+  actorTargetField,
+  diceFormulaField,
+  resonantEmotionsField,
+} from "../fields";
 import { type CardIdentity, ChatCardModel } from "./card-model";
 
-const {
-  ArrayField,
-  BooleanField,
-  DocumentUUIDField,
-  NumberField,
-  SchemaField,
-  SetField,
-  StringField,
-} = foundry.data.fields;
-
-/** 要求の対象1体ぶん。アクターを消したあとも読めるよう名前を焼き込む */
-export type RequestTarget = {
-  actorUuid: string | null;
-  name: string;
-};
+const { ArrayField, BooleanField, DocumentUUIDField, NumberField, StringField } =
+  foundry.data.fields;
 
 /**
  * カードに焼き込む要求の内容。スキーマと同じ形。
@@ -29,14 +22,8 @@ export type ResonanceRequestState = {
   emotions: string[];
   forcedMatch: string;
   possessionMode: boolean;
-  targets: RequestTarget[];
+  targets: ActorTarget[];
   kaiUuid: string | null;
-};
-
-// 上昇値が妥当なRoll式かを確かめる。空は許す（怪異の rise と同じ検証）
-const diceFormulaValidator = (value: unknown) => {
-  if (typeof value === "string" && value !== "" && !foundry.dice.Roll.validate(value)) return false;
-  return undefined;
 };
 
 const defineResonanceRequestSchema = () => ({
@@ -45,23 +32,10 @@ const defineResonanceRequestSchema = () => ({
 
   // 成功時の〈∞共鳴〉上昇量。ダイス式も受ける（公式シナリオに 上昇1D3 の例）。
   // 憑依判定では読まない（成否によらず固定+1）
-  rise: new StringField({
-    required: true,
-    blank: true,
-    initial: "1",
-    validate: diceFormulaValidator,
-    validationError: "is not a valid dice formula",
-  }),
+  rise: diceFormulaField("1"),
 
-  // DLが指定する共鳴感情。空なら感情の指定なし。《怪異》は複数持つので複数受ける。
-  // 保存されるのは感情キー（怪異の emotions と同じ形）
-  emotions: new SetField(
-    new StringField({
-      required: true,
-      blank: false,
-      choices: Object.keys(CONFIG.EMOKLORE.resonantEmotions),
-    }),
-  ),
+  // DLが指定する共鳴感情。空なら感情の指定なし。《怪異》は複数持つので複数受ける
+  emotions: resonantEmotionsField(),
 
   // マッチングのGM強制。空なら感情から自動で決める。シナリオが「強制的に全員、
   // 振るダイスの数が倍になる」と指定するケースがある
@@ -76,12 +50,7 @@ const defineResonanceRequestSchema = () => ({
   possessionMode: new BooleanField({ required: true, initial: false }),
 
   // 振ってほしい相手。空なら全共鳴者。表示だけで、押せる相手は絞らない
-  targets: new ArrayField(
-    new SchemaField({
-      actorUuid: new DocumentUUIDField({ type: "Actor", nullable: true, initial: null }),
-      name: new StringField({ required: true, blank: true, initial: "" }),
-    }),
-  ),
+  targets: new ArrayField(actorTargetField()),
 
   // 判定の出どころの怪異。ハウリングでどの共鳴表を引くかをここから辿る
   kaiUuid: new DocumentUUIDField({ type: "Actor", nullable: true, initial: null }),
@@ -102,7 +71,7 @@ export class ResonanceRequestModel extends ChatCardModel {
   declare emotions: Set<string>;
   declare forcedMatch: string;
   declare possessionMode: boolean;
-  declare targets: RequestTarget[];
+  declare targets: ActorTarget[];
   declare kaiUuid: string | null;
 
   static override CARD: CardIdentity = {
