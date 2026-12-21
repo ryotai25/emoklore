@@ -1,4 +1,4 @@
-import type { BaseSkillKey } from "../config/base-skills";
+import { type BaseSkillKey, baseSkills } from "../config/base-skills";
 import { CharacterLikeDataModel } from "./character-like";
 
 const { SetField, StringField } = foundry.data.fields;
@@ -33,7 +33,7 @@ export class NpcDataModel extends CharacterLikeDataModel {
         new StringField({
           required: true,
           blank: false,
-          choices: Object.keys(CONFIG.EMOKLORE.baseSkills),
+          choices: Object.keys(baseSkills),
         }),
       ),
     };
