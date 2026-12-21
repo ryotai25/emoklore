@@ -8,18 +8,21 @@ const manifest: { scripts: Record<string, string> } = JSON.parse(
   readFileSync("package.json", "utf-8"),
 );
 const scripts = Object.keys(manifest.scripts).filter((name) => name.startsWith("check:"));
-const WIRED: [file: string, source: string][] = [
-  ["lefthook.yml", readFileSync("lefthook.yml", "utf-8")],
-  [".github/workflows/ci.yml", readFileSync(".github/workflows/ci.yml", "utf-8")],
-];
+
+// コメントの中の言及は配線ではない。ステップを消してもコメントが残っていれば
+// 緑のまま、になるので落としてから見る（YAMLのコメントは行頭か空白の後の # から）
+const stripComments = (source: string) => source.replace(/(^|\s)#.*$/gm, "$1");
+const WIRED = ["lefthook.yml", ".github/workflows/ci.yml"].map(
+  (file) => [file, stripComments(readFileSync(file, "utf-8"))] as const,
+);
 
 const problems: string[] = [];
 for (const name of scripts) {
   // 前方一致の別名（check:lang と check:lang-xxx など）を同一視しないよう、
   // 名前の直後がスクリプト名の続きでないことまで見る
-  const exact = new RegExp(`${name}(?![a-z-])`);
+  const run = new RegExp(`npm run ${name}(?![\\w:-])`);
   for (const [file, source] of WIRED) {
-    if (!exact.test(source)) problems.push(`${name} が ${file} に無い`);
+    if (!run.test(source)) problems.push(`${name} が ${file} に無い`);
   }
 }
 
