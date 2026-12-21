@@ -1,5 +1,6 @@
 // FoundryVTT本体（Node配布版zip）をfoundryvtt.comから取得し、型チェックに必要な
-// client/ と common/ だけを foundry/ に展開する。CI用（ローカルはcreate-symlinks.tsを使う）
+// client/ と common/ だけを foundry/ に展開する。CI用（ローカルでは foundry:types か
+// create-symlinks.ts を使う）
 // 認証フロー:
 //   トップページでCSRFトークン取得 → POST /auth/login/ → /releases/download でpresigned URL取得 → zip展開
 // フォームのフィールド名（username / password / next / login）は実サイトのログインフォームに合わせている

@@ -225,7 +225,6 @@ CSSの命名規約が [UI設計の規約](/ui-design) にあるのと同じく�
 |---|---|---|
 | `noPropertyAccessFromIndexSignature` | 55件 | ほぼ全部 `dataset.rollType` → `dataset['rollType']`。DOMのdatasetに対して読みにくくなるだけ |
 | `lib: ES2025` / `ESNext` | 4件 | `DataModel` を挟む比較・キャストが comparability を失う（`data/messages/attack-card.ts` の `this.parent as CardMessage`、`applications/actor-sheet.ts` の `effect.parent === this.actor`）。ES2024までは0件なので、そちらに固定している。二重キャストは禁止しているので、直すなら型述語か構造の側 |
-| `checkJs` + `tools/` `tests/` を `include` | 99件 | ページに注入するグローバル（`__waitFor` など）とコールバックの暗黙 `any` が大半で、型を付けるには注入側の宣言が要る。1件ずつ当たった結果、実行時に壊れるものは無い。**件数は当たるべき対象の量であって、中身の証拠ではない** |
 | `types: ["node"]` の分離 | — | ブラウザ向けコードにNodeのグローバルが載るが、ルートの `vite.config.ts` が同じ `include` にあるため tsconfig を分ける必要がある。module/ にNodeグローバルの参照は実測0件 |
 | `skipLibCheck: false` | 0件 | 今は依存のd.tsも全部通るが、依存更新でd.tsのバグを踏むと無関係なPRが止まる。auditを `high` で留めるのと同じ判断で `true` のまま |
 | Biome `preset: all` | 700件超 | `useNamingConvention` 116 / `noMagicNumbers` 51 / `noConsole` 36 / `noTernary` 26 と、大半がノイズ |
@@ -234,13 +233,13 @@ CSSの命名規約が [UI設計の規約](/ui-design) にあるのと同じく�
 | Biome `useImportExtensions` | 470件 | bundlerの解決方式と噛み合わない |
 | Biome `noMisleadingReturnType` | 3件 | 全部が本体API契約の戻り値型（`_preUpdate` など、実装より広いunionを本体が要求するもの）。`useAwait` と同型のノイズ |
 | Biome `useNullishCoalescing` | 3件 | 3件とも `name` や `img` の空文字を既定値へ倒す意図的な論理和で、`??` に直すと挙動が変わる |
-| Biome `noBaseToString` | 2件 | 型の無い `tools/` `tests/live/` のスクリプトでの推測ベースの検出のみ |
+| Biome `noBaseToString` | 0件 | 今は当たる箇所が無い。わざと違反させたコードには発火する |
 | Biome `useExhaustiveSwitchCases` | 0件 | `useDefaultSwitchClause` が全switchにdefaultを求めるため実質発火しない。設定だけ増える |
 | Biome `noLateEventControl` | 1件 | 誤検出。`return` で抜ける分岐の中の `await` まで「`preventDefault()` より前に待っている」と数える（`applications/actor-sheet.ts`） |
 | Biome `noMisusedSpread` | 1件 | `getRollData` が `{ ...this.system }` でデータだけを写す箇所。本体の流儀どおりで、メソッドが落ちるのは意図どおり |
-| Biome `useAtomicUpdates` | 7件 | 6件は `_preparePartContext` が自分に渡された `context` へ書き足す箇所、1件は `tests/live/lib/fixtures.ts`。どれも並行して書き換える相手がいない |
+| Biome `useAtomicUpdates` | 7件 | 全部が `_preparePartContext` で自分に渡された `context` へ書き足す箇所。並行して書き換える相手がいない |
 | Biome `noMixedReturns` | 6件 | 中止を素の `return` で表す書き方を咎める。`noImplicitReturns` が書き忘れのほうは拾っている |
-| Biome `noUnsafeMemberAccess` | 19件 | 全部が型の無い `tools/` `tests/live/` のスクリプト |
+| Biome `noUnsafeMemberAccess` | 6件 | 全部が `JSON.parse` の戻り値を読む箇所（`tests/live/lib/cdp.ts` と `tools/build-packs.ts`） |
 | Biome `noAccidentalBitwiseOperators` / `noUninvokedArrayCallback` / `noDuplicateMapKeys` / `noUselessTypeAssertion` | 0件 | 2.6.11 では、わざと違反させたコードにも発火しなかった。0件が保証にならない |
 
 Biomeの型推論は部分的で（`?.` の短絡や `RegExp.exec` のnullを追えない）、型に関する検査の正は `tsc` 側にある。有効にしている型情報系ルール（`noFloatingPromises` など）は、`tsc` に無い検査を足すものと捉える。`tools/` と `tests/live/` もTSで、本体と同じ `tsc` の設定で見ている。組み込みルールに無いものは**GritQLプラグインで書けることがある**（二重キャストの禁止がそれ）。「Biomeでは無理」と決める前にプラグインを検討すること。
