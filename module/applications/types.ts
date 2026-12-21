@@ -12,7 +12,6 @@ import type { KaiDataModel } from "../data/kai";
 import type { NpcDataModel } from "../data/npc";
 import type { EmokloreActor } from "../documents/actor";
 import type { EmokloreItem } from "../documents/item";
-import type { ModifierDirection } from "../utils/effect-breakdown";
 import type { prepareActiveEffectCategories } from "../utils/effects";
 import type { HowlingRow } from "../utils/howling";
 import type { SkillDisplay } from "../utils/skill";
@@ -39,12 +38,12 @@ export type SkillRowMod = {
   /** 効果で判定が動いているか。ツールチップの有無 */
   modified: boolean;
   /**
-   * 判定値セルの色。この技能ひとつを狙った効果で判定値か成功数が動いていれば向きが入る。
-   * 系統・能力値・全体に掛かる効果だけなら null（値は動くが色は付けない）
+   * 判定値セルに足すクラス。この技能ひとつを狙った効果で判定値か成功数が動いていれば
+   * 色の印が入る。系統・能力値・全体に掛かる効果だけなら空文字（値は動くが色は付けない）
    */
-  targetDirection: ModifierDirection | null;
-  /** Lvセルの色。この技能ひとつを狙った効果でダイスボーナスが動いていれば向きが入る */
-  levelDirection: ModifierDirection | null;
+  targetClass: string;
+  /** Lvセルに足すクラス。この技能ひとつを狙った効果でダイスボーナスが動いていれば色の印が入る */
+  levelClass: string;
   /** セルに出す実効判定値（基準値＋判定値修正の合算） */
   target: number;
   /** `data-tooltip-html` に入れる内訳。修正が無ければ空文字 */
@@ -56,7 +55,8 @@ export type SkillRowMod = {
  * 見出しやアイコンに色を付け、内訳はその要素のツールチップが持つ
  */
 export type ScopeMod = {
-  direction: ModifierDirection;
+  /** 見出しやアイコンに足す、色の印のクラス */
+  markClass: string;
   /** `data-tooltip-html` に入れる内訳 */
   tooltipHTML: string;
 };
