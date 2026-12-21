@@ -7,8 +7,8 @@
 // lang/*.json はUI文字列でコメントではないので対象外。
 // APIに到達できないときは落とさずスキップする（check:roadmap と同じ設計）
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import path from "node:path";
-import { fetchIssueStates } from "./issue-state.ts";
+import { listFiles } from "./files.ts";
+import { fetchIssueStates, reportIssueRefs } from "./issue-state.ts";
 
 // コメント類。閉じた番号は「証拠: #N」の形だけ許す
 const CODE_TREES: [dir: string, exts: string[]][] = [
@@ -31,17 +31,9 @@ const DOCS_FILES = [
   "CLAUDE.md",
 ];
 
-const walk = (dir: string, exts: string[], files: string[]) => {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const entryPath = path.posix.join(dir, entry.name);
-    if (entry.isDirectory()) walk(entryPath, exts, files);
-    else if (exts.some((ext) => entry.name.endsWith(ext))) files.push(entryPath);
-  }
-};
-
 const codeFiles = [...CODE_FILES.filter((file) => existsSync(file))];
 for (const [dir, exts] of CODE_TREES) {
-  if (existsSync(dir)) walk(dir, exts, codeFiles);
+  if (existsSync(dir)) codeFiles.push(...listFiles(dir, exts));
 }
 
 // 「Issue #N」「PR #N」と裸の「#N」を拾う。ただしCSSでは数字だけの16進色と
@@ -80,14 +72,8 @@ if (refs.length === 0) {
   process.exit(0);
 }
 
-const numbers = [...new Set(refs.map((ref) => ref.number))];
-const { repo, states, unreachable } = await fetchIssueStates(numbers);
-
-if (unreachable.length > 0) {
-  console.warn(
-    `GitHub APIに到達できなかったので ${unreachable.length}件をスキップ: ${unreachable.join(", ")}`,
-  );
-}
+const found = await fetchIssueStates(new Set(refs.map(({ number }) => number)));
+const { repo, states } = found;
 
 const problems: string[] = [];
 for (const { file, line, text, number, evidence, docsStrict } of refs) {
@@ -106,20 +92,11 @@ for (const { file, line, text, number, evidence, docsStrict } of refs) {
   }
 }
 
-if (problems.length > 0) {
-  console.error(`Issue参照が規約に合わない: ${problems.length}件`);
-  for (const entry of problems) console.error(`  - ${entry}`);
-  console.error(
-    "直す先は参照している側。規約は docs/code-design.md「コメント」（コード）と docs/contributing.md「書き方」（docs本文）",
-  );
-  process.exit(1);
-}
-// 「照合していないのに緑」を OK と読ませない。スキップはスキップと言う
-if (states.size === 0) {
-  console.log("issue refs SKIP: GitHub APIに到達できず、1件も照合していない");
-} else {
-  const verified = refs.filter((ref) => states.has(ref.number)).length;
-  console.log(
-    `issue refs OK: ${verified}件の参照が規約に適合（照合 ${states.size}/${numbers.length}件）`,
-  );
-}
+reportIssueRefs(found, {
+  name: "issue refs",
+  refs,
+  problems,
+  ok: "の参照が規約に適合",
+  ng: "Issue参照が規約に合わない",
+  fix: "直す先は参照している側。規約は docs/code-design.md「コメント」（コード）と docs/contributing.md「書き方」（docs本文）",
+});

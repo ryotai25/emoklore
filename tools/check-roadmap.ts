@@ -7,7 +7,7 @@
 // pre-commit をネットワークに依存させない。CIでは GITHUB_TOKEN（issues: read）を
 // 渡してレート制限を避ける
 import { readFileSync } from "node:fs";
-import { fetchIssueStates } from "./issue-state.ts";
+import { fetchIssueStates, reportIssueRefs } from "./issue-state.ts";
 
 const DOC = "docs/roadmap.md";
 
@@ -29,14 +29,8 @@ if (items.length === 0) {
   process.exit(0);
 }
 
-const numbers = [...new Set(items.map((item) => item.number))];
-const { repo, states, unreachable } = await fetchIssueStates(numbers);
-
-if (unreachable.length > 0) {
-  console.warn(
-    `GitHub APIに到達できなかったので ${unreachable.length}件をスキップ: ${unreachable.join(", ")}`,
-  );
-}
+const found = await fetchIssueStates(new Set(items.map(({ number }) => number)));
+const { repo, states } = found;
 
 const problems: string[] = [];
 for (const { line, text, number, checked } of items) {
@@ -52,18 +46,11 @@ for (const { line, text, number, checked } of items) {
   }
 }
 
-if (problems.length > 0) {
-  console.error(`ロードマップとIssueの状態が食い違う: ${problems.length}件`);
-  for (const entry of problems) console.error(`  - ${entry}`);
-  console.error(`直す先はコードではなく ${DOC}。完了した行は [x] にし、済んだ参照は整理する`);
-  process.exit(1);
-}
-// 「照合していないのに緑」を OK と読ませない。スキップはスキップと言う
-if (states.size === 0) {
-  console.log("roadmap SKIP: GitHub APIに到達できず、1件も照合していない");
-} else {
-  const verified = items.filter((item) => states.has(item.number)).length;
-  console.log(
-    `roadmap OK: ${verified}件のIssue参照が状態と一致（照合 ${states.size}/${numbers.length}件）`,
-  );
-}
+reportIssueRefs(found, {
+  name: "roadmap",
+  refs: items,
+  problems,
+  ok: "のIssue参照が状態と一致",
+  ng: "ロードマップとIssueの状態が食い違う",
+  fix: `直す先はコードではなく ${DOC}。完了した行は [x] にし、済んだ参照は整理する`,
+});
