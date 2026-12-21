@@ -31,6 +31,8 @@ dnd5e の module 構成（applications / data / dice / documents / config / util
 `resultLabel` などは `_prepareChatRenderContext` に載せるためのもので、「結果の表現」に
 含まれる。ここで言う「置かないもの」はシートとダイアログを指す。
 
+**`config/` の表は丸ごと差し替えられない。** `data/` のスキーマは `config/` の表を直接 import して組むので、他のモジュールが `CONFIG.EMOKLORE.skills = {...}` のように表を置き換えても、スキーマには届かない。`CONFIG.EMOKLORE` は同じオブジェクトを公開しているだけなので、エントリの中身（ラベルやアイコン）をその場で書き換える分には、どこから読んでも同じ値になる。スキーマが `init` より前の `CONFIG.EMOKLORE` に依存しないようにするための決めごと。
+
 層どうしのimportの方向（どの層がどこを読んでよいか）は [コード設計の規約](/code-design) が正。上の表は責務と「置かないもの」を決めるもので、矢印までは決めていない。
 
 ## モジュール連携
@@ -158,17 +160,16 @@ Foundryは `Document#update` をサーバ側で権限検査するので、OWNER�
 
 ## 既知の構造的課題
 
-1. **スキーマ定義が `CONFIG.EMOKLORE` に依存**: `module/data/` のアクターと共鳴判定の要求カードのスキーマが、キー集合を得るために定義時点で `CONFIG.EMOKLORE` を読む。`CONFIG.EMOKLORE` を設定するのは自分の `init` フックなので制御下にあるが、他モジュールが `init` 中に `Actor.dataModels.character.schema` へ触ると壊れうる。`TypedObjectField` での解消は検討したうえで見送った（下記）
-2. **Actorの種別とunion**: `EmokloreActor#system` は3種別のunionなので、一部の種別しか持たないもの（共鳴値・技能判定）には型述語（`isCharacter` / `isCharacterLike` / `isKai`）で絞ってから触る。人間NPCが共鳴者と実装を共有するのは、ルール上「人間NPCに専用ルールは無く、判定が要るなら共鳴者と同じ作り」だから。怪異は能力値の標準ブロックを持たない別形状になる
-3. **`config/` の副作用**: `module/config/index.ts` が import 時に `preLocalize` を呼び、`performPreLocalization` が `CONFIG.EMOKLORE` を破壊的に書き換える。この表の「`config/` に置かないもの」に反するが、dnd5e / draw-steel 由来の確立したパターンなので当面は踏襲する
-4. **取り込みのパーサが `CONFIG.EMOKLORE` を読む**: `utils/charsheet-importer.ts` の `buildImportIndexes()` が表示名からキーへの逆引き索引を `CONFIG.EMOKLORE` から作る。解析関数そのもの（`parseSkills` / `parseEmotions`）は索引を引数で受けるので単体テストできるが、索引を作るところは Foundry の起動を要る。完全に純粋化するなら索引を呼び出し側から渡す形になり、変更が呼び出し側まで広がる（Issue #58）
-5. **型チェックが飛びうる**: Actions cacheが切れた時期に、secretsの渡らないPR（フォークとDependabot）が出ると、CIは型チェックを飛ばして緑になる。延命と受け皿は[コントリビュートガイド](/contributing#自動チェック)にあるが、**穴が完全に塞がるわけではない**（本体ソースを持たない人のPRは、型チェックを一度も通さないまま緑になりうる）
+1. **Actorの種別とunion**: `EmokloreActor#system` は3種別のunionなので、一部の種別しか持たないもの（共鳴値・技能判定）には型述語（`isCharacter` / `isCharacterLike` / `isKai`）で絞ってから触る。人間NPCが共鳴者と実装を共有するのは、ルール上「人間NPCに専用ルールは無く、判定が要るなら共鳴者と同じ作り」だから。怪異は能力値の標準ブロックを持たない別形状になる
+2. **`config/` の副作用**: `module/config/index.ts` が import 時に `preLocalize` を呼び、`performPreLocalization` が `CONFIG.EMOKLORE` を破壊的に書き換える。この表の「`config/` に置かないもの」に反するが、dnd5e / draw-steel 由来の確立したパターンなので当面は踏襲する
+3. **取り込みのパーサが `CONFIG.EMOKLORE` を読む**: `utils/charsheet-importer.ts` の `buildImportIndexes()` が表示名からキーへの逆引き索引を `CONFIG.EMOKLORE` から作る。解析関数そのもの（`parseSkills` / `parseEmotions`）は索引を引数で受けるので単体テストできるが、索引を作るところは Foundry の起動を要る。完全に純粋化するなら索引を呼び出し側から渡す形になり、変更が呼び出し側まで広がる（Issue #58）
+4. **型チェックが飛びうる**: Actions cacheが切れた時期に、secretsの渡らないPR（フォークとDependabot）が出ると、CIは型チェックを飛ばして緑になる。延命と受け皿は[コントリビュートガイド](/contributing#自動チェック)にあるが、**穴が完全に塞がるわけではない**（本体ソースを持たない人のPRは、型チェックを一度も通さないまま緑になりうる）
 
 ## 検討して見送ったもの
 
 ### `TypedObjectField` によるスキーマの静的化
 
-`CONFIG.EMOKLORE` への定義時依存（課題1）を消す手段になるが、**採らない**。
+技能や能力値のキーをスキーマに固定で持つのをやめ、表から動的に引く形にする手段になるが、**採らない**。
 
 本体ソース（`common/data/fields.mjs`）で確認できる性質:
 
@@ -180,7 +181,7 @@ Foundryは `Document#update` をサーバ側で権限検査するので、OWNER�
 - `skill.field.fields.characteristic.choices` の有無で、能力値の select と静的表示を出し分けている
 - `skill.field.fields.specialization` の有無で、専門分野の入力欄を出し分けている
 
-`TypedObjectField` にするとこれらは表現できず、ルールが config 参照＋実行時コードへ散る。得られるのは定義時依存の解消だけで、その依存が起こす事故は起きておらず、`CONFIG.EMOKLORE` を設定するのは自分の `init` フックで制御下にある。
+`TypedObjectField` にするとこれらは表現できず、ルールが config 参照＋実行時コードへ散る。
 
 再検討する価値があるのは、固定35技能の表自体を**ユーザーが追加・削除できるようにする**場合。そのときは固定キーのスキーマが成立しなくなるため、前提が変わる。
 
