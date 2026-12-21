@@ -31,12 +31,30 @@
     margin-block-start: 0;
   }
 
+  /* NPC・怪異の名前。本体は h1 に見出し用の書体を当てるので、共鳴者の名前と同じ
+     本文の書体に戻す */
+  .em-npc__name,
+  .em-kai__name {
+    margin: 0;
+    font-family: inherit;
+    font-size: var(--font-size-20);
+    font-weight: normal;
+  }
+
+  /* HP/MPアイコンは共鳴者のメータ（.em-meter__icon）と同じ寸法にする。
+     **同じトークンを引く。** 別々の値で書くと、片方を変えたときに黙って揃わなくなる */
+  .em-npc__resource-icon,
+  .em-kai__resource-icon {
+    font-size: var(--font-size-16);
+  }
+
   /* ラベルと値を1行に詰める。項目の詰め方をNPC・怪異の2シートで揃えるために共有する */
   .em-npc__resource,
   .em-npc__resource-edit,
   .em-npc__characteristic,
+  .em-kai__resource,
+  .em-kai__resource-edit,
   .em-kai__stat,
-  .em-kai__stat-edit,
   .em-kai__field,
   .em-kai__attack-fields label {
     display: flex;
@@ -48,6 +66,7 @@
      桁が変わっても行の幅が動かない。3rem は3桁ぶんで、remなのでフォントサイズ設定に追従する */
   .em-npc__resource-edit input,
   .em-npc__characteristic input,
+  .em-kai__resource-edit input,
   .em-kai__stat input,
   .em-kai__field input[type="number"],
   .em-kai__attack-fields input[type="number"] {

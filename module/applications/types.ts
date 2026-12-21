@@ -562,5 +562,26 @@ export type KaiSheetContext = SheetContextBase<EmokloreActor, KaiDataModel> & {
    * コンテキスト側で解決しておく
    */
   attackFields?: SchemaField["fields"];
+  /** 閲覧モードの攻撃の行。保存値の並びのまま、見せる形に整えたもの */
+  attackRows?: KaiAttackRow[];
   effects?: ReturnType<typeof import("../utils/effects").prepareActiveEffectCategories>;
+};
+
+/**
+ * 怪異の攻撃1行（閲覧）。名前・ダイス・判定値・ダメージ・消費MPの5列に載せる。
+ *
+ * 技能の行と同じ読み方にしてある — 技能は「Lv（＝振る数）」の右に判定値の枠、
+ * 攻撃は「2DM」の右に判定値の枠。判定値だけが枠に入る
+ */
+export type KaiAttackRow = {
+  /** 攻撃名。未記入なら代わりの表示名 */
+  name: string;
+  /** 振るダイス。「2DM」。判定を持たない攻撃は「判定なし（成功数3）」 */
+  dice: string;
+  /** 判定値。判定を持たない攻撃は null（枠ごと出さない） */
+  target: number | null;
+  /** 読める形にしたダメージ式。持たなければ空文字 */
+  damage: string;
+  /** 消費MP。0なら出さない */
+  mpCost: number;
 };

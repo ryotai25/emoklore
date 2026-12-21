@@ -1,25 +1,24 @@
-/* 閲覧モードの能力値。アイコン・名前・値の小さな枠を並べる。
-   編集モードは段入力つきの行になる（stat-row.css） */
+/* 名前と数字の小さな枠。能力値（共鳴者のサイドバー、NPC）と、怪異の装甲・イニシアチブ・
+   共鳴判定の値に使う。編集モードは入力になる（共鳴者は stat-row.css、NPC・怪異は各シート） */
 
 @layer components {
-  /* 枠を折り返して並べる。日本語なら2列に収まる。
+  /* 枠を折り返して並べる。1つの枠は 6rem を下限に、行の幅を等分して伸びる。
+     サイドバーなら2列、NPCシートの幅なら4列になる。
 
-     列数を固定しないのは英語のため。ラベルが長い（Intelligence）と半分の幅に
-     収まらないので、収まらない枠は1つで1行を使わせる（min-width: max-content）。
+     列数を固定しないのは英語のため。ラベルが長い（Intelligence）と狭い枠に
+     収まらないので、収まらない枠は自分の幅を取らせる（min-width: max-content）。
      切り詰めると読めなくなり、列数を言語で分岐させると規則が2系統になる */
   .em-stat-tiles {
     display: flex;
     flex-wrap: wrap;
     gap: var(--spacer-4);
-    padding: var(--spacer-8);
   }
 
   .em-stat-tile {
-    display: grid;
-    grid-template-columns: var(--emoklore-row-control-size) 1fr auto;
+    display: flex;
     align-items: center;
     gap: var(--spacer-4);
-    flex: 1 1 calc(50% - var(--spacer-4));
+    flex: 1 1 6rem;
     min-width: max-content;
     padding: var(--spacer-2) var(--spacer-8) var(--spacer-2) var(--spacer-4);
     border-radius: var(--emoklore-box-radius);
@@ -27,7 +26,17 @@
   }
 
   .em-stat-tile__icon {
-    justify-self: center;
+    width: var(--emoklore-row-control-size);
+    text-align: center;
+  }
+
+  /* 名前が余りを取り、数字を右端へ送る。アイコンを持たない枠は左の詰めを足して揃える */
+  .em-stat-tile__label {
+    flex: 1;
+  }
+
+  .em-stat-tile__label:first-child {
+    padding-inline-start: var(--spacer-4);
   }
 
   .em-stat-tile__value {

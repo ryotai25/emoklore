@@ -4,6 +4,7 @@ import type { KaiAttack, KaiDataModel } from "../data/kai";
 import type { EmokloreActor } from "../documents/actor";
 import { formatEmotion } from "../utils/emotion";
 import { enrichDocumentHTML } from "../utils/sheet";
+import { formatSuccessFormula } from "../utils/weapon";
 import { EmokloreActorSheet } from "./actor-sheet";
 import { buildEffectCategories } from "./context/actor";
 import { EmotionPicker } from "./emotion-picker";
@@ -53,6 +54,7 @@ export class EmokloreKaiSheet extends EmokloreActorSheet {
     tabs: EmokloreActorSheet.TAB_NAV_PART,
     status: {
       template: systemPath("templates/actor/kai-status.hbs"),
+      templates: ["templates/actor/partials/stat-tile.hbs"].map(systemPath),
       scrollable: [""],
     },
     attacks: {
@@ -100,6 +102,15 @@ export class EmokloreKaiSheet extends EmokloreActorSheet {
         // 本体の getField は DataField を返すので、要素のスキーマとして名乗り直す。
         // attacks が ArrayField(SchemaField) であることは data/kai.ts の定義側で決まっている
         context.attackFields = (system.schema.getField("attacks.element") as SchemaField).fields;
+        context.attackRows = system.attacks.map((attack) => ({
+          name: attack.name || _loc("EMOKLORE.ChatMessage.kaiAttack.UnnamedAttack"),
+          dice: attack.judgeless
+            ? _loc("EMOKLORE.Sheet.kai.JudgelessCheck", { successes: attack.fixedSuccess })
+            : _loc("EMOKLORE.Sheet.kai.DiceCount", { dice: attack.diceCount }),
+          target: attack.judgeless ? null : attack.target,
+          damage: formatSuccessFormula(attack.damage),
+          mpCost: attack.mpCost,
+        }));
         break;
       case "effects":
         // 共鳴者と違いハウリングの専用区分を持たないので、乗ってしまった効果も隠さず出す

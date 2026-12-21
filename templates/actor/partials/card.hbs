@@ -27,7 +27,12 @@
   {{#if isPlay}}
   <div class="em-stat-tiles">
     {{#each characteristics as |chr key|}}
-    {{> "systems/emoklore/templates/actor/partials/stat-row.hbs" stat=chr key=key view=true}}
+    {{> "systems/emoklore/templates/actor/partials/stat-tile.hbs"
+      key=key
+      icon=chr.icon
+      label=chr.field.fields.value.label
+      value=chr.value
+      mod=chr.mod}}
     {{/each}}
   </div>
   {{else}}
@@ -38,7 +43,7 @@
     </div>
 
     {{#each characteristics as |chr key|}}
-    {{> "systems/emoklore/templates/actor/partials/stat-row.hbs" stat=chr key=key view=false}}
+    {{> "systems/emoklore/templates/actor/partials/stat-row.hbs" stat=chr key=key}}
     {{/each}}
   </div>
   {{/if}}

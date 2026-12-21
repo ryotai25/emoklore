@@ -1,56 +1,64 @@
 {{! 怪異の攻撃タブ。攻撃は怪異の固有技能も兼ねるので、判定だけのものも並ぶ }}
 <section class="tab attacks {{tab.cssClass}}" data-group="primary" data-tab="attacks">
-  <header class="em-section-head em-kai__block-head">
-    <h3>{{localize "EMOKLORE.Actor.kai.Attacks"}}</h3>
+  <header class="em-section-head">
+    <h3 class="em-section-title">{{localize "EMOKLORE.Actor.kai.Attacks"}}</h3>
     {{#unless isPlay}}
-      <button type="button" data-action="addAttack">
+      <a class="em-rollable em-section-head__action" data-action="addAttack"
+        data-tooltip='{{localize "DOCUMENT.Create" type=""}}'>
         <i class="fa-solid fa-plus" inert></i>
-      </button>
+      </a>
     {{/unless}}
   </header>
-  <ul class="em-kai__attack-list">
-    {{#each system.attacks}}
+  {{#if isPlay}}
+  {{! 閲覧: 名前・ダイス・判定値・ダメージ・消費MPの5列。技能の行と同じ読み方で、
+      名前が判定のトリガ、枠（em-target）に入るのは判定値だけ。
+      持たない値のセルも置いて列を保つ }}
+  <ul class="em-kai__attack-list em-kai__attack-list--play">
+    {{#each attackRows}}
       <li class="em-kai__attack" data-attack-index="{{@index}}">
-        {{#if ../isPlay}}
-          <a class="em-rollable em-kai__attack-name" data-action="useAttack">
-            {{#if name}}{{name}}{{else}}{{localize "EMOKLORE.ChatMessage.kaiAttack.UnnamedAttack"}}{{/if}}
-          </a>
-          {{! ラベルはスキーマから引く（attackFields）。攻撃の性質なので、
-              チャットカードと同じところを見る }}
-          <span>
-            {{#if judgeless}}
-              {{@root.attackFields.judgeless.label}} {{fixedSuccess}}
-            {{else}}
-              {{diceCount}}DM≦{{target}}
-            {{/if}}
-          </span>
-          {{#if damage}}<span class="em-kai__attack-damage">{{damage}}</span>{{/if}}
-          {{#if mpCost}}<span>{{@root.attackFields.mpCost.label}}{{mpCost}}</span>{{/if}}
-        {{else}}
-          {{! ラベルとプレースホルダはスキーマから引く（コンテキストの attackFields）。
-              name 属性だけは添字が要るのでここで組み立てる }}
-          <input class="em-kai__attack-name-input" type="text" name="system.attacks.{{@index}}.name"
-            value="{{name}}" placeholder="{{@root.attackFields.name.placeholder}}" />
-          <div class="em-kai__attack-fields">
-            <label>{{@root.attackFields.diceCount.label}}
-              <input type="number" name="system.attacks.{{@index}}.diceCount" value="{{diceCount}}" min="0" /></label>
-            <label>{{@root.attackFields.target.label}}
-              <input type="number" name="system.attacks.{{@index}}.target" value="{{target}}" min="0" /></label>
-            <label>{{@root.attackFields.damage.label}}
-              <input type="text" name="system.attacks.{{@index}}.damage" value="{{damage}}"
-                placeholder="{{@root.attackFields.damage.placeholder}}" /></label>
-            <label>{{@root.attackFields.mpCost.label}}
-              <input type="number" name="system.attacks.{{@index}}.mpCost" value="{{mpCost}}" min="0" /></label>
-            <label>{{@root.attackFields.judgeless.label}}
-              <input type="checkbox" name="system.attacks.{{@index}}.judgeless" {{checked judgeless}} /></label>
-            <label>{{@root.attackFields.fixedSuccess.label}}
-              <input type="number" name="system.attacks.{{@index}}.fixedSuccess" value="{{fixedSuccess}}" min="0" /></label>
-          </div>
-          <a data-action="deleteAttack" data-tooltip="APPLICATION.ACTIONS.Delete">
-            <i class="fa-solid fa-trash" inert></i>
-          </a>
-        {{/if}}
+        <a class="em-rollable em-kai__attack-name" data-action="useAttack">{{name}}</a>
+        <span class="em-kai__attack-dice">{{dice}}</span>
+        {{! 判定を持たない攻撃は判定値が無い。空の枠は出さず、セルだけ置く }}
+        {{#if (eq target null)}}<span></span>{{else}}<span class="em-target">{{target}}</span>{{/if}}
+        <span class="em-kai__attack-damage">{{damage}}</span>
+        <span class="em-kai__attack-cost">
+          {{#if mpCost}}
+            {{! 消費MPはヘッダのMPと同じアイコンで示す }}
+            <i class="fa-solid fa-wand-magic-sparkles" data-tooltip="{{@root.attackFields.mpCost.label}}"></i>
+            {{mpCost}}
+          {{/if}}
+        </span>
       </li>
     {{/each}}
   </ul>
+  {{else}}
+  <ul class="em-kai__attack-list">
+    {{#each system.attacks}}
+      <li class="em-kai__attack" data-attack-index="{{@index}}">
+        {{! ラベルとプレースホルダはスキーマから引く（コンテキストの attackFields）。
+            name 属性だけは添字が要るのでここで組み立てる }}
+        <input class="em-kai__attack-name-input" type="text" name="system.attacks.{{@index}}.name"
+          value="{{name}}" placeholder="{{@root.attackFields.name.placeholder}}" />
+        <div class="em-kai__attack-fields">
+          <label>{{@root.attackFields.diceCount.label}}
+            <input type="number" name="system.attacks.{{@index}}.diceCount" value="{{diceCount}}" min="0" /></label>
+          <label>{{@root.attackFields.target.label}}
+            <input type="number" name="system.attacks.{{@index}}.target" value="{{target}}" min="0" /></label>
+          <label>{{@root.attackFields.damage.label}}
+            <input type="text" name="system.attacks.{{@index}}.damage" value="{{damage}}"
+              placeholder="{{@root.attackFields.damage.placeholder}}" /></label>
+          <label>{{@root.attackFields.mpCost.label}}
+            <input type="number" name="system.attacks.{{@index}}.mpCost" value="{{mpCost}}" min="0" /></label>
+          <label>{{@root.attackFields.judgeless.label}}
+            <input type="checkbox" name="system.attacks.{{@index}}.judgeless" {{checked judgeless}} /></label>
+          <label>{{@root.attackFields.fixedSuccess.label}}
+            <input type="number" name="system.attacks.{{@index}}.fixedSuccess" value="{{fixedSuccess}}" min="0" /></label>
+        </div>
+        <a data-action="deleteAttack" data-tooltip="APPLICATION.ACTIONS.Delete">
+          <i class="fa-solid fa-trash" inert></i>
+        </a>
+      </li>
+    {{/each}}
+  </ul>
+  {{/if}}
 </section>
