@@ -10,7 +10,7 @@ import type { HowlingDrawState } from "../data/messages/howling-draw";
 import type { EmokloreActor } from "../documents/actor";
 import { isItemDocument } from "../utils/documents";
 import { localizeHowlingCategory, type TableResult } from "../utils/howling";
-import { formatSkillRefs } from "../utils/skill";
+import { formatSkillRefs } from "../utils/skill-ref";
 import { createCardMessage } from "./message";
 
 const TEMPLATE = systemPath("templates/chat/howling-draw.hbs");

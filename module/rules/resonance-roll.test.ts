@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   normalizeIntensity,
+  normalizeRise,
   type ResonanceRollParams,
+  resolveResonanceOutcome,
   resolveResonanceRoll,
+  resolveRiseFormula,
 } from "./resonance-roll";
 import { type ModifierSet, NO_MODIFIER } from "./types";
 
@@ -94,5 +97,54 @@ describe("resolveResonanceRoll", () => {
       successMod: 1,
       dmFormula: "3DM≦(4-2)",
     });
+  });
+});
+
+describe("resolveRiseFormula", () => {
+  it("共鳴判定は成功したときだけ上昇値の式を返す", () => {
+    const at = (successCount: number) =>
+      resolveRiseFormula({ possessionMode: false, successCount, rise: "1d3" });
+
+    expect(at(1)).toBe("1d3");
+    expect(at(0)).toBe("");
+    expect(at(-1)).toBe("");
+  });
+
+  it("憑依判定は成否によらず1上がり、上昇値の指定を読まない", () => {
+    const at = (successCount: number) =>
+      resolveRiseFormula({ possessionMode: true, successCount, rise: "3" });
+
+    expect(at(2)).toBe("1");
+    expect(at(-1)).toBe("1");
+  });
+});
+
+describe("normalizeRise", () => {
+  it.each([
+    [2, 2],
+    [1.5, 2],
+    [0.4, 0],
+    [-2, 0],
+    [Number.NaN, 0],
+  ])("%d は %d になる", (value, expected) => {
+    expect(normalizeRise(value)).toBe(expected);
+  });
+});
+
+describe("resolveResonanceOutcome", () => {
+  it("共鳴判定はトリプル以上でハウリングが起きる", () => {
+    const at = (successCount: number) =>
+      resolveResonanceOutcome({ possessionMode: false, successCount, mentality: 1 });
+
+    expect(at(2)).toEqual({ howling: false, possessionReached: false });
+    expect(at(3)).toEqual({ howling: true, possessionReached: false });
+  });
+
+  it("憑依判定は【精神】以上で到達し、ハウリングは起きない", () => {
+    const at = (successCount: number) =>
+      resolveResonanceOutcome({ possessionMode: true, successCount, mentality: 4 });
+
+    expect(at(3)).toEqual({ howling: false, possessionReached: false });
+    expect(at(4)).toEqual({ howling: false, possessionReached: true });
   });
 });

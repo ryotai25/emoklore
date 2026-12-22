@@ -9,10 +9,7 @@
 import { createResonanceOutcomeMessage } from "../chat/resonance-outcome";
 import { createResonanceRequestMessage } from "../chat/resonance-request";
 import { createSkillRequestMessage } from "../chat/skill-request";
-import { isBaseSkillKey } from "../config/base-skills";
-import { isSkillKey } from "../config/skills";
 import type { CharacterDataModel } from "../data/character";
-import type { SkillRef } from "../data/character-like";
 import type {
   ResonanceRequestModel,
   ResonanceRequestState,
@@ -21,10 +18,16 @@ import type { SkillRequestModel } from "../data/messages/skill-request";
 import { EmokloreRoll } from "../dice/emoklore-roll";
 import type { EmokloreActor } from "../documents/actor";
 import { raiseResonanceForActor } from "../documents/queries";
-import { HOWLING_SUCCESS, POSSESSION_RISE, type ResonanceMatch } from "../rules/resonance-roll";
-import { meetsRequirement } from "../rules/success";
+import {
+  isResonanceMatch,
+  normalizeRise,
+  type ResonanceMatch,
+  resolveResonanceOutcome,
+  resolveRiseFormula,
+} from "../rules/resonance-roll";
 import { getSetting } from "../settings";
 import { matchEmotion } from "../utils/emotion";
+import { resolveSkillRef } from "../utils/skill-ref";
 import { resolveActingActor, resolveActingActors } from "../utils/targets";
 import { promptResonanceRequest } from "./dialogs/resonance-request-dialog";
 import { promptResonanceRoll } from "./dialogs/resonance-roll-dialog";
@@ -37,7 +40,9 @@ import { promptSkillRequest } from "./dialogs/skill-request-dialog";
  * それぞれの判定メッセージとして出る。
  */
 export async function rollRequested(this: SkillRequestModel, target: HTMLElement): Promise<void> {
-  const ref = toSkillRef(target.dataset.kind, target.dataset.key);
+  // カスタム技能はアクター固有なので要求には入らない
+  const { kind, key } = target.dataset;
+  const ref = resolveSkillRef({ kind, key });
   if (!ref) return;
 
   const actor = resolveActingActor();
@@ -66,20 +71,6 @@ export async function requestSkillCheck(): Promise<void> {
   if (!input) return;
 
   await createSkillRequestMessage(input);
-}
-
-/**
- * ボタンの dataset から判定の参照を組み立てる。
- *
- * dataset もカードの保存データも外から来た文字列なので、キーとして名乗る前に確かめる。
- * カスタム技能はアクター固有なので要求には入らない。
- */
-function toSkillRef(kind: string | undefined, key: string | undefined): SkillRef | null {
-  if (!key) return null;
-  if (kind === "base") return isBaseSkillKey(key) ? { kind: "base", key } : null;
-  if (kind === "skill") return isSkillKey(key) ? { kind: "skill", key } : null;
-
-  return null;
 }
 
 /**
@@ -127,11 +118,11 @@ async function rollResonanceFor(
     rise: changed.after - changed.before,
     before: changed.before,
     after: changed.after,
-    // 憑依判定ではハウリングが起きない（ルールブックの変種の規定）
-    howling: !request.possessionMode && successCount >= HOWLING_SUCCESS,
-    possessionReached:
-      request.possessionMode &&
-      meetsRequirement(successCount, actor.system.characteristics.mentality.value),
+    ...resolveResonanceOutcome({
+      possessionMode: request.possessionMode,
+      successCount,
+      mentality: actor.system.characteristics.mentality.value,
+    }),
     kaiUuid: request.kaiUuid,
   });
 }
@@ -187,14 +178,10 @@ async function raiseResonance(
     return { before: current, after: current };
   }
 
-  // 憑依判定は成否によらず1上がる。共鳴判定は成功したときだけ上昇値ぶん
-  const rise = request.possessionMode
-    ? POSSESSION_RISE
-    : successCount > 0
-      ? await evaluateRise(request.rise)
-      : 0;
+  const { possessionMode, rise } = request;
+  const formula = resolveRiseFormula({ possessionMode, successCount, rise });
 
-  return raiseResonanceForActor(actor, rise);
+  return raiseResonanceForActor(actor, await evaluateRise(formula));
 }
 
 /**
@@ -206,14 +193,14 @@ async function evaluateRise(formula: string): Promise<number> {
   if (!formula) return 0;
 
   const asNumber = Number(formula);
-  if (Number.isInteger(asNumber)) return Math.max(asNumber, 0);
+  if (Number.isInteger(asNumber)) return normalizeRise(asNumber);
 
   if (!foundry.dice.Roll.validate(formula)) return 0;
 
   const roll = new foundry.dice.Roll(formula);
   await roll.evaluate();
 
-  return Math.max(roll.total ?? 0, 0);
+  return normalizeRise(roll.total ?? 0);
 }
 
 /** DLからの共鳴判定要求を作ってチャットに出す。怪異シートとチャット欄から呼ばれる */
@@ -225,7 +212,3 @@ export async function requestResonanceCheck(
 
   await createResonanceRequestMessage(input);
 }
-
-/** 保存データの一致度は文字列なので、使う前に確かめる */
-const isResonanceMatch = (value: string): value is ResonanceMatch =>
-  value === "none" || value === "root" || value === "completely";

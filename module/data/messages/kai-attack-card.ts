@@ -1,6 +1,6 @@
 import { canRollKaiDamage } from "../../rules/kai-attack";
 import type { CardActions } from "../../utils/chat-card";
-import { diceFormulaValidator } from "../kai";
+import { diceFormulaField } from "../fields";
 import {
   AttackCardModel,
   type AttackProgress,
@@ -44,13 +44,7 @@ const defineKaiAttackCardSchema = () => {
     // 怪異を消したり攻撃欄を編集したあとでも、そのカードは出したときの内容で振れる
     diceCount: new NumberField({ required: true, integer: true, min: 0, initial: 1 }),
     target: new NumberField({ required: true, integer: true, min: 0, initial: 7 }),
-    damageFormula: new StringField({
-      required: true,
-      blank: true,
-      initial: "",
-      validate: diceFormulaValidator,
-      validationError: "is not a valid dice formula",
-    }),
+    damageFormula: diceFormulaField(),
   };
 };
 

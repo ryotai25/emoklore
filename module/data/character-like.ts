@@ -1,7 +1,11 @@
-import { type BaseSkillKey, isBaseSkillKey } from "../config/base-skills";
-import type { CharacteristicKey } from "../config/characteristics";
-import type { SkillGroupKey } from "../config/skill-groups";
-import { isSkillKey, type SkillKey } from "../config/skills";
+import { type BaseSkillKey, baseSkills } from "../config/base-skills";
+import {
+  type CharacteristicKey,
+  characteristicChoices,
+  characteristics,
+} from "../config/characteristics";
+import { type SkillGroupKey, skillGroups } from "../config/skill-groups";
+import { type SkillKey, skills } from "../config/skills";
 import { calculateArmorTotal } from "../rules/armor";
 import { resolveCustomSkill } from "../rules/custom-skill";
 import {
@@ -24,6 +28,7 @@ import type { SkillRollParams } from "../rules/skill-roll";
 import { type ModifierSet, NO_MODIFIER } from "../rules/types";
 import { isActorDocument, isItemDocument } from "../utils/documents";
 import { typedEntries } from "../utils/object";
+import type { TableSkillRef } from "../utils/skill-ref";
 import type { ArmorDataModel, SkillDataModel } from "./item-models";
 import { EmokloreSystemDataModel } from "./system-model";
 
@@ -38,21 +43,9 @@ const { NumberField, SchemaField, StringField, TypedObjectField } = foundry.data
  * 種別とキーが必ず対応するようにする。
  */
 export type SkillRef =
-  | { kind: "skill"; key: SkillKey }
-  | { kind: "base"; key: BaseSkillKey }
+  | TableSkillRef
   /** カスタム技能。表ではなく所持アイテムに居るので、キーではなくアイテムのidで指す */
   | { kind: "custom"; id: string };
-
-/**
- * 外から来た文字列を SkillRef に変える。キーとして通らなければ null。
- *
- * 種別が実行時にしか決まらない呼び出し側（武器カードなど）が使う。
- * どちらの表を見るか静的に分かっているなら、型述語を直に使えばよい。
- */
-export const resolveSkillRef = (key: string, { base }: { base: boolean }): SkillRef | null => {
-  if (base) return isBaseSkillKey(key) ? { kind: "base", key } : null;
-  return isSkillKey(key) ? { kind: "skill", key } : null;
-};
 
 /**
  * カスタム技能1件ぶんのミラー。
@@ -271,7 +264,7 @@ export class CharacterLikeDataModel extends EmokloreSystemDataModel {
 
       characteristics: new SchemaField(
         Object.fromEntries(
-          typedEntries(CONFIG.EMOKLORE.characteristics).map(([chc]) => [
+          typedEntries(characteristics).map(([chc]) => [
             chc,
             new SchemaField({
               // label は指定しない。定義時に設定すると localizeSchema の `this.label ||= ...` に
@@ -285,7 +278,7 @@ export class CharacterLikeDataModel extends EmokloreSystemDataModel {
 
       skills: new SchemaField(
         Object.fromEntries(
-          typedEntries(CONFIG.EMOKLORE.skills).map(
+          typedEntries(skills).map(
             ([skill, { characteristic, characteristicOptions, hasSpecialization }]) => [
               skill,
               new SchemaField({
@@ -306,10 +299,7 @@ export class CharacterLikeDataModel extends EmokloreSystemDataModel {
                   ...(characteristicOptions
                     ? {
                         choices: Object.fromEntries(
-                          characteristicOptions.map((key) => [
-                            key,
-                            `EMOKLORE.Config.characteristics.${key}`,
-                          ]),
+                          characteristicOptions.map((key) => [key, characteristicChoices[key]]),
                         ),
                       }
                     : {}),
@@ -325,7 +315,7 @@ export class CharacterLikeDataModel extends EmokloreSystemDataModel {
 
       baseSkills: new SchemaField(
         Object.fromEntries(
-          typedEntries(CONFIG.EMOKLORE.baseSkills).map(([skill, { characteristic }]) => [
+          typedEntries(baseSkills).map(([skill, { characteristic }]) => [
             skill,
             new SchemaField({
               level: new NumberField({
@@ -378,7 +368,7 @@ export class CharacterLikeDataModel extends EmokloreSystemDataModel {
 
       skillGroups: new SchemaField(
         Object.fromEntries(
-          typedEntries(CONFIG.EMOKLORE.skillGroups).map(([group]) => [
+          typedEntries(skillGroups).map(([group]) => [
             group,
             new SchemaField({
               // label は持たない。_loc した結果を initial に焼き込むと、
@@ -515,7 +505,7 @@ export class CharacterLikeDataModel extends EmokloreSystemDataModel {
     }
 
     if (ref.kind === "base") {
-      const { label, group } = CONFIG.EMOKLORE.baseSkills[ref.key];
+      const { label, group } = baseSkills[ref.key];
       // 基本技能に isExtra / specialization はない
       return {
         params: this.#toRollParams(this.baseSkills[ref.key], group),
@@ -525,7 +515,7 @@ export class CharacterLikeDataModel extends EmokloreSystemDataModel {
       };
     }
 
-    const { label, group, isExtra } = CONFIG.EMOKLORE.skills[ref.key];
+    const { label, group, isExtra } = skills[ref.key];
     const entry = this.skills[ref.key];
 
     return {

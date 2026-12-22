@@ -1,5 +1,4 @@
 import type { CardActions } from "../../utils/chat-card";
-import { fetchActor } from "../../utils/documents";
 import { type CardIdentity, ChatCardModel } from "./card-model";
 
 const { ArrayField, DocumentUUIDField, NumberField, SchemaField, StringField } =
@@ -55,6 +54,9 @@ const defineDamageAppliedSchema = () => {
  * （`system.addListeners`）が要る。subtype なしの content だけのメッセージでは
  * そこが無いので、武器カードと同じ形のサブタイプにして
  * `renderChatMessageHTML` の汎用配線に乗せる。
+ *
+ * ハンドラは状態の付与を駆動するので `applications/` 側にあり、`emoklore.ts` の init が
+ * `ACTIONS` へ登録する。
  */
 export class DamageAppliedModel extends ChatCardModel {
   declare resource: ResourceKind;
@@ -67,50 +69,9 @@ export class DamageAppliedModel extends ChatCardModel {
   };
 
   /** 案内のボタン。`data-action` の値と対応する。モジュールはここに足せる */
-  static override ACTIONS: CardActions<DamageAppliedModel>;
+  static override ACTIONS: CardActions<DamageAppliedModel> = {};
 
   static override defineSchema() {
     return defineDamageAppliedSchema();
   }
-
-  /**
-   * 境界の案内から状態を付与する。付与だけで、外すのはトークンのHUDから。
-   *
-   * 権限が無ければ付与できない（ActiveEffect の作成をサーバが検査する）。
-   * ダメージ適用のようなGM委譲はせず警告に留める。押すのはほぼDLで、
-   * 必要になったら documents/queries.ts にクエリを1種足せば委譲できる。
-   */
-  async applyStatus(button: HTMLElement): Promise<void> {
-    const { statusId, actorUuid } = button.dataset;
-    if (!statusId || !actorUuid) return;
-
-    const actor = await fetchActor(actorUuid);
-    if (!actor) {
-      ui.notifications?.warn("EMOKLORE.ChatMessage.Common.ActorMissing", {
-        localize: true,
-      });
-      return;
-    }
-    if (!actor.isOwner) {
-      ui.notifications?.warn("EMOKLORE.ChatMessage.damageApplied.NoPermission", {
-        localize: true,
-      });
-      return;
-    }
-
-    await actor.toggleStatusEffect(statusId, { active: true });
-
-    // カードの見た目は変わらないので、付いたことだけ通知で返す
-    ui.notifications?.info("EMOKLORE.ChatMessage.damageApplied.StatusApplied", {
-      format: {
-        name: actor.name,
-        status: _loc(CONFIG.statusEffects[statusId]?.name ?? ""),
-      },
-    });
-  }
 }
-
-// クラス本体の静的初期化子から prototype を引くと定義順に依存するので、外で組み立てる
-DamageAppliedModel.ACTIONS = {
-  applyStatus: DamageAppliedModel.prototype.applyStatus,
-};

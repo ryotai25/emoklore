@@ -1,12 +1,12 @@
 import { systemPath } from "../../constants";
 import type { RequestedSkill, SkillRequestState } from "../../data/messages/skill-request";
+import { requirementChoices } from "../../utils/requirement";
 import {
   baseSkillOf,
   buildSkillRefGroups,
   parseSkillRefValue,
-  requirementChoices,
   toSkillRefValue,
-} from "../../utils/skill";
+} from "../../utils/skill-ref";
 import { fieldOf, promptForm } from "./form";
 
 const TEMPLATE = systemPath("templates/apps/skill-request.hbs");

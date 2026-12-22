@@ -11,7 +11,7 @@ import {
   isHowlingCategory,
 } from "../config/howling-categories";
 import { fetchActor } from "./documents";
-import { type SkillRollShortcut, toSkillRollShortcuts } from "./skill";
+import { type SkillRollShortcut, toSkillRollShortcuts } from "./skill-ref";
 
 /** 本体の型に出ないメンバーだけを補う。共鳴表として使うぶんだけ */
 type ResonanceTable = {
