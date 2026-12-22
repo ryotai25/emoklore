@@ -77,6 +77,9 @@ export const assertInPage = async <A extends unknown[]>(
 
 type ActorSystems = { character: CharacterDataModel; npc: NpcDataModel; kai: KaiDataModel };
 
+/** シートのモード */
+export type Mode = "play" | "edit";
+
 /** モードを切り替えられるシート。mixin が返すクラスの型は外から名指せないので構造で受ける */
 export type ModeSheet = foundry.applications.api.ApplicationV2 & {
   isEditMode: boolean;
@@ -177,6 +180,11 @@ type TokenOf<A> = foundry.documents.TokenDocument & {
 
 type Note = { type: string; message: string; expected: boolean };
 
+type App = foundry.applications.api.ApplicationV2;
+
+/** 判定とダメージを1枚で受けるカード（AttackCardModel） */
+type AttackKind = "weapon" | "kaiAttack";
+
 type WaitOptions = { timeout?: number; interval?: number; label?: string; soft?: boolean };
 
 /** 条件が満たされたときに返る値。偽になる値は待ち続けるので出てこない */
@@ -211,9 +219,55 @@ declare global {
     __controlled: () => foundry.canvas.placeables.Token[];
     __cardAction: (message: ChatMessage | undefined, action: string) => Promise<void>;
     __modeToggle: (sheet: ModeSheet) => HTMLElement;
-    __setMode: (sheet: ModeSheet, mode: string) => Promise<void>;
+    __setMode: (sheet: ModeSheet, mode: Mode) => Promise<void>;
+    /** シートが閉じていれば開き、モードを揃える */
+    __openSheet: <S extends ModeSheet>(sheet: S, mode?: Mode) => Promise<S>;
+    /** `act` で新しく開いたアプリを、クラス名の一部で待つ */
+    __opened: (name: string, act: () => unknown) => Promise<App>;
+    __closed: (app: App) => Promise<void>;
+    /** ダイアログを確定し、それで出たメッセージを返す */
+    __submit: (dialog: App) => Promise<Message>;
+    /** 描画されたカードの中の要素 */
+    __cardElement: (id: string | null | undefined, selector: string) => Promise<HTMLElement>;
+    /** `use()` などが返すメッセージを、型の付いたカードとして受け取る */
+    __posted: <K extends keyof CardSystems>(
+      message: Promise<ChatMessage | null | undefined>,
+      type: K,
+    ) => Promise<CardOf<K>>;
+    __rollAttack: <K extends AttackKind>(id: string, type: K) => Promise<CardOf<K>>;
+    __rollDamage: <K extends AttackKind>(id: string, type: K) => Promise<CardOf<K>>;
+    /** アクターのトークンだけをターゲットにし、そのトークンを返す */
+    __target: <A extends SavedActor>(actor: A) => Promise<TokenOf<A>>;
+    /** 誰で振るかを決める。戻り値を呼ぶと元の担当に戻る */
+    __actAs: (actor: SavedActor | null) => Promise<() => Promise<void>>;
+    /** `act` で開いた要求ダイアログを埋めて、出た要求カードを返す */
+    __requestResonance: (
+      act: () => unknown,
+      values: Record<string, string | boolean>,
+    ) => Promise<{ message: Message; card: HTMLElement }>;
+    /** 共鳴の要求カードから振り、結果カードを返す */
+    __rollResonance: (card: HTMLElement) => Promise<Message>;
+    /** 効果を乗せているあいだだけ `body` を走らせる */
+    __withEffect: <T>(
+      actor: SavedActor,
+      data: { name: string } & Record<string, unknown>,
+      body: (effect: SavedEffect) => T | Promise<T>,
+    ) => Promise<T>;
+    /** 同じく、効果のシートも開いておく。`ready` の要素が描かれてから `body` に入る */
+    __withEffectSheet: <T>(
+      actor: SavedActor,
+      data: { name: string } & Record<string, unknown>,
+      ready: string,
+      body: (element: HTMLElement) => T | Promise<T>,
+    ) => Promise<T>;
     __input: (root: ParentNode, name: string) => HTMLInputElement;
     __findUnresolvedKeys: (root: ParentNode) => string[];
+    /** 閲覧・編集の両モードを描かせて、未解決の翻訳キーを拾う。編集モードで終わる */
+    __leakedKeys: (sheet: ModeSheet) => Promise<string[]>;
+    /** 効果タブを開き、編集モードに出る区分と、閲覧モードに残った空の区分の数を返す */
+    __effectSections: (
+      sheet: ModeSheet,
+    ) => Promise<{ sections: (string | undefined)[]; emptyInPlay: number }>;
     __waitFor: {
       <T>(fn: () => T, options: WaitOptions & { soft: true }): Promise<Settled<T> | undefined>;
       <T>(fn: () => T, options?: WaitOptions): Promise<Settled<T>>;
@@ -238,6 +292,11 @@ declare global {
  * `__tokenOf` `__controlled` は、本体の型に出ないメンバーを補って返すだけの入口。
  *
  * `__input` は name からダイアログの入力欄を引く。無ければ名前を添えて投げる。
+ *
+ * 操作をまとめた道具（`__openSheet` から `__withEffectSheet` まで）は、途中のどこで
+ * 止まっても**ラベル付きで投げる**。ここで黙って先へ進むと、使っている検証が同時に
+ * 「okと出るが何も確かめていない」状態になる。起きなかったことを自分の言葉で報告したい
+ * 検証は、道具を使わず `__waitFor` を `soft: true` で呼ぶ。
  *
  * `__cardAction` はチャットカードのボタンを、DOMを介さずに押す。ハンドラの実体は
  * バンドルの中なので、カードが公開している `ACTIONS`（モジュール向けの拡張点）から引く。
@@ -405,6 +464,148 @@ export const installPageHelpers = (page: Page) =>
       );
     };
 
+    window.__openSheet = async (sheet, mode) => {
+      if (!sheet.rendered) await sheet.render(true);
+      await window.__waitFor(() => sheet.rendered && sheet.element, { label: "シートの描画" });
+      if (mode) await window.__setMode(sheet, mode);
+      return sheet;
+    };
+
+    /**
+     * **`act` の前から開いていたものは数えない。** 前の検証が閉じ損ねたダイアログを掴むと、
+     * 別の画面を操作したまま先へ進む。閉じかけのものも element が消えていくので除く
+     */
+    window.__opened = async (name, act) => {
+      const known = new Set(foundry.applications.instances.values());
+      await act();
+      return window.__waitFor(
+        () =>
+          [...foundry.applications.instances.values()].find(
+            (app) => app.constructor.name.includes(name) && app.rendered && !known.has(app),
+          ),
+        { label: `${name} が開く` },
+      );
+    };
+
+    window.__closed = async (app) => {
+      await window.__waitFor(() => ![...foundry.applications.instances.values()].includes(app), {
+        label: `${app.constructor.name} が閉じる`,
+      });
+    };
+
+    window.__submit = async (dialog) => {
+      const before = game.messages.size;
+      const button = dialog.element.querySelector<HTMLElement>("button[data-action=ok]");
+      if (!button) throw new Error("ダイアログに確定ボタンが無い");
+      button.click();
+      await window.__waitFor(() => game.messages.size > before, { label: "確定後のメッセージ" });
+      await window.__closed(dialog);
+      return window.__messages().at(-1)!;
+    };
+
+    // メッセージのDOMは作成より遅れて届く
+    window.__cardElement = (id, selector) =>
+      window.__waitFor(
+        () => document.querySelector<HTMLElement>(`[data-message-id="${id}"] ${selector}`),
+        { label: `カードの描画 ${selector}` },
+      );
+
+    window.__posted = async (posting, type) => {
+      const message = await posting;
+      if (!message?.id) throw new Error(`${type} のカードが作られなかった`);
+      await window.__waitFor(() => game.messages.get(message.id!), { label: `${type} のカード` });
+      return window.__card(message.id, type);
+    };
+
+    // update のたびにモデルは作り直されるので、押したあとはメッセージから取り直して返す
+    window.__rollAttack = async (id, type) => {
+      await window.__cardAction(window.__card(id, type), "rollAttack");
+      await window.__waitFor(() => window.__card(id, type).system.successCount !== null, {
+        label: "攻撃判定の成功数",
+      });
+      return window.__card(id, type);
+    };
+
+    window.__rollDamage = async (id, type) => {
+      await window.__cardAction(window.__card(id, type), "rollDamage");
+      await window.__waitFor(() => window.__card(id, type).system.damageTotal !== null, {
+        label: "ダメージの反映",
+      });
+      return window.__card(id, type);
+    };
+
+    window.__target = async (actor) => {
+      const token = window.__tokenOf(actor);
+      if (!token) throw new Error(`トークンがシーンに無い: ${actor.name}`);
+      token.object.setTarget(true, { releaseOthers: true });
+      await window.__waitFor(
+        () => {
+          const { targets } = window.__user();
+          return targets.size === 1 && targets.has(token.object);
+        },
+        { label: "ターゲットの設定" },
+      );
+      return token;
+    };
+
+    // 選択中のトークンが担当より先に当たるので、選択も解く。担当の割り当てで本体が
+    // トークンを掴み直すため、解くのは決めたあとになる
+    window.__actAs = async (actor) => {
+      const previous = window.__user().character;
+      await window.__user().update({ character: actor?.id ?? null });
+      for (const token of [...window.__controlled()]) token.release();
+      await window.__waitFor(() => window.__controlled().length === 0, {
+        label: "トークンの選択解除",
+      });
+      return async () => {
+        await window.__user().update({ character: previous?.id ?? null });
+      };
+    };
+
+    window.__requestResonance = async (act, values) => {
+      const dialog = await window.__opened("Dialog", act);
+      for (const [name, value] of Object.entries(values)) {
+        const input = window.__input(dialog.element, name);
+        if (typeof value === "boolean") input.checked = value;
+        else input.value = value;
+      }
+      const message = await window.__submit(dialog);
+      return { message, card: await window.__cardElement(message.id, ".em-resonance-request") };
+    };
+
+    window.__rollResonance = async (card) => {
+      const before = game.messages.size;
+      const button = card.querySelector<HTMLElement>("[data-action=rollResonance]");
+      if (!button) throw new Error("要求カードに振るボタンが無い");
+      button.click();
+      // 判定のロールと結果カードの2件が出る
+      await window.__waitFor(() => game.messages.size >= before + 2, { label: "判定と結果" });
+      return window.__messages().at(-1)!;
+    };
+
+    window.__withEffect = async (actor, data, body) => {
+      const [effect] = await actor.createEmbeddedDocuments("ActiveEffect", [data]);
+      if (!effect) throw new Error(`効果を作れない: ${data.name}`);
+      try {
+        return await body(effect);
+      } finally {
+        await effect.delete();
+      }
+    };
+
+    window.__withEffectSheet = (actor, data, ready, body) =>
+      window.__withEffect(actor, data, async ({ sheet }) => {
+        try {
+          await sheet.render(true);
+          await window.__waitFor(() => sheet.element?.querySelector(ready), {
+            label: `効果シートの描画 ${ready}`,
+          });
+          return await body(sheet.element);
+        } finally {
+          await sheet.close();
+        }
+      });
+
     /**
      * 画面に出てしまっている未解決の翻訳キーを拾う。
      *
@@ -429,6 +630,30 @@ export const installPageHelpers = (page: Page) =>
         }
       }
       return [...found];
+    };
+
+    window.__leakedKeys = async (sheet) => {
+      const leaked = new Set<string>();
+      for (const mode of ["play", "edit"] as const) {
+        await window.__setMode(sheet, mode);
+        for (const key of window.__findUnresolvedKeys(sheet.element)) leaked.add(key);
+      }
+      return [...leaked];
+    };
+
+    // 区分の帯は、編集モードでは3つとも出す（作成の ＋ を置く場所）。閲覧モードでは
+    // 中身のある区分だけを出すので、空の帯が残っていないことを見る
+    window.__effectSections = async (sheet) => {
+      const sections = () => [
+        ...sheet.element.querySelectorAll<HTMLElement>("section.tab.effects [data-effect-type]"),
+      ];
+      await window.__setMode(sheet, "edit");
+      sheet.changeTab("effects", "primary");
+      const inEdit = sections().map((el) => el.dataset.effectType);
+      await window.__setMode(sheet, "play");
+      sheet.changeTab("effects", "primary");
+      const empty = sections().filter((el) => !el.querySelector(".em-data-table__row"));
+      return { sections: inEdit, emptyInPlay: empty.length };
     };
 
     window.__waitFor = async (

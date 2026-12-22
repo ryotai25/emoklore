@@ -13,7 +13,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const actor = window.__actor(`${tag}_char`, "character");
+        const actor = window.__fx.char();
         const [item] = await actor.createEmbeddedDocuments("Item", [
           {
             name: `${tag}_忍術`,
@@ -53,7 +53,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const actor = window.__actor(`${tag}_char`, "character");
+        const actor = window.__fx.char();
         // レベル3を入れてもベース区分なら無視されること
         const [item] = await actor.createEmbeddedDocuments("Item", [
           {
@@ -84,48 +84,41 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
   );
 
   await check("シートに行が出て、区分ごとに置き場所が変わる", () =>
-    assertInPage(
-      page,
-      async (tag) => {
-        const sheet = window.__actor(`${tag}_char`, "character").sheet;
-        await sheet.render(true);
-        await window.__waitFor(() => sheet.rendered, { label: "シートの描画" });
+    assertInPage(page, async () => {
+      const sheet = window.__fx.char().sheet;
+      await window.__openSheet(sheet, "play");
+      // 閲覧: どの区分も同じ行の形で並ぶ。通常・エクストラは Lv の段を持ち、
+      // ベースはレベルを持たないので段が無い。区別はそこで付ける
+      const playRows = sheet.element.querySelectorAll(
+        ".em-skill-row:has(.em-pips__pip) a[data-roll-type=custom-skill]",
+      ).length;
+      const playChips = sheet.element.querySelectorAll(
+        ".em-skill-row:not(:has(.em-pips__pip)) a[data-roll-type=custom-skill]",
+      ).length;
 
-        await window.__setMode(sheet, "play");
-        // 閲覧: どの区分も同じ行の形で並ぶ。通常・エクストラは Lv の段を持ち、
-        // ベースはレベルを持たないので段が無い。区別はそこで付ける
-        const playRows = sheet.element.querySelectorAll(
-          ".em-skill-row:has(.em-pips__pip) a[data-roll-type=custom-skill]",
-        ).length;
-        const playChips = sheet.element.querySelectorAll(
-          ".em-skill-row:not(:has(.em-pips__pip)) a[data-roll-type=custom-skill]",
-        ).length;
+      await window.__setMode(sheet, "edit");
+      // 編集: 区分によらず全部が行として出る（編集・削除の口が要るため）
+      const editRows = sheet.element.querySelectorAll(".em-skill-row--custom").length;
+      const controls = sheet.element.querySelectorAll(
+        ".em-skill-row--custom [data-action=deleteDoc]",
+      ).length;
+      await window.__setMode(sheet, "play");
 
-        await window.__setMode(sheet, "edit");
-        // 編集: 区分によらず全部が行として出る（編集・削除の口が要るため）
-        const editRows = sheet.element.querySelectorAll(".em-skill-row--custom").length;
-        const controls = sheet.element.querySelectorAll(
-          ".em-skill-row--custom [data-action=deleteDoc]",
-        ).length;
-        await window.__setMode(sheet, "play");
-
-        const ok = playRows === 1 && playChips === 1 && editRows === 2 && controls === 2;
-        return {
-          ok,
-          detail: ok
-            ? `閲覧: レベルつき1・ベース1／編集: 行2（削除ボタン2）`
-            : `閲覧 レベルつき${playRows} ベース${playChips}／編集 行${editRows} 操作${controls}`,
-        };
-      },
-      TAG,
-    ),
+      const ok = playRows === 1 && playChips === 1 && editRows === 2 && controls === 2;
+      return {
+        ok,
+        detail: ok
+          ? `閲覧: レベルつき1・ベース1／編集: 行2（削除ボタン2）`
+          : `閲覧 レベルつき${playRows} ベース${playChips}／編集 行${editRows} 操作${controls}`,
+      };
+    }),
   );
 
   await check("段入力がアイテムに書かれ、アクターには残らない", () =>
     assertInPage(
       page,
       async (tag) => {
-        const actor = window.__actor(`${tag}_char`, "character");
+        const actor = window.__fx.char();
         const sheet = actor.sheet;
         const item = actor.itemTypes.skill!.find((i) => i.name === `${tag}_忍術`)!;
 
@@ -176,7 +169,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const actor = window.__actor(`${tag}_char`, "character");
+        const actor = window.__fx.char();
         const sheet = actor.sheet;
         const item = actor.itemTypes.skill!.find((i) => i.name === `${tag}_忍術`)!;
 
@@ -220,7 +213,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const actor = window.__actor(`${tag}_char`, "character");
+        const actor = window.__fx.char();
         const sheet = actor.sheet;
         const item = actor.itemTypes.skill!.find((i) => i.name === `${tag}_忍術`)!;
         // 前の検証が未修得（Lv.0）にしている。閲覧モードは未修得の技能を出さないので、
@@ -268,11 +261,12 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const actor = window.__actor(`${tag}_char`, "character");
+        const actor = window.__fx.char();
         const item = actor.itemTypes.skill!.find((i) => i.name === `${tag}_忍術`)!;
 
         const before = (await actor.buildSkillRoll({ kind: "custom", id: item.id })).roll.dmFormula;
-        const [effect] = await actor.createEmbeddedDocuments("ActiveEffect", [
+        const after = await window.__withEffect(
+          actor,
           {
             name: `${tag}_忍術+3`,
             changes: [
@@ -283,9 +277,8 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
               },
             ],
           },
-        ]);
-        const after = (await actor.buildSkillRoll({ kind: "custom", id: item.id })).roll.dmFormula;
-        await effect!.delete();
+          async () => (await actor.buildSkillRoll({ kind: "custom", id: item.id })).roll.dmFormula,
+        );
 
         const ok = !before.includes("+3") && after.includes("+3");
         return { ok, detail: ok ? `${before} → ${after}` : `変わらない: ${before} → ${after}` };
@@ -298,22 +291,19 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const actor = window.__actor(`${tag}_char`, "character");
+        const actor = window.__fx.char();
         const item = actor.itemTypes.skill!.find((i) => i.name === `${tag}_忍術`)!;
-        const [effect] = await actor.createEmbeddedDocuments("ActiveEffect", [
+        const values = await window.__withEffectSheet(
+          actor,
           { name: `${tag}_選択肢`, changes: [{ key: "", mode: 2, value: "" }] },
-        ]);
-
-        await effect!.sheet.render(true);
-        await window.__waitFor(
-          () => effect!.sheet.element?.querySelector("select[data-change-key-part=target]"),
-          { label: "効果シートの描画" },
+          "select[data-change-key-part=target]",
+          (element) =>
+            [
+              ...element.querySelectorAll<HTMLOptionElement>(
+                "select[data-change-key-part=target] option",
+              ),
+            ].map((o) => o.value),
         );
-
-        const select = effect!.sheet.element.querySelector("select[data-change-key-part=target]")!;
-        const values = [...select.querySelectorAll("option")].map((o) => o.value);
-        await effect!.sheet.close();
-        await effect!.delete();
 
         const expected = `customSkills.${item.id}`;
         const ok = values.includes(expected);
@@ -374,7 +364,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const actor = window.__actor(`${tag}_char`, "character");
+        const actor = window.__fx.char();
         const sheet = actor.sheet;
         const item = actor.itemTypes.skill!.find((i) => i.name === `${tag}_忍術`)!;
         const id = item.id;

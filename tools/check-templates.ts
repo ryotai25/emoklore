@@ -5,8 +5,8 @@
 // 3. {{> "..."}} が指すpartialが実在するか見る
 // 4. どこからも参照されていないテンプレートを見つける
 // 5. ハッシュ引数つきで呼ばれるpartialが先頭コメントに @param を持つか見る
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { listFiles } from "./files.ts";
 
 // 静的な import は TS2748 で弾かれる（handlebars の型は global の名前空間を `export =` して
 // おり、verbatimModuleSyntax の下では ambient const enum への参照と見なされる）
@@ -31,12 +31,6 @@ const VOID_TAGS = new Set([
   "track",
   "wbr",
 ]);
-
-const listFiles = (dir: string, ext: string) =>
-  readdirSync(dir, { recursive: true })
-    .map(String)
-    .filter((file) => file.endsWith(ext))
-    .map((file) => join(dir, file));
 
 /**
  * HTMLタグの対応を見る。
@@ -77,7 +71,7 @@ const findPartialRefs = (source: string) =>
     .filter((path) => path.startsWith(SYSTEM_PREFIX))
     .map((path) => path.slice(SYSTEM_PREFIX.length));
 
-const templates = listFiles("templates", ".hbs");
+const templates = listFiles("templates", [".hbs"]);
 const errors: string[] = [];
 
 for (const file of templates) {
@@ -102,7 +96,7 @@ for (const file of templates) {
 
 // PARTS やチャットカードからの参照はTS側にあるので、そちらも見る
 const referenced = new Set<string>();
-for (const file of listFiles("module", ".ts")) {
+for (const file of listFiles("module", [".ts"])) {
   const source = readFileSync(file, "utf-8");
   for (const [, path] of source.matchAll(/["'`](templates\/[\w/-]+\.hbs)["'`]/g)) {
     if (path !== undefined) referenced.add(path);

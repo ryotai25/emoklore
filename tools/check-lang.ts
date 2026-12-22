@@ -13,17 +13,9 @@
 // 8. en.json に残った日本語（訳し忘れ）
 //
 // 訳の正しさまでは見ない。
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-
-/** lang/*.json の木。葉は訳文 */
-type LangTree = { [key: string]: string | LangTree };
-
-const flatten = (obj: LangTree, prefix = ""): [key: string, value: string][] =>
-  Object.entries(obj).flatMap(([key, value]) => {
-    const path = prefix ? `${prefix}.${key}` : key;
-    return value !== null && typeof value === "object" ? flatten(value, path) : [[path, value]];
-  });
+import { readFileSync } from "node:fs";
+import { listFiles } from "./files.ts";
+import { flatten, type LangTree } from "./lang-tree.ts";
 
 const jaRaw: LangTree = JSON.parse(readFileSync("lang/ja.json", "utf-8"));
 const enRaw: LangTree = JSON.parse(readFileSync("lang/en.json", "utf-8"));
@@ -145,12 +137,7 @@ const unterminated = jaEntries.filter(([, value]) => {
  * 静的に辿るなら値の追跡が要るので、そこは人が揃える。
  */
 const notificationKeys = new Set<string>();
-const listTs = (dir: string) =>
-  readdirSync(dir, { recursive: true })
-    .map(String)
-    .filter((file) => file.endsWith(".ts"))
-    .map((file) => join(dir, file));
-for (const file of listTs("module")) {
+for (const file of listFiles("module", [".ts"])) {
   const source = readFileSync(file, "utf-8");
   for (const [, key] of source.matchAll(
     /ui\.notifications\??\.\w+\(\s*"((?:EMOKLORE|SETTINGS)[\w.]+)"/g,

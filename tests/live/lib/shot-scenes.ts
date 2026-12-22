@@ -46,19 +46,9 @@ const weaponCard = (page: Page) =>
   page.eval(async (names) => {
     const weapon = window.__shot.actor(names.character, "character").items.getName(names.weapon)!;
 
-    const message = (await weapon.use())!;
-    const id = message.id!;
-    await window.__waitFor(() => game.messages.get(id), { label: "武器カードの作成" });
-
-    // update のたびにサブタイプは作り直されるので、毎回メッセージから取り直す
-    await window.__cardAction(game.messages.get(id), "rollAttack");
-    await window.__waitFor(() => window.__card(id, "weapon").rolls.length >= 1, {
-      label: "攻撃ロール",
-    });
-    await window.__cardAction(game.messages.get(id), "rollDamage");
-    await window.__waitFor(() => window.__card(id, "weapon").rolls.length >= 2, {
-      label: "ダメージロール",
-    });
+    const { id } = await window.__posted(weapon.use(), "weapon");
+    await window.__rollAttack(id, "weapon");
+    await window.__rollDamage(id, "weapon");
 
     return { "weapon-card": id };
   }, SHOT_NAMES);
@@ -74,25 +64,14 @@ const kaiAttacks = (page: Page) =>
   page.eval(async (names) => {
     const kai = window.__shot.actor(names.kai, "kai");
 
-    const fresh = (await kai.useKaiAttack(0))!;
+    const fresh = await window.__posted(kai.useKaiAttack(0), "kaiAttack");
 
-    const grown = (await kai.useKaiAttack(0))!;
-    await window.__waitFor(() => game.messages.get(grown.id!), { label: "怪異の攻撃カードの作成" });
-    await window.__cardAction(game.messages.get(grown.id!), "rollAttack");
-    await window.__waitFor(() => window.__card(grown.id, "kaiAttack").rolls.length >= 1, {
-      label: "判定ロール",
-    });
-    await window.__cardAction(game.messages.get(grown.id!), "rollDamage");
-    await window.__waitFor(() => window.__card(grown.id, "kaiAttack").rolls.length >= 2, {
-      label: "ダメージロール",
-    });
+    const grown = await window.__posted(kai.useKaiAttack(0), "kaiAttack");
+    await window.__rollAttack(grown.id, "kaiAttack");
+    await window.__rollDamage(grown.id, "kaiAttack");
 
-    const judgeless = (await kai.useKaiAttack(1))!;
-    await window.__waitFor(() => game.messages.get(judgeless.id!), { label: "判定なしのカード" });
-    await window.__cardAction(game.messages.get(judgeless.id!), "rollDamage");
-    await window.__waitFor(() => window.__card(judgeless.id, "kaiAttack").rolls.length >= 1, {
-      label: "ダメージロール",
-    });
+    const judgeless = await window.__posted(kai.useKaiAttack(1), "kaiAttack");
+    await window.__rollDamage(judgeless.id, "kaiAttack");
 
     return {
       "kai-attack-fresh": fresh.id,
@@ -104,13 +83,9 @@ const kaiAttacks = (page: Page) =>
 /** DLからの判定要求カード。チャット欄のボタン → ダイアログ、が実際の経路 */
 const skillRequest = (page: Page) =>
   page.eval(async () => {
-    const findDialog = () =>
-      [...foundry.applications.instances.values()].find(
-        (x) => x.constructor.name.includes("Dialog") && x.rendered,
-      );
-
-    document.querySelector<HTMLElement>("#chat-controls .em-request-skill")!.click();
-    const dialog = await window.__waitFor(findDialog, { label: "要求作成ダイアログ" });
+    const dialog = await window.__opened("Dialog", () =>
+      document.querySelector<HTMLElement>("#chat-controls .em-request-skill")!.click(),
+    );
 
     // ベース技能の併記は既定でオン。〈観察眼〉を選ぶと〈＊知覚〉が足され、
     // 印つきの並びが1枚に収まる（#82 の判断に要る）
@@ -120,11 +95,7 @@ const skillRequest = (page: Page) =>
     dialog.element.querySelector<HTMLInputElement>('[name="requiredSuccess"]')!.value = "2";
     dialog.element.querySelector<HTMLInputElement>('[name="bonus"]')!.value = "1";
 
-    const before = game.messages.size;
-    dialog.element.querySelector<HTMLElement>("button[data-action=ok]")!.click();
-    await window.__waitFor(() => game.messages.size > before, { label: "要求カード" });
-
-    return { "skill-request": window.__messages().at(-1)!.id };
+    return { "skill-request": (await window.__submit(dialog)).id };
   });
 
 /**
@@ -137,11 +108,6 @@ const skillRequest = (page: Page) =>
  */
 const resonanceChain = (page: Page) =>
   page.eval(async (names) => {
-    const findDialog = () =>
-      [...foundry.applications.instances.values()].find(
-        (x) => x.constructor.name.includes("Dialog") && x.rendered,
-      );
-
     const table = await window.__pack("emoklore.resonance-tables")!.getDocument("emokTableInnen1a");
     const kai = window.__shot.actor(names.kai, "kai");
     await kai.update({ "system.resonanceTable": table.uuid });
@@ -151,45 +117,21 @@ const resonanceChain = (page: Page) =>
     const resonance = actor.system.resources.resonance.value;
     await actor.update({ "system.resources.resonance.value": 2 });
 
-    // 誰で振るかを固定する。選択中のトークンが先に当たるので、担当を決めてから解除する
-    const previous = window.__user().character;
-    await window.__user().update({ character: actor.id });
-    for (const token of [...window.__controlled()]) token.release();
+    const restore = await window.__actAs(actor);
 
     try {
-      await kai.sheet.render(true);
-      await window.__setMode(kai.sheet, "play");
-      kai.sheet.element.querySelector<HTMLElement>("[data-action=requestResonance]")!.click();
-
-      const dialog = await window.__waitFor(findDialog, { label: "要求作成ダイアログ" });
-      window.__input(dialog.element, "intensity").value = "9";
-
-      let before = game.messages.size;
-      dialog.element.querySelector<HTMLElement>("button[data-action=ok]")!.click();
-      await window.__waitFor(() => game.messages.size > before, { label: "要求カード" });
+      await window.__openSheet(kai.sheet, "play");
+      const { message: request, card } = await window.__requestResonance(
+        () =>
+          kai.sheet.element.querySelector<HTMLElement>("[data-action=requestResonance]")!.click(),
+        { intensity: "9" },
+      );
       await kai.sheet.close();
 
-      const request = window.__messages().at(-1)!;
-      const requestCard = await window.__waitFor(
-        () => document.querySelector(`[data-message-id="${request.id}"] .em-resonance-request`),
-        { label: "要求カードの描画" },
-      );
+      const outcome = await window.__rollResonance(card);
+      const drawButton = await window.__cardElement(outcome.id, "[data-action=drawHowling]");
 
-      // 判定のロールと結果カードの2件が出る
-      before = game.messages.size;
-      requestCard.querySelector<HTMLElement>("[data-action=rollResonance]")!.click();
-      await window.__waitFor(() => game.messages.size >= before + 2, { label: "判定と結果" });
-
-      const outcome = window.__messages().at(-1)!;
-      const drawButton = await window.__waitFor(
-        () =>
-          document.querySelector<HTMLElement>(
-            `[data-message-id="${outcome.id}"] [data-action=drawHowling]`,
-          ),
-        { label: "共鳴表を引くボタン" },
-      );
-
-      before = game.messages.size;
+      const before = game.messages.size;
       drawButton.click();
       await window.__waitFor(() => game.messages.size > before, { label: "反応カード" });
 
@@ -200,7 +142,7 @@ const resonanceChain = (page: Page) =>
       };
     } finally {
       // 共鳴判定は共鳴値を上げる。撮る前の姿に戻さないと、シートの絵が実行ごとに変わる
-      await window.__user().update({ character: previous?.id ?? null });
+      await restore();
       await actor.update({ "system.resources.resonance.value": resonance });
     }
   }, SHOT_NAMES);
