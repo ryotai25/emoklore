@@ -6,20 +6,18 @@ import { typedEntries } from "./object";
  * キャラクター保管所（emoklore.charasheet.jp）が出力するJSONの形。
  * CCFOLIA形式でコピーしたものを想定している
  *
- * ユーザーが貼り付けた文字列を JSON.parse しただけのものなので、**どの項目も
- * 実際には無いことがある**。必須として宣言すると、取り込み側が確かめないまま回し、
- * 壊れたJSONを貼ったときに例外になる。型の側で任意にしておけば、確かめないと通らない。
+ * ユーザーが貼り付けた文字列が元なので、**どの項目も実際には無いことがある**。
+ * 値の中身も `unknown` にしてあり、数として使う前に `toInteger` を通す。
  */
 export interface CharSheetJSON {
   kind: "character";
   data: {
-    name?: string;
-    params?: Array<{ label: string; value: string }>;
-    status?: Array<{ label: string; value: number | string; max: number | string }>;
-    initiative?: number;
-    memo?: string;
-    externalUrl?: string;
-    commands?: string;
+    name?: string | null;
+    params?: Array<{ label: string; value?: unknown }> | null;
+    status?: Array<{ label: string; value?: unknown; max?: unknown }> | null;
+    memo?: string | null;
+    externalUrl?: string | null;
+    commands?: string | null;
   };
 }
 
@@ -33,6 +31,19 @@ export interface CharSheetJSON {
 export function buildLabelIndex(config: Record<string, { label: string }>): Record<string, string> {
   return Object.fromEntries(Object.entries(config).map(([key, { label }]) => [label, key]));
 }
+
+/**
+ * 索引を引く。ラベルは貼り付けられた文字列なので、`"constructor"` のような
+ * プロトタイプのキーを拾わないよう自身のキーだけを見る
+ */
+const lookup = (index: Record<string, string>, label: string): string | undefined =>
+  Object.hasOwn(index, label) ? index[label] : undefined;
+
+/** 数または数字の文字列を数にする。数として読めなければ null */
+const toInteger = (value: unknown): number | null => {
+  const parsed = typeof value === "string" ? Number.parseInt(value, 10) : value;
+  return typeof parsed === "number" && Number.isFinite(parsed) ? parsed : null;
+};
 
 /** 取り込みに使う逆引き索引一式 */
 export type ImportIndexes = {
@@ -104,7 +115,7 @@ export function parseEmotions(memo: string, index: Record<string, string>): Pars
     const label = memo.match(pattern)?.[1]?.trim();
     if (!label) continue;
 
-    const emotionKey = index[label];
+    const emotionKey = lookup(index, label);
     if (emotionKey) {
       emotions[key] = emotionKey;
     } else {
@@ -163,7 +174,7 @@ export function parseSkills(
     const [name, specialization] = splitSpecialization(match[3].trim());
 
     if (marker === "＊") {
-      const key = index.baseSkills[name];
+      const key = lookup(index.baseSkills, name);
       if (key) {
         baseSkills[key] = 1; // 基本技能のレベルは常に1
       } else {
@@ -172,7 +183,7 @@ export function parseSkills(
       continue;
     }
 
-    const key = index.skills[name];
+    const key = lookup(index.skills, name);
     if (!key) {
       unrecognized.push(name);
       continue;
@@ -193,6 +204,12 @@ function splitSpecialization(raw: string): [name: string, specialization?: strin
   // 括弧とコロンのどちらで書かれていても、中身は同じ位置に入る
   return [match[1], (match[2] ?? match[3])?.trim() || undefined];
 }
+
+/** 保管所の status のうち、最大値まで取り込むもの */
+const RESONANCE_LABEL = "共鳴";
+
+/** 取り込む status のラベル。これ以外は読み飛ばす */
+const STATUS_LABELS: readonly string[] = ["HP", "MP", RESONANCE_LABEL];
 
 /**
  * 取り込みの中身。**適用はしない。**
@@ -229,34 +246,28 @@ export function buildCharSheetImport(jsonData: CharSheetJSON): CharSheetImport {
   }
 
   // 能力値
-  if (Array.isArray(data.params)) {
-    for (const param of data.params) {
-      const key = index.characteristics[param.label];
-      if (key) {
-        updateData[`system.characteristics.${key}.value`] = Number.parseInt(param.value, 10);
-      }
-    }
+  for (const param of data.params ?? []) {
+    const key = lookup(index.characteristics, param.label);
+    const value = toInteger(param.value);
+    if (key && value !== null) updateData[`system.characteristics.${key}.value`] = value;
   }
 
   // リソース（HP / MP / 共鳴）
-  if (data.status && Array.isArray(data.status)) {
-    for (const status of data.status) {
-      const label = status.label;
-      const value =
-        typeof status.value === "string" ? Number.parseInt(status.value, 10) : status.value;
-      const max = typeof status.max === "string" ? Number.parseInt(status.max, 10) : status.max;
+  for (const status of data.status ?? []) {
+    const value = toInteger(status.value);
+    if (value === null) continue;
 
-      // HP・MPの最大値は取り込まない。能力値から prepareDerivedData が出し直すので、
-      // 書いても保存されない（スキーマ側が persisted: false）。取り込み元の最大値と
-      // 食い違うなら、原因は能力値のほうにある
-      if (label === "HP") {
-        updateData["system.resources.hp.value"] = value;
-      } else if (label === "MP") {
-        updateData["system.resources.mp.value"] = value;
-      } else if (label === "共鳴") {
-        updateData["system.resources.resonance.value"] = value;
-        updateData["system.resources.resonance.max"] = max;
-      }
+    // HP・MPの最大値は取り込まない。能力値から prepareDerivedData が出し直すので、
+    // 書いても保存されない（スキーマ側が persisted: false）。取り込み元の最大値と
+    // 食い違うなら、原因は能力値のほうにある
+    if (status.label === "HP") {
+      updateData["system.resources.hp.value"] = value;
+    } else if (status.label === "MP") {
+      updateData["system.resources.mp.value"] = value;
+    } else if (status.label === RESONANCE_LABEL) {
+      updateData["system.resources.resonance.value"] = value;
+      const max = toInteger(status.max);
+      if (max !== null) updateData["system.resources.resonance.max"] = max;
     }
   }
 
@@ -319,31 +330,75 @@ export function buildCharSheetImport(jsonData: CharSheetJSON): CharSheetImport {
 export type CharSheetValidation =
   { valid: true; data: CharSheetJSON } | { valid: false; error: string };
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** 無いか、文字列か */
+const isOptionalText = (value: unknown): value is string | null | undefined =>
+  value === undefined || value === null || typeof value === "string";
+
+/** 無いか、`label` を持つ要素の配列か */
+const isOptionalEntries = (value: unknown): value is Array<{ label: string }> | null | undefined =>
+  value === undefined ||
+  value === null ||
+  (Array.isArray(value) &&
+    value.every((entry) => isRecord(entry) && typeof entry.label === "string"));
+
+const isCharSheetData = (data: Record<string, unknown>): data is CharSheetJSON["data"] =>
+  [data.name, data.memo, data.commands, data.externalUrl].every(isOptionalText) &&
+  [data.params, data.status].every(isOptionalEntries);
+
 /**
- * 貼り付けられた文字列が保管所のJSONとして妥当かを調べる
+ * 取り込む数値がすべて数として読めるか。
+ *
+ * 見るのは**取り込む項目だけ**。共鳴の「強度」のように取り込まない項目には、
+ * 数の入っていないものがありうる。
  */
-export function validateCharSheetJSON(jsonString: string): CharSheetValidation {
-  let parsed: unknown;
+const hasReadableNumbers = (
+  { params, status }: CharSheetJSON["data"],
+  characteristics: Record<string, string>,
+): boolean =>
+  (params ?? [])
+    .filter(({ label }) => lookup(characteristics, label))
+    .every(({ value }) => toInteger(value) !== null) &&
+  (status ?? [])
+    .filter(({ label }) => STATUS_LABELS.includes(label))
+    .every(({ value }) => toInteger(value) !== null);
+
+/**
+ * 貼り付けられた文字列が保管所のJSONとして妥当かを調べる。
+ *
+ * ここを通ったものは、そのまま `buildCharSheetImport` に渡してよい。
+ *
+ * @param characteristics 能力値の逆引き索引。単体テストだけが渡す
+ */
+export function validateCharSheetJSON(
+  jsonString: string,
+  characteristics?: Record<string, string>,
+): CharSheetValidation {
+  let json: unknown;
   try {
-    parsed = JSON.parse(jsonString);
+    json = JSON.parse(jsonString);
   } catch (_error) {
     return { valid: false, error: "EMOKLORE.Import.ErrorInvalidJSON" };
   }
 
-  if (typeof parsed !== "object" || parsed === null) {
+  if (!isRecord(json) || json.kind !== "character") {
     return { valid: false, error: "EMOKLORE.Import.ErrorInvalidKind" };
   }
 
-  // ここまでで object であることしか分かっていない。中身の有無はこの下で見る
-  const json = parsed as Partial<CharSheetJSON>;
-
-  if (json.kind !== "character") {
-    return { valid: false, error: "EMOKLORE.Import.ErrorInvalidKind" };
-  }
-
-  if (!json.data || typeof json.data !== "object") {
+  const { kind, data } = json;
+  if (!isRecord(data)) {
     return { valid: false, error: "EMOKLORE.Import.ErrorMissingData" };
   }
 
-  return { valid: true, data: { kind: json.kind, data: json.data } };
+  if (!isCharSheetData(data)) {
+    return { valid: false, error: "EMOKLORE.Import.ErrorInvalidFormat" };
+  }
+
+  if (!hasReadableNumbers(data, characteristics ?? buildImportIndexes().characteristics)) {
+    return { valid: false, error: "EMOKLORE.Import.ErrorInvalidNumber" };
+  }
+
+  return { valid: true, data: { kind, data } };
 }

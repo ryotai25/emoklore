@@ -413,7 +413,7 @@ export class EmokloreActorSheet extends EmokloreDocumentSheetMixin(
         // アイテムではなくそちらに居ることを確かめる（消した直後のクリックはここで止まる）。
         // カスタム技能を持つのは能力値＋技能を持つ種別だけ
         const id = dataset.itemId ?? "";
-        if (!this.actor.isCharacterLike() || !(id in this.actor.system.customSkills)) {
+        if (!this.actor.isCharacterLike() || !Object.hasOwn(this.actor.system.customSkills, id)) {
           return undefined;
         }
         return roll({ kind: "custom", id });

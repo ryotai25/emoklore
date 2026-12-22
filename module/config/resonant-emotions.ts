@@ -209,7 +209,7 @@ export type ResonantEmotionKey = keyof typeof definitions;
  * 宣言した型を裏切りうる。CONFIG を引く前にここを通す。
  */
 export const isResonantEmotionKey = (value: string): value is ResonantEmotionKey =>
-  value in definitions;
+  Object.hasOwn(definitions, value);
 
 // satisfies だけだと各値が個別の狭い型に推論されるため、値の型は ResonantEmotionConfig に揃える。
 // キーは literal のまま保たれるので ResonantEmotionKey が使える

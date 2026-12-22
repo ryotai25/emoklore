@@ -11,35 +11,10 @@
 //   FVTT_USER     … ログインするユーザー名。既定 Gamemaster
 //   SKIP_BUILD    … 1 ならビルドを省く
 //   CHROME_BIN / CDP_PORT … lib/cdp.ts 参照
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { loadEnvFile } from "../../../tools/env-file.ts";
 import { COMPOSE_DATA } from "../../../tools/foundry-compose.ts";
 
-/**
- * リポジトリルートの `.env` を読む（無ければ何もしない）。雛形は `.env.example`。
- *
- * Nodeの `--env-file-if-exists` は 22.9 以降でしか使えず、ファイルが無いと
- * 標準エラーに通知を出す。既定値で足りる人のほうが多いので、黙って読む。
- * 扱うのはパス・ポート・名前だけなので、`KEY=VALUE` と `#` コメントで足りる。
- *
- * **すでにある環境変数を上書きしない。** `FVTT_PORT=30015 npm run verify:live`
- * のような一時的な指定が、`.env` に負けると驚く。
- */
-const loadEnvFile = () => {
-  const path = fileURLToPath(new URL("../../../.env", import.meta.url));
-  let text: string;
-  try {
-    text = readFileSync(path, "utf-8");
-  } catch {
-    return;
-  }
-  for (const line of text.split("\n")) {
-    const [, key, raw] = line.match(/^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.*)$/i) ?? [];
-    if (key === undefined || raw === undefined) continue;
-    if (process.env[key] !== undefined) continue;
-    process.env[key] = raw.trim().replace(/^["'](.*)["']$/, "$1");
-  }
-};
+export { WORLD } from "../../../tools/foundry-compose.ts";
 
 loadEnvFile();
 
@@ -48,12 +23,14 @@ export const FOUNDRY_APP = process.env.FOUNDRY_APP || null;
 /** 直接起動で FVTT_DEV_DATA が無いときは null（前提確認で弾く）。コンテナでは固定 */
 export const DEV_DATA = FOUNDRY_APP ? process.env.FVTT_DEV_DATA || null : COMPOSE_DATA;
 export const PORT = Number(process.env.FVTT_PORT ?? 30014);
-export const WORLD = process.env.FVTT_WORLD ?? "emoklore-test";
 export const USER = process.env.FVTT_USER ?? "Gamemaster";
 export const ORIGIN = `http://localhost:${PORT}`;
 
-/** 検証用に作るものの印。後片付けでこれを頼りに消す */
+/** 検証用に作るものの名前の接頭辞 */
 export const TAG = "__verify";
+
+/** 検証が作るものに付ける印。名前を持たないカードと戦闘も、これで後片付けできる */
+export const VERIFY_FLAG = { scope: "emoklore", key: "verifyFixture" };
 
 /**
  * スクリーンショット採取用に作るものの印（`npm run shots:live`）。
@@ -66,6 +43,3 @@ export const TAG = "__verify";
  * もう片方を巻き込まないため。
  */
 export const SHOT_FLAG = { scope: "emoklore", key: "shotFixture" };
-
-/** 取り込みの検証でアクター名がこれに変わる。後片付けで拾うために名前を共有する */
-export const IMPORTED_NAME = "パラム無し";

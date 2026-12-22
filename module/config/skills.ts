@@ -217,7 +217,7 @@ export const skills: Record<SkillKey, SkillConfig> = definitions;
  * 技能キーかどうか。DOMのdatasetや保存データなど、外から来た文字列を
  * SkillKey として扱う前に必ずここを通す。
  */
-export const isSkillKey = (value: string): value is SkillKey => value in skills;
+export const isSkillKey = (value: string): value is SkillKey => Object.hasOwn(skills, value);
 
 /**
  * スキーマの choices に渡す表。値は翻訳済み文字列ではなくi18nキーを入れる。

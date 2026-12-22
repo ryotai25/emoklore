@@ -33,10 +33,12 @@
       </button>
     </div>
     <p class="hint">
-      {{#if canRollDefense}}
+      {{#if multipleTargets}}
+        {{localize "EMOKLORE.ApplyDamage.MultiTargetHint"}}
+      {{else if canRollDefense}}
         {{localize "EMOKLORE.ApplyDamage.DefenseHint"}}
       {{else}}
-        {{localize "EMOKLORE.ApplyDamage.MultiTargetHint"}}
+        {{localize "EMOKLORE.ApplyDamage.NoSkillRollHint"}}
       {{/if}}
     </p>
   </div>
@@ -58,10 +60,10 @@
     </div>
   {{else}}
     <p class="hint">
-      {{#if canRollDefense}}
-        {{localize "EMOKLORE.ApplyDamage.ArmorNone"}}
-      {{else}}
+      {{#if multipleTargets}}
         {{localize "EMOKLORE.ApplyDamage.ArmorMultiTargetHint"}}
+      {{else}}
+        {{localize "EMOKLORE.ApplyDamage.ArmorNone"}}
       {{/if}}
     </p>
   {{/if}}

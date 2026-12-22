@@ -21,7 +21,9 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
           label: "技能判定のメッセージ",
         });
         const m = window.__messages().at(-1)!;
-        const ok = game.messages.size === before + 1 && /検索/.test(m?.flavor ?? "");
+        const ok =
+          game.messages.size === before + 1 &&
+          (m?.flavor ?? "").includes(CONFIG.EMOKLORE.skills.search.label);
         return {
           ok,
           detail: ok
@@ -38,8 +40,10 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       page,
       async (tag) => {
         const a = window.__actor(`${tag}_char`, "character");
-        const el = a.sheet.element.querySelector<HTMLElement>("[data-roll-type=base-skill]");
-        if (!el) return { ok: false, detail: "基本技能の判定ボタンが無い" };
+        const el = a.sheet.element.querySelector<HTMLElement>(
+          "[data-roll-type=base-skill][data-skill=survival]",
+        );
+        if (!el) return { ok: false, detail: "〈＊生存〉の判定ボタンが無い" };
         const before = game.messages.size;
         el.click();
         await window.__waitFor(() => game.messages.size > before, {
@@ -48,8 +52,11 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         });
         const m = window.__messages().at(-1)!;
         // ＊ は SkillRollContext の isBase から出る。base の受け渡しが切れると消える
-        const ok = game.messages.size === before + 1 && (m?.flavor ?? "").includes("＊");
-        return { ok, detail: ok ? m.flavor : `flavor=${m?.flavor}（＊が無い）` };
+        const marked = _loc("EMOKLORE.Format.baseSkill", {
+          name: CONFIG.EMOKLORE.baseSkills.survival.label,
+        });
+        const ok = game.messages.size === before + 1 && (m?.flavor ?? "").includes(marked);
+        return { ok, detail: ok ? m.flavor : `flavor=${m?.flavor}（${marked} が無い）` };
       },
       TAG,
     ),
@@ -261,9 +268,15 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
           { soft: true, label: "到達表示の描画" },
         );
 
+        const labelOf = (key: string, result: string) =>
+          _loc(`EMOKLORE.RollOptions.${key}`, {
+            requirement: _loc("EMOKLORE.RollOptions.AtLeast", {
+              result: _loc(`EMOKLORE.Result.${result}`),
+            }),
+          });
         const ok =
-          /達成$/.test(window.__roll(met).requirementLabel) &&
-          /未達$/.test(window.__roll(missed).requirementLabel) &&
+          window.__roll(met).requirementLabel === labelOf("Met", "triple") &&
+          window.__roll(missed).requirementLabel === labelOf("Missed", "miracle") &&
           Boolean(shown);
         return {
           ok,

@@ -250,7 +250,9 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         });
 
         const [fromRow, fromChip] = window.__messages().slice(-2);
-        const ok = fromRow!.flavor.includes("★") && fromChip!.flavor.includes("＊");
+        const extra = _loc("EMOKLORE.Format.extraSkill", { name: `${tag}_忍術` });
+        const base = _loc("EMOKLORE.Format.baseSkill", { name: `${tag}_結界術` });
+        const ok = fromRow!.flavor.includes(extra) && fromChip!.flavor.includes(base);
         return {
           ok,
           detail: ok
@@ -316,6 +318,53 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         const expected = `customSkills.${item.id}`;
         const ok = values.includes(expected);
         return { ok, detail: ok ? `${expected} が選べる` : `選択肢に無い: ${values.join(", ")}` };
+      },
+      TAG,
+    ),
+  );
+
+  await check("参照能力値を絞ると、アイテムとミラーが同じ能力値に倒れる", () =>
+    assertInPage(
+      page,
+      async (tag) => {
+        const actor = window.__actor(`${tag}_char`, "character");
+        const [created] = await actor.createEmbeddedDocuments("Item", [
+          {
+            name: `${tag}_絞り込み`,
+            type: "skill",
+            system: {
+              category: "normal",
+              characteristicOptions: ["physical", "dexterity"],
+              characteristic: "physical",
+              level: 1,
+            },
+          },
+        ]);
+        const id = created!.id;
+
+        // characteristic は physical のまま、選べる能力値だけを絞る
+        await actor.items.get(id)!.update({ "system.characteristicOptions": ["dexterity"] });
+
+        const expected = 1 + actor.system.characteristics.dexterity.value;
+        const item = window.__item(actor, id, "skill").system.characteristic;
+        const mirror = actor.system.customSkills[id]!;
+        // 保存データから準備し直すと、所持アイテムの準備より先にミラーが出来る
+        // （ワールドを開いた直後と同じ順）
+        actor.reset();
+        const reloaded = actor.system.customSkills[id]!;
+        await actor.items.get(id)!.delete();
+
+        const ok =
+          item === "dexterity" &&
+          [mirror, reloaded].every(
+            (entry) => entry.characteristic === "dexterity" && entry.target === expected,
+          );
+        return {
+          ok,
+          detail: ok
+            ? `どちらも dexterity（目標値${expected}）`
+            : `アイテム=${item} ミラー=${mirror.characteristic}/${mirror.target} 作り直し=${reloaded.characteristic}/${reloaded.target} 期待=dexterity/${expected}`,
+        };
       },
       TAG,
     ),

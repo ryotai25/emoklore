@@ -51,11 +51,17 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       if (!window.__isCard(message, "skillRequest")) {
         return { ok: false, detail: `要求カードが出ていない: ${message.type}` };
       }
+      const requirement = _loc("EMOKLORE.RollOptions.AtLeast", {
+        result: _loc("EMOKLORE.Result.double"),
+      });
+      const markedBase = _loc("EMOKLORE.Format.baseSkill", {
+        name: CONFIG.EMOKLORE.baseSkills.investigation.label,
+      });
       const ok =
         message.system.skills.length === 2 &&
         message.system.skills[1]!.key === "investigation" &&
-        labels[1]!.includes("＊") &&
-        card.textContent.includes("ダブル成功以上") &&
+        labels[1]!.includes(markedBase) &&
+        card.textContent.includes(requirement) &&
         leaked.length === 0;
 
       return {

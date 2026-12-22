@@ -50,7 +50,9 @@ export async function promptDamageReduction({
       damage: amount,
       successCount: successCount ?? "?",
     }),
-    canRollDefense: !!defender,
+    multipleTargets: !defender,
+    // 技能判定を持つのは共鳴者・人間NPCだけ。怪異が対象なら防御判定は振れない
+    canRollDefense: !!defender?.isCharacterLike(),
     defenseSkillGroups: buildSkillRefGroups(DEFAULT_DEFENSE_SKILL),
     armorPieces,
     hasArmorChoices: armorPieces.length > 0,
@@ -69,8 +71,8 @@ export async function promptDamageReduction({
 
 /** 防御判定を振ってチャットに流し、成功数を軽減値の入力へ書き込む */
 async function rollDefense(defender: EmokloreActor | null, button: HTMLElement): Promise<void> {
-  // 対象が複数のときは fieldset ごと disabled にしていて、ここには来ない
-  if (!defender) return;
+  // 対象が複数か技能判定を持たないときは fieldset ごと disabled にしていて、ここには来ない
+  if (!defender?.isCharacterLike()) return;
 
   const form = formOf(button);
   const selected = fieldOf(form, "defenseSkill", HTMLSelectElement).value;

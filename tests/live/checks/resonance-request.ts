@@ -246,7 +246,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         }
 
         const ok =
-          heading.includes("憑依") &&
+          heading === _loc("EMOKLORE.ChatMessage.resonanceRequest.PossessionTitle") &&
           outcome.system.rise === 1 &&
           outcome.system.after === resonance + 1 &&
           outcome.system.howling === false &&

@@ -7,7 +7,7 @@
 
 import { systemPath } from "../constants";
 import type { ResonanceRequestState } from "../data/messages/resonance-request";
-import type { ResonanceMatch } from "../rules/resonance-roll";
+import { isResonanceMatch, type ResonanceMatch } from "../rules/resonance-roll";
 import { formatEmotions } from "../utils/emotion";
 import { createCardMessage } from "./message";
 
@@ -24,9 +24,6 @@ const MATCH_LABELS: Record<ResonanceMatch, string> = {
   root: "EMOKLORE.Resonance.MatchRoot",
   completely: "EMOKLORE.Resonance.MatchCompletely",
 };
-
-/** 保存データ由来の文字列なので、引く前に絞る。空文字ならDLが強制していない */
-const isResonanceMatch = (value: string): value is ResonanceMatch => value in MATCH_LABELS;
 
 /** DLが強制した一致度の表示。強制していなければ空文字 */
 const formatForcedMatch = (forcedMatch: string): string =>
