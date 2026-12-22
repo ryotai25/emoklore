@@ -22,10 +22,9 @@
       grid-template-rows: auto auto minmax(0, 1fr);
     }
 
+    /* 余白とスクロールは全アクターシート共通（applications/actor-sheet.css） */
     section.tab {
       grid-row: 3;
-      overflow: auto;
-      padding-right: var(--spacer-4);
     }
 
     .em-kai__header {
@@ -44,8 +43,6 @@
 
     .em-kai__name {
       grid-area: name;
-      margin: 0;
-      font-size: var(--font-size-20);
     }
 
     .em-kai__name-input {
@@ -63,34 +60,12 @@
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
       gap: var(--spacer-8);
-      padding: var(--spacer-8) 0;
     }
 
     /* 並べ方は applications/actor-sheet.css がNPCシートと共有している。
        ここは「ラベルを左端、値を右端へ」だけを足す */
     .em-kai__stat {
       justify-content: space-between;
-    }
-
-    .em-kai__block {
-      padding: var(--spacer-8) 0;
-      border-top: 1px solid var(--color-border);
-    }
-
-    /* 攻撃タブの見出しはブロックの外（em-section-head 直下）に居るので、両方に当てる */
-    .em-kai__block h3,
-    .em-kai__block-head h3 {
-      margin: 0 0 var(--spacer-4);
-      font-size: var(--font-size-14);
-    }
-
-    /* 並べ方は em-section-head が持つ。下の間隔だけ足す */
-    .em-kai__block-head {
-      margin-bottom: var(--spacer-4);
-    }
-
-    .em-kai__block-head h3 {
-      margin: 0;
     }
 
     .em-kai__emotions {
@@ -110,6 +85,14 @@
       gap: var(--spacer-16);
     }
 
+    /* 共鳴表へのリンク。ラベルとリンクを1行に置き、上の値の枠から離す */
+    .em-kai__table-link {
+      display: flex;
+      align-items: center;
+      gap: var(--spacer-4);
+      margin-block-start: var(--spacer-4);
+    }
+
     .em-kai__attack-list {
       list-style: none;
       margin: 0;
@@ -119,6 +102,7 @@
       gap: var(--spacer-4);
     }
 
+    /* 編集: 名前の入力と、その下に項目の入力を折り返して並べる */
     .em-kai__attack {
       display: flex;
       flex-wrap: wrap;
@@ -127,13 +111,40 @@
       padding: var(--spacer-4) 0;
     }
 
-    /* 押せることの示し方は em-rollable が持つ。ここは太さだけ */
+    /* 閲覧: 名前・ダイス・判定値・ダメージ・消費MPの5列。列トラックはリストが持ち、
+       各行が subgrid で共有する（技能の行と同じ作り）。名前だけが伸び縮みする */
+    .em-kai__attack-list--play {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto auto auto;
+      gap: 0 var(--spacer-8);
+
+      .em-kai__attack {
+        display: grid;
+        grid-column: 1 / -1;
+        grid-template-columns: subgrid;
+      }
+    }
+
+    /* 押せることの示し方は em-rollable が持つ。太さは技能名と揃える */
     .em-kai__attack-name {
-      font-weight: bold;
+      font-weight: 600;
+    }
+
+    /* 技能の行のLvにあたる。右に寄せて判定値の枠にくっつける */
+    .em-kai__attack-dice {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
     }
 
     .em-kai__attack-damage {
       color: var(--color-text-subtle);
+    }
+
+    .em-kai__attack-cost {
+      display: flex;
+      align-items: center;
+      gap: var(--spacer-2);
+      font-variant-numeric: tabular-nums;
     }
 
     .em-kai__attack-fields {

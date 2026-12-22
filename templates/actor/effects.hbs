@@ -7,12 +7,12 @@
   {{#if (or editable acquiredEmotionRows.length)}}
     <section class="em-acquired">
       <header class="em-section-head">
-        <h3 class="em-acquired__title">{{localize "EMOKLORE.EmotionPicker.AcquiredSection"}}</h3>
+        <h3 class="em-section-title">{{localize "EMOKLORE.EmotionPicker.AcquiredSection"}}</h3>
         {{#if editable}}
-          <button type="button" class="em-button em-button--inline" data-action="pickAcquiredEmotions">
+          <a class="em-rollable em-section-head__action" data-action="pickAcquiredEmotions">
             <i class="fa-solid fa-heart-circle-plus" inert></i>
             <span>{{localize "EMOKLORE.EmotionPicker.OpenAcquired"}}</span>
-          </button>
+          </a>
         {{/if}}
       </header>
       {{#if acquiredEmotionRows.length}}
@@ -30,7 +30,8 @@
     </section>
   {{/if}}
 
-  <ol class="em-data-table">
+  {{! 閲覧モードに残る操作は1つ（有効/無効の切り替えか、ハウリングの回復）なので、列を詰める }}
+  <ol class="em-data-table{{#if isPlay}} em-data-table--one-control{{/if}}">
     {{! ハウリング反応はアイテムそのものを並べる。反応が持つ効果は下の区分から除いてあり、
         「いま何を受けているか」を1件1行で見せる。受けていなければ区分ごと出さない }}
     {{#if howlings.length}}

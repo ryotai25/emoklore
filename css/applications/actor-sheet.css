@@ -10,12 +10,51 @@
    `applications/` のクラス名を `components/` から名指しすると依存が逆向きになる。 */
 
 @layer applications {
+  /* --- タブの中身の余白（全アクターシート共通） ---
+
+     タブの中身は、タブ自身の余白で囲う。タブ直下の部品は外周の余白を持たない —
+     部品ごとに持たせると、置く部品によって左端の位置が変わる。
+
+     タブ直下に並ぶ区分どうしは、同じ間隔で離す。区分の頭は em-section-title か、
+     表の見出し行（em-data-table__head）で始まる */
+  .emoklore.sheet.actor section.tab {
+    overflow: auto;
+    padding: var(--emoklore-tab-padding);
+  }
+
+  .emoklore.sheet.actor section.tab > * + * {
+    margin-block-start: var(--emoklore-section-gap);
+  }
+
+  /* 見出しの直後は離さない。見出しとその中身はひとまとまりで、間隔は見出しが持つ */
+  .emoklore.sheet.actor section.tab > :is(.em-section-title, .em-section-head) + * {
+    margin-block-start: 0;
+  }
+
+  /* NPC・怪異の名前。本体は h1 に見出し用の書体を当てるので、共鳴者の名前と同じ
+     本文の書体に戻す */
+  .em-npc__name,
+  .em-kai__name {
+    margin: 0;
+    font-family: inherit;
+    font-size: var(--font-size-20);
+    font-weight: normal;
+  }
+
+  /* HP/MPアイコンは共鳴者のメータ（.em-meter__icon）と同じ寸法にする。
+     **同じトークンを引く。** 別々の値で書くと、片方を変えたときに黙って揃わなくなる */
+  .em-npc__resource-icon,
+  .em-kai__resource-icon {
+    font-size: var(--font-size-16);
+  }
+
   /* ラベルと値を1行に詰める。項目の詰め方をNPC・怪異の2シートで揃えるために共有する */
   .em-npc__resource,
   .em-npc__resource-edit,
   .em-npc__characteristic,
+  .em-kai__resource,
+  .em-kai__resource-edit,
   .em-kai__stat,
-  .em-kai__stat-edit,
   .em-kai__field,
   .em-kai__attack-fields label {
     display: flex;
@@ -27,6 +66,7 @@
      桁が変わっても行の幅が動かない。3rem は3桁ぶんで、remなのでフォントサイズ設定に追従する */
   .em-npc__resource-edit input,
   .em-npc__characteristic input,
+  .em-kai__resource-edit input,
   .em-kai__stat input,
   .em-kai__field input[type="number"],
   .em-kai__attack-fields input[type="number"] {
@@ -36,12 +76,17 @@
 
   /* アイテムタブの列。名前より式のほうが長いので、部品の既定（2fr 1fr 1fr）から
      配分を変える。列の内訳は置く側が決める（部品は位置決めを持たない）。
-     共鳴者とNPCが同じ items.hbs を使うので、表の形もここで揃える */
+     共鳴者とNPCが同じ items.hbs を使うので、表の形もここで揃える。
+
+     3列目の下限は、いちばん長い見出し「部位・適用条件」が切れない幅。幅が足りない
+     ときは名前の列のほうを縮める（名前は切り詰めてもツールチップで全文が読める） */
   .emoklore.sheet.character .tab.items,
   .emoklore.sheet.npc .tab.items {
     .em-data-table__head,
     .em-data-table__row {
-      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.5fr) minmax(0, 1fr) 48px 70px;
+      grid-template-columns:
+        minmax(0, 1.6fr) minmax(0, 1.5fr) minmax(6.75rem, 0.8fr) 48px
+        var(--em-data-table-controls, 70px);
     }
 
     /* ダメージ式は途中で折り返すと読めなくなるので、切り詰めて全文はツールチップに任せる */

@@ -1,27 +1,27 @@
 {{! 怪異のステータスタブ。装甲・行動値・共鳴感情・共鳴プリセット・憑依変異を縦に並べる。
     どれも組み立ての値か参照で、卓中に頻繁には触らないもの（HP/MPはヘッダが持つ） }}
 <section class="tab status {{tab.cssClass}}" data-group="primary" data-tab="status">
+  {{#if isPlay}}
+  <section class="em-stat-tiles">
+    {{> "systems/emoklore/templates/actor/partials/stat-tile.hbs"
+      label=systemFields.resources.fields.armor.label value=system.resources.armor}}
+    {{> "systems/emoklore/templates/actor/partials/stat-tile.hbs"
+      label=systemFields.initiative.label value=system.initiative}}
+  </section>
+  {{else}}
   <section class="em-kai__stats">
     <label class="em-kai__stat">
       <span>{{systemFields.resources.fields.armor.label}}</span>
-      {{#if isPlay}}
-        <span>{{system.resources.armor}}</span>
-      {{else}}
-        <input type="number" name="system.resources.armor" value="{{system.resources.armor}}" min="0" />
-      {{/if}}
+      <input type="number" name="system.resources.armor" value="{{system.resources.armor}}" min="0" />
     </label>
     <label class="em-kai__stat">
       <span>{{systemFields.initiative.label}}</span>
-      {{#if isPlay}}
-        <span>{{system.initiative}}</span>
-      {{else}}
-        <input type="number" name="system.initiative" value="{{system.initiative}}" />
-      {{/if}}
+      <input type="number" name="system.initiative" value="{{system.initiative}}" />
     </label>
   </section>
-
-  <section class="em-kai__block">
-    <h3>{{localize "EMOKLORE.Actor.kai.Emotions"}}</h3>
+  {{/if}}
+  <section>
+    <h3 class="em-section-title">{{localize "EMOKLORE.Actor.kai.Emotions"}}</h3>
     <div class="em-kai__emotions">
       {{#each selectedEmotions}}<span class="em-tag">{{label}}</span>{{/each}}
     </div>
@@ -34,37 +34,38 @@
     {{/unless}}
   </section>
 
-  <section class="em-kai__block">
-    <header class="em-section-head em-kai__block-head">
-      <h3>{{localize "EMOKLORE.Actor.kai.Resonance"}}</h3>
-      <button type="button" data-action="requestResonance">
+  <section>
+    <header class="em-section-head">
+      <h3 class="em-section-title">{{localize "EMOKLORE.Actor.kai.Resonance"}}</h3>
+      <a class="em-rollable em-section-head__action" data-action="requestResonance">
         <i class="fa-solid fa-tower-broadcast" inert></i>
         <span>{{localize "EMOKLORE.Actor.kai.RequestResonance"}}</span>
-      </button>
+      </a>
     </header>
+    {{#if isPlay}}
+    <div class="em-stat-tiles">
+      {{> "systems/emoklore/templates/actor/partials/stat-tile.hbs"
+        label=systemFields.resonance.fields.intensity.label value=system.resonance.intensity}}
+      {{> "systems/emoklore/templates/actor/partials/stat-tile.hbs"
+        label=systemFields.resonance.fields.rise.label value=system.resonance.rise}}
+    </div>
+    {{else}}
     <div class="em-kai__resonance">
       <label class="em-kai__field">
         <span>{{systemFields.resonance.fields.intensity.label}}</span>
-        {{#if isPlay}}
-          <span>{{system.resonance.intensity}}</span>
-        {{else}}
-          <input type="number" name="system.resonance.intensity" value="{{system.resonance.intensity}}" min="1" />
-        {{/if}}
+        <input type="number" name="system.resonance.intensity" value="{{system.resonance.intensity}}" min="1" />
       </label>
       <label class="em-kai__field">
         <span>{{systemFields.resonance.fields.rise.label}}</span>
-        {{#if isPlay}}
-          <span>{{system.resonance.rise}}</span>
-        {{else}}
-          <input type="text" name="system.resonance.rise" value="{{system.resonance.rise}}" />
-        {{/if}}
+        <input type="text" name="system.resonance.rise" value="{{system.resonance.rise}}" />
       </label>
     </div>
+    {{/if}}
     {{! 編集では RollTable をドラッグして紐づける（DocumentUUIDField が受け口を描く）。
         閲覧では紐づいているときだけリンクを出す }}
     {{#if isPlay}}
       {{#if resonanceTableLink}}
-        <div>
+        <div class="em-kai__table-link">
           <span>{{localize "EMOKLORE.Actor.kai.ResonanceTable"}}</span>
           {{{resonanceTableLink}}}
         </div>
@@ -74,8 +75,8 @@
     {{/if}}
   </section>
 
-  <section class="em-kai__block">
-    <h3>{{localize "EMOKLORE.Actor.kai.Mutation"}}</h3>
+  <section>
+    <h3 class="em-section-title">{{localize "EMOKLORE.Actor.kai.Mutation"}}</h3>
     {{#if isPlay}}
       <div>{{{mutationHTML}}}</div>
     {{else}}

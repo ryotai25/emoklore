@@ -79,3 +79,35 @@ export const attributeRowModifiers = (
 
   return { entries, amountShown };
 };
+
+/** 修正の向き。シートは上がっているか下がっているかを色で分ける */
+export type ModifierDirection = "up" | "down";
+
+/** 適用先がちょうど一致するchangeを拾う。行の範囲ではなく、1つの適用先だけを見る */
+export const filterByTarget = (
+  changes: AttributedChange[],
+  target: ModifierTarget,
+): AttributedChange[] => {
+  const id = composeTargetId(target);
+  return changes.filter((change) => composeTargetId(change.target) === id);
+};
+
+/**
+ * 寄与の向きを決める。寄与が無ければ null。
+ *
+ * 数値化できた寄与の合計の符号で決める。合計が0（打ち消し合い）か、数値化できない
+ * 寄与しか無い（override / multiply）ときは `fallback` の符号に倒す。行の実測の差分を
+ * 渡しておけば、帰属できない寄与でも見えている値の動きと向きが揃う。
+ * どちらも0なら up — 色を付ける以上どちらかに決める必要があり、「効果が乗っている」
+ * ことの既定の印は上昇側の色にしてある
+ */
+export const resolveDirection = (
+  entries: AttributedChange[],
+  fallback = 0,
+): ModifierDirection | null => {
+  if (entries.length === 0) return null;
+
+  const sum = entries.reduce((total, entry) => total + (entry.amount ?? 0), 0);
+  const basis = sum !== 0 ? sum : fallback;
+  return basis < 0 ? "down" : "up";
+};

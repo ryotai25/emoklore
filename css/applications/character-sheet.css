@@ -41,15 +41,19 @@
       grid-row: 3;
     }
 
-    /* タブは中身だけを持つ。カードはサイドバーへ出したので2列組みは要らない。
+    /* タブは中身だけを持つ。余白とスクロールは全アクターシート共通
+       （applications/actor-sheet.css）。
 
        サイドバーとの間隔はグリッドの column-gap ではなくサイドバー自身が持つ。
        gap にすると、畳んで幅が0になっても隙間だけが残る */
     section.tab {
       grid-column: 2;
       grid-row: 3;
-      overflow: auto;
-      padding: var(--spacer-12);
+    }
+
+    /* サイドバーのカードの中では、能力値の枠の外周をカードが空ける */
+    .em-card > .em-stat-tiles {
+      padding: var(--spacer-8);
     }
 
     /* ヘッダ。名前とリソースを横に並べ、**上端で揃える**。
@@ -111,18 +115,6 @@
         height: initial;
         padding: inherit;
       }
-    }
-
-    /* min-width: 0 がないと長い技能名が列を押し広げる */
-    .em-skills-column {
-      min-width: 0;
-    }
-
-    /* 作成ボタンは技能リストの外側にあるので、リスト側の padding が効かない。
-       左右はリストと同じ量に合わせ、上は技能行との間を空ける */
-    .em-skill-list__footer {
-      padding: 0 var(--spacer-8) var(--spacer-8);
-      margin-block-start: var(--spacer-4);
     }
 
     /* アイテムタブの列の配分は css/applications/actor-sheet.css が持つ

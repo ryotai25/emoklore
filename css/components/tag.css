@@ -1,13 +1,14 @@
 /* 値を1つ囲って見せる札。共鳴感情の表示に使う。
 
-   押せるものではないので本体のボタンには寄せない（押せる見た目にすると嘘になる）。
-   地・枠は本体のデータ表示用の変数を引く */
+   **枠を持たず、沈んだ地だけで囲う**（数字の枠 em-stat-tile と同じ見せ方）。
+   枠と地の両方を持たせると本体のボタンやリンクと同じ見た目になり、押せないものが
+   押せるように見える。「枠＋地」は押せるものだけ、という区別をシートの中で保つ
+   （docs/ui-design.md「操作できることを示す」） */
 
 @layer components {
   .em-tag {
-    padding: 1px var(--spacer-8);
-    border: 1px solid var(--color-border);
+    padding: var(--spacer-2) var(--spacer-8);
     border-radius: var(--emoklore-box-radius);
-    background: var(--color-data-background);
+    background: var(--emoklore-surface-sunken);
   }
 }
