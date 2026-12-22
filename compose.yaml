@@ -4,7 +4,7 @@
 # foundryvtt-<FOUNDRY_VERSION>.zip の名前で置く。初回起動時にコンテナの中で展開される。
 #
 # 本体を上げるときは image のタグと FOUNDRY_VERSION を一緒に書き換える
-# （tools/foundry-compose.mjs が FOUNDRY_VERSION を読んで zip を探す）。
+# （tools/foundry-compose.ts が FOUNDRY_VERSION を読んで zip を探す）。
 services:
   foundry:
     image: felddy/foundryvtt:14.371.0

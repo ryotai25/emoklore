@@ -181,7 +181,7 @@ CSSの命名規約が [UI設計の規約](/ui-design) にあるのと同じく�
 
 ## 本体の型が足りないとき
 
-型定義はFoundryVTT本体ソース（`client/` / `common/`）を `tsconfig.json` の `paths`（`@client/*` / `@common/*`）で直接参照する。本体のJSDocがそのまま型になるので、インストール中のFoundryと型が常に一致する。fvtt-typesは採らない — v14対応が無く、本体の更新のたびに型の追従を待つことになる。レガシーグローバル（`Hooks` / `Actor` など）は `module/types/foundry-shim.d.ts` が本体の名前空間へ橋渡しし、`CONFIG.EMOKLORE` は `module/types/emoklore.d.ts` のモジュール拡張で足している。本体JSにはTSのバインダが解釈できない記法が少数あるため、`npm run typecheck`（`tools/typecheck.mjs`）は `foundry/` 内の診断を除外して判定する。
+型定義はFoundryVTT本体ソース（`client/` / `common/`）を `tsconfig.json` の `paths`（`@client/*` / `@common/*`）で直接参照する。本体のJSDocがそのまま型になるので、インストール中のFoundryと型が常に一致する。fvtt-typesは採らない — v14対応が無く、本体の更新のたびに型の追従を待つことになる。レガシーグローバル（`Hooks` / `Actor` など）は `module/types/foundry-shim.d.ts` が本体の名前空間へ橋渡しし、`CONFIG.EMOKLORE` は `module/types/emoklore.d.ts` のモジュール拡張で足している。本体JSにはTSのバインダが解釈できない記法が少数あるため、`npm run typecheck`（`tools/typecheck.ts`）は `foundry/` 内の診断を除外して判定する。
 
 この方式でも、本体がJSDocで型を持つ以上、実行時に定義されるプロパティやミックスインの継承は型に出てこない。対処は2つだけ。
 
@@ -235,12 +235,12 @@ CSSの命名規約が [UI設計の規約](/ui-design) にあるのと同じく�
 | Biome `useExhaustiveSwitchCases` | 0件 | `useDefaultSwitchClause` が全switchにdefaultを求めるため実質発火しない。設定だけ増える |
 | Biome `noLateEventControl` | 1件 | 誤検出。`return` で抜ける分岐の中の `await` まで「`preventDefault()` より前に待っている」と数える（`applications/actor-sheet.ts`） |
 | Biome `noMisusedSpread` | 1件 | `getRollData` が `{ ...this.system }` でデータだけを写す箇所。本体の流儀どおりで、メソッドが落ちるのは意図どおり |
-| Biome `useAtomicUpdates` | 7件 | 6件は `_preparePartContext` が自分に渡された `context` へ書き足す箇所、1件は `tests/live/lib/fixtures.mjs`。どれも並行して書き換える相手がいない |
+| Biome `useAtomicUpdates` | 7件 | 6件は `_preparePartContext` が自分に渡された `context` へ書き足す箇所、1件は `tests/live/lib/fixtures.ts`。どれも並行して書き換える相手がいない |
 | Biome `noMixedReturns` | 6件 | 中止を素の `return` で表す書き方を咎める。`noImplicitReturns` が書き忘れのほうは拾っている |
 | Biome `noUnsafeMemberAccess` | 19件 | 全部が型の無い `tools/` `tests/live/` のスクリプト |
 | Biome `noAccidentalBitwiseOperators` / `noUninvokedArrayCallback` / `noDuplicateMapKeys` / `noUselessTypeAssertion` | 0件 | 2.6.11 では、わざと違反させたコードにも発火しなかった。0件が保証にならない |
 
-Biomeの型推論は部分的で（`?.` の短絡や `RegExp.exec` のnullを追えない）、型に関する検査の正は `tsc` 側にある。有効にしている型情報系ルール（`noFloatingPromises` など）は、`tsc` が見ない `tools/` `tests/live/` のJSにも届く保険と捉える。組み込みルールに無いものは**GritQLプラグインで書けることがある**（二重キャストの禁止がそれ）。「Biomeでは無理」と決める前にプラグインを検討すること。
+Biomeの型推論は部分的で（`?.` の短絡や `RegExp.exec` のnullを追えない）、型に関する検査の正は `tsc` 側にある。有効にしている型情報系ルール（`noFloatingPromises` など）は、`tsc` に無い検査を足すものと捉える。`tools/` と `tests/live/` もTSで、本体と同じ `tsc` の設定で見ている。組み込みルールに無いものは**GritQLプラグインで書けることがある**（二重キャストの禁止がそれ）。「Biomeでは無理」と決める前にプラグインを検討すること。
 
 ## コメント
 

@@ -81,7 +81,7 @@ pre-commit:
         - "css/**/*.css"
         - "*.hbs"
         - "module/**/*.ts"
-        - "tests/**/*.mjs"
+        - "tests/**/*.ts"
       run: npm run check:css
 
     # check:* を足して pre-commit / CI への配線を忘れると、検査は存在するのに
