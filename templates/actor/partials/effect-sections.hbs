@@ -45,12 +45,13 @@
           data-parent-id="{{effect.parent.id}}"
           data-document-class="ActiveEffect"
         >
-          <div class="em-data-table__name">
-            <img class="em-data-table__image" src="{{effect.img}}" height="24" width="24" />
+          {{! 列は狭いので切り詰める。全文はツールチップで見せる }}
+          <div class="em-data-table__name" data-tooltip="{{effect.name}}">
+            <img class="em-avatar em-data-table__image" src="{{effect.img}}" alt="" />
             <div>{{effect.name}}</div>
           </div>
-          <div class="em-data-table__cell">{{effect.sourceName}}</div>
-          <div class="em-data-table__cell">{{effect.duration.label}}</div>
+          <div class="em-data-table__cell" data-tooltip="{{effect.sourceName}}">{{effect.sourceName}}</div>
+          <div class="em-data-table__cell" data-tooltip="{{effect.duration.label}}">{{effect.duration.label}}</div>
           <div class="em-data-table__controls">
             {{! 有効/無効は卓中の操作（状態異常のON/OFF）なので閲覧モードでも出す }}
             {{#if @root.editable}}

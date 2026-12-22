@@ -1,0 +1,45 @@
+{{! NPCと怪異のヘッダ。名前とHP/MPは卓中（攻撃タブを開いたまま減らす、など）に常時見えて
+    いる必要があるので、タブの外の独立パートにする。
+
+    現在値は卓中に減っていくものなので、モードによらず入力にする（共鳴者のメータと同じ）。
+    最大値は組み立ての値なので編集モードでだけ入力になる。ただしNPCの最大値は能力値からの
+    派生で保存されない（persisted: false）ので、どちらのモードでも表示だけにする }}
+<header class="em-actor-header">
+  {{#if isPlay}}
+  <img class="em-avatar em-actor-header__avatar" src="{{source.img}}" data-action="showPortraitArtwork"
+    data-edit="img" alt="{{localize "DOCUMENT.FIELDS.img.label"}}" />
+  {{! 閲覧は切り詰めるので、全文はツールチップで見せる }}
+  <div class="em-actor-header__name" data-tooltip="{{source.name}}">{{source.name}}</div>
+  {{else}}
+  <img class="em-avatar em-actor-header__avatar" src="{{source.img}}" data-action="editImage"
+    data-edit="img" alt="{{localize "DOCUMENT.FIELDS.img.label"}}" />
+  <div class="em-actor-header__name">
+    {{formInput fields.name value=source.name placeholder=(localize "DOCUMENT.FIELDS.name.label")
+    aria=(object label=(localize "DOCUMENT.FIELDS.name.label"))}}
+  </div>
+  {{/if}}
+
+  <div class="em-actor-header__resources">
+    {{! アイコンは共鳴者のメータと同じもの }}
+    <label class="em-actor-header__resource" data-tooltip="{{systemFields.resources.fields.hp.label}}">
+      <i class="fa-solid fa-heart em-actor-header__resource-icon" inert></i>
+      {{formInput systemFields.resources.fields.hp.fields.value value=system.resources.hp.value}}
+      <span>/</span>
+      {{#if (and (not isPlay) systemFields.resources.fields.hp.fields.max.persisted)}}
+        {{formInput systemFields.resources.fields.hp.fields.max value=system.resources.hp.max}}
+      {{else}}
+        <span>{{system.resources.hp.max}}</span>
+      {{/if}}
+    </label>
+    <label class="em-actor-header__resource" data-tooltip="{{systemFields.resources.fields.mp.label}}">
+      <i class="fa-solid fa-wand-magic-sparkles em-actor-header__resource-icon" inert></i>
+      {{formInput systemFields.resources.fields.mp.fields.value value=system.resources.mp.value}}
+      <span>/</span>
+      {{#if (and (not isPlay) systemFields.resources.fields.mp.fields.max.persisted)}}
+        {{formInput systemFields.resources.fields.mp.fields.max value=system.resources.mp.max}}
+      {{else}}
+        <span>{{system.resources.mp.max}}</span>
+      {{/if}}
+    </label>
+  </div>
+</header>

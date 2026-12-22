@@ -50,7 +50,7 @@ export class EmokloreKaiSheet extends EmokloreActorSheet {
   };
 
   static override PARTS = {
-    header: { template: systemPath("templates/actor/kai-header.hbs") },
+    header: { template: systemPath("templates/actor/resource-header.hbs") },
     tabs: EmokloreActorSheet.TAB_NAV_PART,
     status: {
       template: systemPath("templates/actor/kai-status.hbs"),

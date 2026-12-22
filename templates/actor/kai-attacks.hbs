@@ -3,7 +3,7 @@
   <header class="em-section-head">
     <h3 class="em-section-title">{{localize "EMOKLORE.Actor.kai.Attacks"}}</h3>
     {{#unless isPlay}}
-      <a class="em-rollable em-section-head__action" data-action="addAttack"
+      <a class="em-section-head__action" data-action="addAttack"
         data-tooltip='{{localize "DOCUMENT.Create" type=""}}'>
         <i class="fa-solid fa-plus" inert></i>
       </a>
@@ -16,7 +16,7 @@
   <ul class="em-kai__attack-list em-kai__attack-list--play">
     {{#each attackRows}}
       <li class="em-kai__attack" data-attack-index="{{@index}}">
-        <a class="em-rollable em-kai__attack-name" data-action="useAttack">{{name}}</a>
+        <a class="em-rollable" data-action="useAttack">{{name}}</a>
         <span class="em-kai__attack-dice">{{dice}}</span>
         {{! 判定を持たない攻撃は判定値が無い。空の枠は出さず、セルだけ置く }}
         {{#if (eq target null)}}<span></span>{{else}}<span class="em-target">{{target}}</span>{{/if}}
@@ -35,24 +35,23 @@
   <ul class="em-kai__attack-list">
     {{#each system.attacks}}
       <li class="em-kai__attack" data-attack-index="{{@index}}">
-        {{! ラベルとプレースホルダはスキーマから引く（コンテキストの attackFields）。
-            name 属性だけは添字が要るのでここで組み立てる }}
-        <input class="em-kai__attack-name-input" type="text" name="system.attacks.{{@index}}.name"
-          value="{{name}}" placeholder="{{@root.attackFields.name.placeholder}}" />
+        {{! ラベル・プレースホルダ・min はスキーマから来る（コンテキストの attackFields）。
+            name だけは添字が要るのでここで組み立てる }}
+        {{formInput @root.attackFields.name name=(concat "system.attacks." @index ".name") value=name
+          classes="em-kai__attack-name-input"}}
         <div class="em-kai__attack-fields">
           <label>{{@root.attackFields.diceCount.label}}
-            <input type="number" name="system.attacks.{{@index}}.diceCount" value="{{diceCount}}" min="0" /></label>
+            {{formInput @root.attackFields.diceCount name=(concat "system.attacks." @index ".diceCount") value=diceCount}}</label>
           <label>{{@root.attackFields.target.label}}
-            <input type="number" name="system.attacks.{{@index}}.target" value="{{target}}" min="0" /></label>
+            {{formInput @root.attackFields.target name=(concat "system.attacks." @index ".target") value=target}}</label>
           <label>{{@root.attackFields.damage.label}}
-            <input type="text" name="system.attacks.{{@index}}.damage" value="{{damage}}"
-              placeholder="{{@root.attackFields.damage.placeholder}}" /></label>
+            {{formInput @root.attackFields.damage name=(concat "system.attacks." @index ".damage") value=damage}}</label>
           <label>{{@root.attackFields.mpCost.label}}
-            <input type="number" name="system.attacks.{{@index}}.mpCost" value="{{mpCost}}" min="0" /></label>
+            {{formInput @root.attackFields.mpCost name=(concat "system.attacks." @index ".mpCost") value=mpCost}}</label>
           <label>{{@root.attackFields.judgeless.label}}
-            <input type="checkbox" name="system.attacks.{{@index}}.judgeless" {{checked judgeless}} /></label>
+            {{formInput @root.attackFields.judgeless name=(concat "system.attacks." @index ".judgeless") value=judgeless}}</label>
           <label>{{@root.attackFields.fixedSuccess.label}}
-            <input type="number" name="system.attacks.{{@index}}.fixedSuccess" value="{{fixedSuccess}}" min="0" /></label>
+            {{formInput @root.attackFields.fixedSuccess name=(concat "system.attacks." @index ".fixedSuccess") value=fixedSuccess}}</label>
         </div>
         <a data-action="deleteAttack" data-tooltip="APPLICATION.ACTIONS.Delete">
           <i class="fa-solid fa-trash" inert></i>

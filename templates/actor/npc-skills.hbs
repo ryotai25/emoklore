@@ -2,27 +2,17 @@
     技能の行は共鳴者と同じ部品（skills.hbs）を使う — スキーマが
     CharacterLikeDataModel で同一なので、段入力も分野も能力値の選択もそのまま動く }}
 <section class="tab skills {{tab.cssClass}}" data-group="primary" data-tab="skills">
-  {{#if isPlay}}
   <section class="em-stat-tiles">
     {{#each characteristics}}
+      {{#if @root.isPlay}}
       {{> "systems/emoklore/templates/actor/partials/stat-tile.hbs"
         key=key icon=icon label=label value=value mod=mod}}
+      {{else}}
+      {{> "systems/emoklore/templates/actor/partials/stat-tile.hbs"
+        key=key icon=icon label=label value=value input=field inputType="number"}}
+      {{/if}}
     {{/each}}
   </section>
-  {{else}}
-  <section class="em-npc__characteristics">
-    {{#each characteristics}}
-      <div class="em-npc__characteristic">
-        {{! CONFIG が持つのは字形のクラスだけ。書体（fa-solid）は使う側が足す }}
-        <i class="fa-solid {{icon}}" inert></i>
-        <span class="em-npc__characteristic-label">{{label}}</span>
-        {{! min / max はスキーマから来る。type を渡さないと、段階が決まる数値は
-            本体が range-picker にする（NumberField#_toInput） }}
-        {{formInput field value=value type="number"}}
-      </div>
-    {{/each}}
-  </section>
-  {{/if}}
 
   {{> "systems/emoklore/templates/actor/skills.hbs"}}
 
@@ -45,7 +35,7 @@
           />
           <a class="em-rollable em-npc__skill-name" data-action="roll" data-roll-type="base-skill" data-skill="{{key}}">{{markedLabel}}</a>
           <i class="fa-solid {{characteristicIcon}}" inert></i>
-          <span class="em-npc__skill-target">{{target}}</span>
+          <span class="em-target">{{target}}</span>
         </li>
       {{/each}}
     </ul>
