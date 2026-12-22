@@ -4,7 +4,7 @@
 
   判定値セルには効果込みの実効値（rollMod.target）を出す。色を付けるのは、その技能
   ひとつを狙った効果で動いているときだけ。能力値に掛かる効果はアイコンが受け持つ。
-  色はどれも em-mod-mark が付ける（上がっていれば既定の色、下がっていれば --down）。内訳はそれぞれの要素の
+  色はどれも em-mod-mark が付ける（クラスは context/skill-mods.ts が組む）。内訳はそれぞれの要素の
   ツールチップが持つ（data-tooltip-html は本体の TooltipManager が cleanHTML を通して描く）。
 
   ツールチップは値のスパン自身に置く。本体の TooltipManager は event.target の
@@ -23,7 +23,7 @@
     {{#if row.itemId}}data-item-id="{{row.itemId}}"{{/if}}
   >{{row.name}}</a>
   {{! 基本技能はレベルを持たないので、Lv と段は空ける（列は保つ） }}
-  <span class="em-skill-row__level{{#if row.rollMod.levelDirection}} em-mod-mark em-mod-mark--value{{#if (eq row.rollMod.levelDirection "down")}} em-mod-mark--down{{/if}}{{/if}}">
+  <span class="em-skill-row__level {{row.rollMod.levelClass}}">
     {{~#if row.level~}}
       <span class="em-skill-row__level-prefix">{{localize "EMOKLORE.Format.levelPrefix"}}</span>{{row.level}}
     {{~/if~}}
@@ -35,11 +35,11 @@
     {{~/each~}}
   </span>
   <span
-    class="em-target{{#if row.rollMod.targetDirection}} em-mod-mark em-mod-mark--value{{#if (eq row.rollMod.targetDirection "down")}} em-mod-mark--down{{/if}}{{/if}}"
+    class="em-target {{row.rollMod.targetClass}}"
     {{#if row.rollMod.modified}}data-tooltip-html="{{row.rollMod.tooltipHTML}}"{{/if}}
   >{{row.rollMod.target}}</span>
   <i
-    class="em-skill-row__stat fa-solid {{row.characteristicIcon}}{{#if row.characteristicMod}} em-mod-mark{{#if (eq row.characteristicMod.direction "down")}} em-mod-mark--down{{/if}}{{/if}}"
+    class="em-skill-row__stat fa-solid {{row.characteristicIcon}} {{row.characteristicMod.markClass}}"
     {{#if row.characteristicMod}}data-tooltip-html="{{row.characteristicMod.tooltipHTML}}"{{/if}}
   ></i>
 </div>

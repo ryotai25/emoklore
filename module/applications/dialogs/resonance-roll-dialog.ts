@@ -7,14 +7,14 @@ import {
   type ResonanceMatch,
 } from "../../rules/resonance-roll";
 import { matchEmotion } from "../../utils/emotion";
+import { buildEmotionTags } from "../helpers";
 import {
-  buildEmotionTags,
   loadEmotionFieldPartials,
   pickEmotionsInto,
   readEmotions,
   removeEmotionFrom,
 } from "./emotion-field";
-import { fieldOf, promptForm } from "./form";
+import { fieldOf, numberOf, promptForm } from "./form";
 
 export type ResonanceRollInput = {
   intensity: number;
@@ -72,11 +72,10 @@ export async function promptResonanceRoll({
  * 強度は `normalizeIntensity` で正規化して必ずオブジェクトを返す。
  */
 function readInput(form: HTMLFormElement, owned: OwnedEmotions): ResonanceRollInput {
-  const intensity = fieldOf(form, "intensity", HTMLInputElement).valueAsNumber;
   const choice = fieldOf(form, "choice", RadioNodeList).value;
 
   return {
-    intensity: normalizeIntensity(intensity),
+    intensity: normalizeIntensity(numberOf(fieldOf(form, "intensity", HTMLInputElement))),
     emotionMatch: isResonanceMatch(choice) ? choice : matchEmotion(owned, readEmotions(form)),
   };
 }

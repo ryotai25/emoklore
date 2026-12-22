@@ -1,11 +1,9 @@
 import { isBaseSkillKey } from "../config/base-skills";
 import { systemPath } from "../constants";
-import type { NpcDataModel } from "../data/npc";
-import type { EmokloreActor } from "../documents/actor";
 import { EmokloreActorSheet } from "./actor-sheet";
-import { buildEffectCategories, buildItemsContext } from "./context/actor";
+import { buildItemsContext, buildPlainEffectsContext } from "./context/actor";
 import { buildNpcSkillsContext } from "./context/npc";
-import type { EmokloreRenderOptions, NpcSheetContext } from "./types";
+import type { EmokloreRenderOptions, NpcActor, NpcSheetContext } from "./types";
 
 /**
  * 人間NPCのシート。
@@ -17,7 +15,7 @@ import type { EmokloreRenderOptions, NpcSheetContext } from "./types";
  */
 export class EmokloreNpcSheet extends EmokloreActorSheet {
   // type: "npc" にしか登録しないので actor は人間NPCに絞れる
-  declare actor: EmokloreActor & { system: NpcDataModel };
+  declare actor: NpcActor;
 
   static override DEFAULT_OPTIONS = {
     ...super.DEFAULT_OPTIONS,
@@ -36,23 +34,12 @@ export class EmokloreNpcSheet extends EmokloreActorSheet {
       template: systemPath("templates/actor/npc-skills.hbs"),
       // 入れ子のpartialは再帰的に解決されないので、使うものをすべて並べる
       templates: [
-        "templates/actor/skills.hbs",
-        "templates/actor/partials/stat-tile.hbs",
-        "templates/actor/partials/skill-row-play.hbs",
-        "templates/actor/partials/skill-row-edit.hbs",
-        "templates/actor/partials/custom-skill-row-edit.hbs",
-        "templates/actor/partials/segments.hbs",
-        "templates/partials/doc-controls.hbs",
-      ].map(systemPath),
+        ...EmokloreActorSheet.SKILLS_TEMPLATES,
+        systemPath("templates/actor/partials/stat-tile.hbs"),
+      ],
       scrollable: [""],
     },
-    // アイテムタブは共鳴者とパートごと共有する。テンプレートはコンテキスト
-    // （weapons / armors / isPlay / editable）しか見ないので、そのまま使える
-    items: {
-      template: systemPath("templates/actor/items.hbs"),
-      templates: ["templates/partials/doc-controls.hbs"].map(systemPath),
-      scrollable: [""],
-    },
+    items: EmokloreActorSheet.ITEMS_TAB_PART,
     effects: EmokloreActorSheet.EFFECTS_TAB_PART,
   };
 
@@ -79,8 +66,7 @@ export class EmokloreNpcSheet extends EmokloreActorSheet {
         Object.assign(context, buildItemsContext(this.actor));
         break;
       case "effects":
-        // 共鳴者と違いハウリングの専用区分を持たないので、乗ってしまった効果も隠さず出す
-        context.effects = buildEffectCategories(this.actor, { excludeHowlingSources: false });
+        Object.assign(context, buildPlainEffectsContext(this.actor));
         break;
       default:
         // header / tabs は追加のコンテキストを必要としないので何もしない

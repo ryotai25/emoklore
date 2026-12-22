@@ -7,7 +7,7 @@ import {
   parseSkillRefValue,
   toSkillRefValue,
 } from "../../utils/skill-ref";
-import { fieldOf, promptForm } from "./form";
+import { fieldOf, numberOf, promptForm } from "./form";
 
 const TEMPLATE = systemPath("templates/apps/skill-request.hbs");
 
@@ -41,23 +41,15 @@ export async function promptSkillRequest(): Promise<SkillRequestState | null> {
  * 選ばなくても空の要求として通す（DLが補足だけを出したい場合もある）。
  */
 function readInput(form: HTMLFormElement): SkillRequestState {
-  // `valueAsNumber` は input にしかない。必要成功数は select なので、値の文字列から読む。
-  // select で undefined を掴むと `Number.isNaN(undefined)` が false のまま素通りし、
-  // 「指定なし」が「カタストロフ以上」として保存される
-  const number = ({ value }: { value: string }) => {
-    const parsed = Number(value);
-    return Number.isFinite(parsed) ? parsed : 0;
-  };
-
   const selected = [...fieldOf(form, "skills", HTMLSelectElement).selectedOptions];
   const skills = selected.map((option) => parseSkillRefValue(option.value));
   const withBase = fieldOf(form, "withBase", HTMLInputElement).checked;
 
   return {
     skills: withBase ? appendBaseSkills(skills) : skills,
-    requiredSuccess: number(fieldOf(form, "requiredSuccess", HTMLSelectElement)),
-    bonus: number(fieldOf(form, "bonus", HTMLInputElement)),
-    successMod: number(fieldOf(form, "successMod", HTMLInputElement)),
+    requiredSuccess: numberOf(fieldOf(form, "requiredSuccess", HTMLSelectElement)),
+    bonus: numberOf(fieldOf(form, "bonus", HTMLInputElement)),
+    successMod: numberOf(fieldOf(form, "successMod", HTMLInputElement)),
     note: fieldOf(form, "note", HTMLInputElement).value.trim(),
   };
 }

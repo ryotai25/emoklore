@@ -1,16 +1,8 @@
-import type { ApplicationRenderContext } from "@client/applications/_types.mjs";
-import type { HandlebarsRenderOptions } from "@client/applications/api/handlebars-application.mjs";
 import { systemPath } from "../constants";
 import type { EmokloreActor } from "../documents/actor";
 import { validateCharSheetJSON } from "../utils/charsheet-importer";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
-
-type CharSheetImportDialogContext = ApplicationRenderContext & {
-  jsonInput: string;
-  error?: string;
-  success?: boolean;
-};
 
 /**
  * キャラクター保管所のJSONを貼り付けて取り込むダイアログ
@@ -52,25 +44,15 @@ export class CharSheetImportDialog extends HandlebarsApplicationMixin(
 
   actor: EmokloreActor;
 
-  constructor(actor: EmokloreActor, options = {}) {
-    super(options);
+  constructor(actor: EmokloreActor) {
+    super();
     this.actor = actor;
-  }
-
-  override async _prepareContext(
-    _options: HandlebarsRenderOptions,
-  ): Promise<CharSheetImportDialogContext> {
-    return {
-      jsonInput: "",
-    };
   }
 
   static async onImport(this: CharSheetImportDialog, event: Event, _target: HTMLElement) {
     event.preventDefault();
 
-    // DEFAULT_OPTIONS の tag が "form" なので this.element 自体がフォーム要素になる
-    const form = this.element.querySelector("form") ?? this.element;
-    const textarea = form.querySelector<HTMLTextAreaElement>('textarea[name="jsonInput"]');
+    const textarea = this.element.querySelector<HTMLTextAreaElement>('textarea[name="jsonInput"]');
     const jsonInput = textarea?.value ?? "";
 
     if (!jsonInput || jsonInput.trim() === "") {

@@ -6,15 +6,10 @@
  * 持たないこと（`skillPointSum` / `skillPointMax` を積まない）。
  */
 
-import type { NpcDataModel } from "../../data/npc";
-import type { EmokloreActor } from "../../documents/actor";
 import { typedEntries } from "../../utils/object";
-import type { NpcSheetContext } from "../types";
+import type { NpcActor, NpcSheetContext } from "../types";
 import { buildCharacteristicMod, collectModifierChanges } from "./skill-mods";
 import { buildSkillsContext } from "./skills";
-
-/** このシートは type: "npc" にしか登録しないので、アクターは人間NPCに絞れる */
-type NpcActor = EmokloreActor & { system: NpcDataModel };
 
 /** 技能タブ。能力値のグリッドと、基本技能の表示選択もこのパートが持つ */
 export const buildNpcSkillsContext = (
@@ -25,6 +20,7 @@ export const buildNpcSkillsContext = (
   "characteristics" | "skillEditGroups" | "skillGroups" | "baseSkillToggles"
 > => {
   const system = actor.system;
+  const changes = collectModifierChanges(actor);
   // Set<BaseSkillKey> のままだと string のキーで引けないので、表示用に広げる
   const shown = new Set<string>(system.shownBaseSkills);
   // 基本技能はレベルが常に1で「未修得」が無いので、Lv.0 のフィルタが使えない。
@@ -32,9 +28,8 @@ export const buildNpcSkillsContext = (
   const { baseSkills, skillEditGroups, skillGroups } = buildSkillsContext(actor, {
     isPlay,
     shownBaseSkills: shown,
+    changes,
   });
-
-  const changes = collectModifierChanges(actor);
 
   return {
     // 入力の min / max はスキーマから来させる。テンプレートに数値を書くと limits.ts と

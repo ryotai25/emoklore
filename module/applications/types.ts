@@ -1,7 +1,9 @@
 import type { ApplicationRenderContext, ApplicationTab } from "@client/applications/_types.mjs";
 import type { HandlebarsRenderOptions } from "@client/applications/api/handlebars-application.mjs";
 import type { SchemaField } from "@common/data/fields.mjs";
+import type { BaseSkillKey } from "../config/base-skills";
 import type { CharacterDataModel } from "../data/character";
+import type { CharacterLikeDataModel } from "../data/character-like";
 import type {
   ArmorDataModel,
   HowlingDataModel,
@@ -12,10 +14,20 @@ import type { KaiDataModel } from "../data/kai";
 import type { NpcDataModel } from "../data/npc";
 import type { EmokloreActor } from "../documents/actor";
 import type { EmokloreItem } from "../documents/item";
-import type { ModifierDirection } from "../utils/effect-breakdown";
+import type { prepareActiveEffectCategories } from "../utils/effects";
 import type { HowlingRow } from "../utils/howling";
 import type { SkillDisplay } from "../utils/skill";
 import type { ValueSegment } from "./helpers";
+
+/**
+ * 種別まで絞ったアクター。シートは種別ごとに登録するので、`actor` はこの形に絞れる。
+ * 実体を確かめるのは `EmokloreActor#isCharacter` などの型述語が持つ
+ */
+export type CharacterActor = EmokloreActor & { system: CharacterDataModel };
+export type NpcActor = EmokloreActor & { system: NpcDataModel };
+export type KaiActor = EmokloreActor & { system: KaiDataModel };
+/** 能力値と技能を持つアクター。共鳴者と人間NPC */
+export type CharacterLikeActor = EmokloreActor & { system: CharacterLikeDataModel };
 
 export type EmotionKey = "surface" | "hidden" | "root";
 
@@ -38,19 +50,14 @@ export type SkillRowMod = {
   /** 効果で判定が動いているか。ツールチップの有無 */
   modified: boolean;
   /**
-   * 判定値セルの色。この技能ひとつを狙った効果で判定値か成功数が動いていれば向きが入る。
-   * 系統・能力値・全体に掛かる効果だけなら null（値は動くが色は付けない）
+   * 判定値セルに足すクラス。この技能ひとつを狙った効果で判定値か成功数が動いていれば
+   * 色の印が入る。系統・能力値・全体に掛かる効果だけなら空文字（値は動くが色は付けない）
    */
-  targetDirection: ModifierDirection | null;
-  /** Lvセルの色。この技能ひとつを狙った効果でダイスボーナスが動いていれば向きが入る */
-  levelDirection: ModifierDirection | null;
+  targetClass: string;
+  /** Lvセルに足すクラス。この技能ひとつを狙った効果でダイスボーナスが動いていれば色の印が入る */
+  levelClass: string;
   /** セルに出す実効判定値（基準値＋判定値修正の合算） */
   target: number;
-  baseTarget: number;
-  /** ダイスボーナスが効いているか */
-  bonusApplies: boolean;
-  diceCount: number;
-  successMod: number;
   /** `data-tooltip-html` に入れる内訳。修正が無ければ空文字 */
   tooltipHTML: string;
 };
@@ -60,7 +67,8 @@ export type SkillRowMod = {
  * 見出しやアイコンに色を付け、内訳はその要素のツールチップが持つ
  */
 export type ScopeMod = {
-  direction: ModifierDirection;
+  /** 見出しやアイコンに足す、色の印のクラス */
+  markClass: string;
   /** `data-tooltip-html` に入れる内訳 */
   tooltipHTML: string;
 };
@@ -134,17 +142,7 @@ export type SkillRow = SkillDisplay & {
   /** 編集モードの段入力に渡す。フォームの名前と段の並び */
   name: string;
   levelSegments: ValueSegment[];
-  rollMod: SkillRowMod;
 };
-
-/**
- * label を持つスキーマフィールド。
- *
- * 本体の DataField は label を options から動的に載せており、クラスのプロパティ
- * として宣言していない（common/data/fields.mjs の `_defaults`）。そのため型には
- * 出てこないので、実際に使うメンバーだけを交差型で補う。
- */
-export type LabeledField = foundry.data.fields.DataField & { label?: string };
 
 /** 経歴の項目の定義。並び順と見せ方だけを持ち、値は持たない */
 export type BiographyFieldDef = {
@@ -195,16 +193,14 @@ export type CustomSkillRow = SkillDisplay & {
    */
   name: string;
   levelSegments: ValueSegment[];
-  rollMod: SkillRowMod;
 };
 
-/** 基本技能の表示用データ。判定のトリガとして1行1ボタンで並べる */
+/** 基本技能の表示用データ。閲覧モードの行と、NPCの表示選択リストが使う */
 export type BaseSkillRow = SkillDisplay & {
-  key: string;
+  key: BaseSkillKey;
   /** 技能グループのキー。閲覧モードの枠の振り分けに使う */
   group: string;
   target: number;
-  rollMod: SkillRowMod;
 };
 
 /** 技能タブのコンテキスト。共鳴者とNPCで共有する（`context/skills.ts` が組む） */
@@ -327,24 +323,17 @@ export interface EmokloreActorSheetOptions {
  * これらが Document の型に出てこない。実際に使うものだけを交差型で補う。
  */
 export type SheetDocument = foundry.abstract.Document & {
-  isOwner: boolean;
-  limited: boolean;
   documentName: string;
   system: { schema: { fields: Record<string, foundry.data.fields.DataField> } };
-  flags: Record<string, unknown>;
 };
 
 export interface EmokloreDocumentSheetContext extends ApplicationRenderContext {
   isPlay: boolean;
-  owner: boolean;
-  limited: boolean;
-  gm: boolean;
   // ドキュメント種別を問わない基底なので絞らない。
   // 各シートが自分のコンテキスト型（CharacterContext など）で具体化する
   document: unknown;
   system: unknown;
   systemFields: Record<string, foundry.data.fields.DataField>;
-  flags: Record<string, unknown>;
 }
 
 // actions / window / form はサブクラス側で省略できる（mixinのDEFAULT_OPTIONSがマージされるため）
@@ -374,20 +363,27 @@ export interface EmokloreDocumentSheetOptions {
  */
 export type SheetContextBase<D, S> = {
   isPlay: boolean;
-  owner: boolean;
-  limited: boolean;
-  gm: boolean;
   document: D;
   system: S;
   systemFields: Record<string, foundry.data.fields.DataField>;
-  flags: Record<string, unknown>;
+};
+
+/** 効果タブの区分け */
+export type EffectCategories = ReturnType<typeof prepareActiveEffectCategories>;
+
+/** アクターシートのコンテキストが共通で持つもの。どの種別もタブと効果の一覧を持つ */
+export type ActorSheetContextBase<S> = SheetContextBase<EmokloreActor, S> & {
+  /** `TABS` を1グループ宣言したシートで、本体の `_prepareContext` が積む */
+  tabs?: Record<string, ApplicationTab>;
+  /** いま描いているパートのタブ。`_preparePartContext` が積む */
+  tab?: unknown;
+  effects?: EffectCategories;
 };
 
 /**
  * characterシートのコンテキスト。
  */
-export type CharacterContext = SheetContextBase<EmokloreActor, CharacterDataModel> & {
-  config: typeof CONFIG.EMOKLORE;
+export type CharacterContext = ActorSheetContextBase<CharacterDataModel> & {
   // テンプレートが system.emotions も参照するので、紛れないよう emotionRows にしている
   emotionRows: Record<EmotionKey, EmotionRow>;
   /** 追加取得した共鳴感情。枚数が決まらないので配列 */
@@ -398,7 +394,6 @@ export type CharacterContext = SheetContextBase<EmokloreActor, CharacterDataMode
   charPointMax?: number;
   /** サイドバーを畳んでいるか。トグルの aria-expanded に使う */
   sidebarCollapsed?: boolean;
-  baseSkills?: BaseSkillRow[];
   /** 編集モードの系統ごとの区切り */
   skillEditGroups?: SkillEditGroup[];
   /** 閲覧モードの系統ごとの枠 */
@@ -408,11 +403,8 @@ export type CharacterContext = SheetContextBase<EmokloreActor, CharacterDataMode
   // 経歴は横並びの組（年齢・性別）と、それ以降を分けて渡す
   biographyPairedRows?: BiographyRow[];
   biographyRows?: BiographyRow[];
-  tabs: Record<string, ApplicationTab>;
-  tab?: unknown;
   weapons?: WeaponRow[];
   armors?: ArmorRow[];
-  effects?: ReturnType<typeof import("../utils/effects").prepareActiveEffectCategories>;
   /** いま受けているハウリング反応。効果タブの専用区分に並ぶ */
   howlings?: HowlingRow[];
 };
@@ -420,7 +412,7 @@ export type CharacterContext = SheetContextBase<EmokloreActor, CharacterDataMode
 /**
  * カスタム技能シートのコンテキスト。
  *
- * 共通の8項目は SheetContextBase が持つ（理由はそちらを参照）。
+ * 共通の項目は SheetContextBase が持つ（理由はそちらを参照）。
  */
 export type SkillContext = SheetContextBase<EmokloreItem, SkillDataModel> & {
   /** 区分の翻訳済み表示名。「ベース技能」「通常技能」「エクストラ技能」 */
@@ -438,7 +430,7 @@ export type SkillContext = SheetContextBase<EmokloreItem, SkillDataModel> & {
 /**
  * 防具シートのコンテキスト。
  *
- * 共通の8項目は SheetContextBase が持つ（理由はそちらを参照）。
+ * 共通の項目は SheetContextBase が持つ（理由はそちらを参照）。
  */
 export type ArmorContext = SheetContextBase<EmokloreItem, ArmorDataModel> & {
   /** 適用条件の行を閲覧で出すか。未記入なら出さない */
@@ -450,7 +442,7 @@ export type ArmorContext = SheetContextBase<EmokloreItem, ArmorDataModel> & {
 /**
  * ハウリング反応シートのコンテキスト。
  *
- * 共通の8項目は SheetContextBase が持つ（理由はそちらを参照）。
+ * 共通の項目は SheetContextBase が持つ（理由はそちらを参照）。
  */
 export type HowlingContext = SheetContextBase<EmokloreItem, HowlingDataModel> & {
   /** 分類の翻訳済み表示名。「反射」「同調」など */
@@ -466,7 +458,7 @@ export type HowlingContext = SheetContextBase<EmokloreItem, HowlingDataModel> & 
 /**
  * 武器シートのコンテキスト。
  *
- * 共通の8項目は SheetContextBase が持つ（理由はそちらを参照）。
+ * 共通の項目は SheetContextBase が持つ（理由はそちらを参照）。
  */
 export type WeaponContext = SheetContextBase<EmokloreItem, WeaponDataModel> & {
   /** 参照技能の翻訳済み表示名 */
@@ -496,12 +488,10 @@ export type NpcCharacteristicRow = {
 /**
  * 人間NPCシートのコンテキスト。
  *
- * 共通の8項目は SheetContextBase が持つ（理由はそちらを参照）。技能タブの行は
+ * 共通の項目は SheetContextBase が持つ（理由はそちらを参照）。技能タブの行は
  * 共鳴者と同じ型（`SkillsContext` の分配）で、パートごとに積むので optional。
  */
-export type NpcSheetContext = SheetContextBase<EmokloreActor, NpcDataModel> & {
-  tabs: Record<string, ApplicationTab>;
-  tab?: unknown;
+export type NpcSheetContext = ActorSheetContextBase<NpcDataModel> & {
   characteristics?: NpcCharacteristicRow[];
   /** 編集モードの系統ごとの区切り */
   skillEditGroups?: SkillEditGroup[];
@@ -511,18 +501,15 @@ export type NpcSheetContext = SheetContextBase<EmokloreActor, NpcDataModel> & {
   baseSkillToggles?: Array<BaseSkillRow & { shown: boolean }>;
   weapons?: WeaponRow[];
   armors?: ArmorRow[];
-  effects?: ReturnType<typeof import("../utils/effects").prepareActiveEffectCategories>;
 };
 
 /**
  * 怪異シートのコンテキスト。
  *
- * 共通の8項目は SheetContextBase が持つ（理由はそちらを参照）。
+ * 共通の項目は SheetContextBase が持つ（理由はそちらを参照）。
  * パートごとに積むフィールドは optional。
  */
-export type KaiSheetContext = SheetContextBase<EmokloreActor, KaiDataModel> & {
-  tabs: Record<string, ApplicationTab>;
-  tab?: unknown;
+export type KaiSheetContext = ActorSheetContextBase<KaiDataModel> & {
   /** 「感情（属性）」の並び。属性順に整えたもの */
   selectedEmotions?: Array<{ key: string; label: string }>;
   /** enrichHTML 済みの憑依変異 */
@@ -540,7 +527,6 @@ export type KaiSheetContext = SheetContextBase<EmokloreActor, KaiDataModel> & {
   attackFields?: SchemaField["fields"];
   /** 閲覧モードの攻撃の行。保存値の並びのまま、見せる形に整えたもの */
   attackRows?: KaiAttackRow[];
-  effects?: ReturnType<typeof import("../utils/effects").prepareActiveEffectCategories>;
 };
 
 /**

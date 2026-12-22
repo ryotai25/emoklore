@@ -14,6 +14,7 @@ import {
   type AttributedChange,
   attributeRowModifiers,
   filterByTarget,
+  type ModifierDirection,
   resolveDirection,
 } from "../../utils/effect-breakdown";
 import {
@@ -93,6 +94,23 @@ const resolveChangeAmount = (
 const signed = (value: number): string => (value >= 0 ? `+${value}` : `${value}`);
 
 /**
+ * 効果が掛かっている印のクラス。掛かっていなければ空文字。
+ *
+ * `value` は数字に付けるとき。アイコンには付けられない（理由は css/components/mod-mark.css）
+ */
+const markClassOf = (
+  direction: ModifierDirection | null,
+  { value = false }: { value?: boolean } = {},
+): string => {
+  if (!direction) return "";
+
+  const classes = ["em-mod-mark"];
+  if (value) classes.push("em-mod-mark--value");
+  if (direction === "down") classes.push("em-mod-mark--down");
+  return classes.join(" ");
+};
+
+/**
  * 技能1行ぶんの修正表示。実効値・強調の要否・ツールチップの内訳HTMLまで組む。
  *
  * ツールチップは本体の `data-tooltip-html` に載せる。`#tooltip` は body 直下で
@@ -120,19 +138,21 @@ export const buildRowMod = (
   const base = {
     modified,
     // 成功数修正は専用のセルを持たないので、判定値のセルが一緒に受け持つ
-    targetDirection: resolveDirection(
-      ownChanges.filter((entry) => entry.aspect !== "bonus"),
-      totals.target || totals.success,
+    targetClass: markClassOf(
+      resolveDirection(
+        ownChanges.filter((entry) => entry.aspect !== "bonus"),
+        totals.target || totals.success,
+      ),
+      { value: true },
     ),
-    levelDirection: resolveDirection(
-      ownChanges.filter((entry) => entry.aspect === "bonus"),
-      totals.bonus,
+    levelClass: markClassOf(
+      resolveDirection(
+        ownChanges.filter((entry) => entry.aspect === "bonus"),
+        totals.bonus,
+      ),
+      { value: true },
     ),
     target: spec.target,
-    baseTarget: params.baseTarget,
-    bonusApplies: totals.bonus !== 0,
-    diceCount: spec.diceCount,
-    successMod: spec.successMod,
   };
   if (!modified) return { ...base, tooltipHTML: "" };
 
@@ -192,7 +212,7 @@ export const buildScopeMod = (
   if (!direction) return null;
 
   return {
-    direction,
+    markClass: markClassOf(direction),
     tooltipHTML: `<ul>${entries.map((entry) => breakdownLine(entry, true)).join("")}</ul>`,
   };
 };

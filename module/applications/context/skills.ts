@@ -6,8 +6,7 @@
  * 2系統に分かれない。
  */
 
-import type { CharacterLikeDataModel } from "../../data/character-like";
-import type { EmokloreActor } from "../../documents/actor";
+import type { SkillRef } from "../../data/character-like";
 import { calculateTotalSkillPoints, SKILL_POINT_MAX } from "../../rules/character-points";
 import { SKILL_LEVEL_MAX } from "../../rules/limits";
 import { resolveSkillRoll } from "../../rules/skill-roll";
@@ -18,6 +17,7 @@ import { describeSkill, SHEET_CONTEXT } from "../../utils/skill";
 import { buildSkillLevelSegments } from "../helpers";
 import type {
   BaseSkillRow,
+  CharacterLikeActor,
   CustomSkillRow,
   ScopeMod,
   SkillEditGroup,
@@ -34,8 +34,12 @@ import {
   collectModifierChanges,
 } from "./skill-mods";
 
-/** 能力値と技能を持つアクター。character と npc のシートがこの形に絞って渡す */
-export type CharacterLikeActor = EmokloreActor & { system: CharacterLikeDataModel };
+/** 種別ごとの、判定のトリガ（`data-roll-type`）と修正の適用先の表 */
+const PLAY_ROW_KINDS = {
+  skill: { rollType: "skill", collection: "skills" },
+  base: { rollType: "base-skill", collection: "baseSkills" },
+  custom: { rollType: "custom-skill", collection: "customSkills" },
+} as const;
 
 /**
  * 1行ぶんの効果修正の表示データ。実効値は判定と同じ道（`getSkillRollContext` +
@@ -43,15 +47,18 @@ export type CharacterLikeActor = EmokloreActor & { system: CharacterLikeDataMode
  */
 const buildRollMod = (
   actor: CharacterLikeActor,
-  ref: Parameters<CharacterLikeDataModel["getSkillRollContext"]>[0],
-  own: ModifierTarget,
-  characteristic: string,
-  group: string,
+  ref: SkillRef,
+  row: { characteristic: string; group: string },
   changes: AttributedChange[],
 ): SkillRowMod => {
   const { params } = actor.system.getSkillRollContext(ref);
   const spec = resolveSkillRoll(params);
-  return buildRowMod(params, spec, resolveRowScopes(own, characteristic, group), changes);
+  const own: ModifierTarget = {
+    kind: "collection",
+    collection: PLAY_ROW_KINDS[ref.kind].collection,
+    key: ref.kind === "custom" ? ref.id : ref.key,
+  };
+  return buildRowMod(params, spec, resolveRowScopes(own, row.characteristic, row.group), changes);
 };
 
 /**
@@ -60,12 +67,9 @@ const buildRollMod = (
  * 名前と区分は CONFIG.EMOKLORE 側の定義なので `describeSkill` が合流させる。ここが足すのは
  * アクター側の値と、編集モードの入力に要るものだけ。
  */
-const buildSkills = (
-  actor: CharacterLikeActor,
-  changes: AttributedChange[],
-): Record<string, SkillRow> =>
+const buildSkills = (actor: CharacterLikeActor): Record<string, SkillRow> =>
   Object.fromEntries(
-    typedEntries(CONFIG.EMOKLORE.skills).map(([key, { isExtra, group }]) => {
+    typedEntries(CONFIG.EMOKLORE.skills).map(([key, { isExtra }]) => {
       const entry = actor.system.skills[key];
       return [
         key,
@@ -83,34 +87,18 @@ const buildSkills = (
           specialization: entry.specialization,
           name: `system.skills.${key}.level`,
           levelSegments: buildSkillLevelSegments(entry.level),
-          rollMod: buildRollMod(
-            actor,
-            { kind: "skill", key },
-            { kind: "collection", collection: "skills", key },
-            entry.characteristic,
-            group,
-            changes,
-          ),
         },
       ];
     }),
   );
 
 /** 基本技能の表示用データ。目標値と能力値はアクター側が正 */
-const buildBaseSkills = (actor: CharacterLikeActor, changes: AttributedChange[]): BaseSkillRow[] =>
+const buildBaseSkills = (actor: CharacterLikeActor): BaseSkillRow[] =>
   typedEntries(actor.system.baseSkills).map(([key, { characteristic, target }]) => ({
     ...describeSkill({ kind: "base", key }, characteristic, SHEET_CONTEXT),
     key,
     group: CONFIG.EMOKLORE.baseSkills[key].group,
     target,
-    rollMod: buildRollMod(
-      actor,
-      { kind: "base", key },
-      { kind: "collection", collection: "baseSkills", key },
-      characteristic,
-      CONFIG.EMOKLORE.baseSkills[key].group,
-      changes,
-    ),
   }));
 
 /**
@@ -120,10 +108,7 @@ const buildBaseSkills = (actor: CharacterLikeActor, changes: AttributedChange[])
  * `prepareBaseData` が作るので、効果を適用したあとのレベルと目標値がそのまま入っている。
  * 並び順も `actor.items` の順のままなので、アイテムを引き直さない。
  */
-const buildCustomSkills = (
-  actor: CharacterLikeActor,
-  changes: AttributedChange[],
-): CustomSkillRow[] =>
+const buildCustomSkills = (actor: CharacterLikeActor): CustomSkillRow[] =>
   Object.entries(actor.system.customSkills).map(([id, entry]) => {
     const options = entry.characteristicOptions.map((key) => ({
       value: key,
@@ -147,14 +132,6 @@ const buildCustomSkills = (
       hasCharacteristicChoice: options.length > 1,
       name: `system.customSkills.${id}.level`,
       levelSegments: buildSkillLevelSegments(entry.level),
-      rollMod: buildRollMod(
-        actor,
-        { kind: "custom", id },
-        { kind: "collection", collection: "customSkills", key: id },
-        entry.characteristic,
-        entry.group,
-        changes,
-      ),
     };
   });
 
@@ -194,6 +171,7 @@ const buildPips = (level: number): boolean[] =>
  * @param shownBaseSkills 出す基本技能のキー。渡さなければ全件
  */
 const buildSkillGroups = (
+  actor: CharacterLikeActor,
   changes: AttributedChange[],
   skills: Record<string, SkillRow>,
   baseSkills: BaseSkillRow[],
@@ -211,15 +189,18 @@ const buildSkillGroups = (
 
   const toRow = (
     row: SkillRow | BaseSkillRow | CustomSkillRow,
-    ref: Pick<SkillPlayRow, "rollType" | "skillKey" | "itemId">,
+    ref: SkillRef,
+    group: string,
     level: number | null,
   ): SkillPlayRow => ({
-    ...ref,
+    rollType: PLAY_ROW_KINDS[ref.kind].rollType,
+    skillKey: ref.kind === "custom" ? "" : ref.key,
+    itemId: ref.kind === "custom" ? ref.id : "",
     mark: row.mark,
     name: row.nameLabel,
     level,
     pips: level === null ? [] : buildPips(level),
-    rollMod: row.rollMod,
+    rollMod: buildRollMod(actor, ref, { characteristic: row.characteristic, group }, changes),
     characteristicIcon: row.characteristicIcon,
     characteristicMod: characteristicMod(row.characteristic),
   });
@@ -234,21 +215,17 @@ const buildSkillGroups = (
   for (const [key, { group }] of typedEntries(CONFIG.EMOKLORE.skills)) {
     const row = skills[key];
     if (!row || row.level <= 0) continue;
-    push(learned, group, toRow(row, { rollType: "skill", skillKey: key, itemId: "" }, row.level));
+    push(learned, group, toRow(row, { kind: "skill", key }, group, row.level));
   }
   for (const row of baseSkills) {
     if (shownBaseSkills && !shownBaseSkills.has(row.key)) continue;
-    push(
-      base,
-      row.group,
-      toRow(row, { rollType: "base-skill", skillKey: row.key, itemId: "" }, null),
-    );
+    push(base, row.group, toRow(row, { kind: "base", key: row.key }, row.group, null));
   }
   for (const row of customSkills) {
-    const ref = { rollType: "custom-skill", skillKey: "", itemId: row.id } as const;
+    const ref = { kind: "custom", id: row.id } as const;
     // ベース区分は修得の概念が無いので、レベルによらず常に出す
-    if (row.isBase) push(base, row.group, toRow(row, ref, null));
-    else if (row.level > 0) push(learned, row.group, toRow(row, ref, row.level));
+    if (row.isBase) push(base, row.group, toRow(row, ref, row.group, null));
+    else if (row.level > 0) push(learned, row.group, toRow(row, ref, row.group, row.level));
   }
 
   const sections: SkillGroupSection[] = typedEntries(CONFIG.EMOKLORE.skillGroups).map(
@@ -310,16 +287,24 @@ const buildSkillEditGroups = (
  * （`skillEditGroups`）を描く。使わない側は組まない
  *
  * @param shownBaseSkills 閲覧モードに出す基本技能のキー。渡さなければ全件（NPCだけが絞る）
+ * @param changes 効果のchange。呼び出し側も使うなら、集めたものを渡す
  */
 export const buildSkillsContext = (
   actor: CharacterLikeActor,
-  { isPlay, shownBaseSkills }: { isPlay: boolean; shownBaseSkills?: ReadonlySet<string> },
+  {
+    isPlay,
+    shownBaseSkills,
+    // 効果のchangeは行をまたいで同じものを見るので、1描画で1回だけ集める
+    changes = collectModifierChanges(actor),
+  }: {
+    isPlay: boolean;
+    shownBaseSkills?: ReadonlySet<string>;
+    changes?: AttributedChange[];
+  },
 ): SkillsContext => {
-  // 効果のchangeは行をまたいで同じものを見るので、1描画で1回だけ集める
-  const changes = collectModifierChanges(actor);
-  const skills = buildSkills(actor, changes);
-  const baseSkills = buildBaseSkills(actor, changes);
-  const customSkills = buildCustomSkills(actor, changes);
+  const skills = buildSkills(actor);
+  const baseSkills = buildBaseSkills(actor);
+  const customSkills = buildCustomSkills(actor);
   // ベース技能はレベルを持たないので技能ポイントを消費しない
   const leveled = customSkills.filter((skill) => !skill.isBase);
 
@@ -327,7 +312,7 @@ export const buildSkillsContext = (
     baseSkills,
     skillEditGroups: isPlay ? [] : buildSkillEditGroups(skills, customSkills),
     skillGroups: isPlay
-      ? buildSkillGroups(changes, skills, baseSkills, customSkills, shownBaseSkills)
+      ? buildSkillGroups(actor, changes, skills, baseSkills, customSkills, shownBaseSkills)
       : [],
     skillPointRemaining: SKILL_POINT_MAX - sumSkillPoints(skills, leveled),
     skillPointMax: SKILL_POINT_MAX,

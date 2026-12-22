@@ -24,21 +24,17 @@ import { promptSkillRoll } from "./dialogs/skill-roll-dialog";
  * シートのボタンから自分で振るときに通る。対象アクターの〈∞共鳴〉値で振るので、
  * 怪異ではなく共鳴者を渡す。
  */
-export async function requestResonanceRoll(
-  actor: EmokloreActor,
-  options: Record<string, unknown> = {},
-  preset: { intensity?: number; emotions?: readonly string[] } = {},
-): Promise<ChatMessage | undefined> {
+export async function requestResonanceRoll(actor: EmokloreActor): Promise<ChatMessage | undefined> {
   // 一致度は選んだ感情とアクターの共鳴感情から自動で決まるので、突き合わせ先を渡す。
   // 共鳴判定は共鳴者だけが振れるが、判定側でも弾くのでここでは持っている分だけ渡す
   const owned = actor.isCharacter()
     ? actor.system.getOwnedEmotions()
     : { all: [], root: undefined };
 
-  const input = await promptResonanceRoll({ ...preset, owned });
+  const input = await promptResonanceRoll({ owned });
   if (!input) return;
 
-  return actor.rollResonance(input.intensity, input.emotionMatch, options);
+  return actor.rollResonance(input.intensity, input.emotionMatch);
 }
 
 /**
@@ -50,14 +46,9 @@ export async function requestResonanceRoll(
 export async function requestSkillRoll(
   actor: EmokloreActor,
   ref: SkillRef,
-  options: Record<string, unknown> = {},
 ): Promise<ChatMessage | undefined> {
   const input = await promptSkillRoll();
   if (!input) return;
 
-  return actor.rollSkill(
-    ref,
-    { ...options, requiredSuccess: input.requiredSuccess },
-    input.situational,
-  );
+  return actor.rollSkill(ref, { requiredSuccess: input.requiredSuccess }, input.situational);
 }

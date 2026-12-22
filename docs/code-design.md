@@ -107,7 +107,7 @@ export type TableSkillRef =
 
 シートのコンテキスト型（`CharacterContext` など）は**閉じた `type` のままにする**。`EmokloreDocumentSheetContext` を `extends` するとキャストは1つ減るが、基底の `[key: string]: unknown` を引き継ぐので `context.charPintSum = 1` のような打ち間違いが型チェックを素通りする（実測で確認済み）。
 
-共通の項目は `SheetContextBase<D, S>` との**交差型**で共有する。交差型には index signature が入らないので、上の性質は保たれたまま同じ8項目を書き写さずに済む。
+共通の項目は `SheetContextBase<D, S>` との**交差型**で共有する。交差型には index signature が入らないので、上の性質は保たれたまま種別ごとに書き写さずに済む。
 
 ## 型の名前
 
