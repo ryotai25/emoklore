@@ -18,7 +18,7 @@ import type {
   ResonanceRequestState,
 } from "../data/messages/resonance-request";
 import type { SkillRequestModel } from "../data/messages/skill-request";
-import type { EmokloreRoll } from "../dice/emoklore-roll";
+import { EmokloreRoll } from "../dice/emoklore-roll";
 import type { EmokloreActor } from "../documents/actor";
 import { raiseResonanceForActor } from "../documents/queries";
 import { HOWLING_SUCCESS, POSSESSION_RISE, type ResonanceMatch } from "../rules/resonance-roll";
@@ -110,8 +110,8 @@ async function rollResonanceFor(
   if (!resolved) return;
 
   const message = await actor.rollResonance(resolved.intensity, resolved.match);
-  const roll = (message as { rolls?: EmokloreRoll[] } | undefined)?.rolls?.[0];
-  if (!roll) return;
+  const roll = message?.rolls[0];
+  if (!(roll instanceof EmokloreRoll)) return;
 
   const successCount = roll.successCount;
   const changed = await raiseResonance(actor, request, successCount);

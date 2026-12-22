@@ -4,7 +4,7 @@ import { initiativePresets, isInitiativePresetKey } from "../config/initiative";
 import type { SkillKey } from "../config/skills";
 import { isSkillKey, skills } from "../config/skills";
 import { systemPath } from "../constants";
-import type { EmokloreCombat } from "../documents/combat";
+import { EmokloreCombat } from "../documents/combat";
 import { typedEntries } from "../utils/object";
 
 const { CombatTracker } = foundry.applications.sidebar.tabs;
@@ -43,7 +43,7 @@ const dropUnviewedRenderData = (
   const { renderData } = options;
   if (!Array.isArray(renderData)) return options;
 
-  const changes = renderData as ReadonlyArray<{ _id?: string }>;
+  const changes: ReadonlyArray<{ _id?: string }> = renderData;
   if (changes.some((change) => change._id === viewedId)) return options;
 
   return { ...options, renderData: undefined };
@@ -69,8 +69,8 @@ export class EmokloreCombatTracker extends CombatTracker {
   async #renderInitiativeBar(): Promise<void> {
     this.element.querySelector(".em-initiative-basis")?.remove();
 
-    const combat = this.viewed as EmokloreCombat | null;
-    if (!combat) return;
+    const combat = this.viewed;
+    if (!(combat instanceof EmokloreCombat)) return;
 
     const html = await foundry.applications.handlebars.renderTemplate(
       BAR_TEMPLATE,
@@ -116,23 +116,26 @@ export class EmokloreCombatTracker extends CombatTracker {
   }
 
   #activateBarListeners(bar: Element, combat: EmokloreCombat): void {
-    bar.querySelector('[data-em="preset"]')?.addEventListener("change", (event) => {
-      const value = (event.target as HTMLSelectElement).value;
+    const preset = bar.querySelector<HTMLSelectElement>('[data-em="preset"]');
+    preset?.addEventListener("change", () => {
+      const { value } = preset;
       // 「カスタム」など基準を持たない選択は無視する
       if (!isInitiativePresetKey(value)) return;
-      const preset = initiativePresets[value];
+      const basis = initiativePresets[value];
       void combat.update({
-        system: { characteristic: preset.characteristic, skill: preset.skill ?? "" },
+        system: { characteristic: basis.characteristic, skill: basis.skill ?? "" },
       });
     });
 
-    bar.querySelector('[data-em="characteristic"]')?.addEventListener("change", (event) => {
-      const value = (event.target as HTMLSelectElement).value;
+    const characteristic = bar.querySelector<HTMLSelectElement>('[data-em="characteristic"]');
+    characteristic?.addEventListener("change", () => {
+      const { value } = characteristic;
       if (isCharacteristicKey(value)) void combat.update({ system: { characteristic: value } });
     });
 
-    bar.querySelector('[data-em="skill"]')?.addEventListener("change", (event) => {
-      const value = (event.target as HTMLSelectElement).value;
+    const skill = bar.querySelector<HTMLSelectElement>('[data-em="skill"]');
+    skill?.addEventListener("change", () => {
+      const { value } = skill;
       // 空文字は「技能なし」。それ以外は技能キーのときだけ通す
       if (value === "" || isSkillKey(value)) void combat.update({ system: { skill: value } });
     });
@@ -143,10 +146,9 @@ export class EmokloreCombatTracker extends CombatTracker {
   }
 }
 
-/** 現在のユーザーがGMか。本体の User 型は mixin 経由で isGM を落とすので交差型で補う */
+/** 現在のユーザーがGMか */
 function isGamemaster(): boolean {
-  const user = game.user as (foundry.documents.User & { isGM: boolean }) | null;
-  return user?.isGM ?? false;
+  return game.user?.isGM ?? false;
 }
 
 /** 【身体】＋〈スピード〉のような基準の表示文字列 */

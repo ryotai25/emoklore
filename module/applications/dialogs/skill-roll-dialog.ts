@@ -6,6 +6,7 @@ import {
 } from "../../rules/success";
 import type { ModifierSet } from "../../rules/types";
 import { formatSuccessRequirement } from "../../utils/skill";
+import { fieldOf, promptForm } from "./form";
 
 export type SkillRollInput = {
   /** その場かぎりの修正。`resolveSkillRoll` の5系統目に入る */
@@ -45,25 +46,12 @@ export async function promptSkillRoll({
     })),
   });
 
-  // prompt は static メソッドで中身が this.wait(...) なので、変数に取り出して呼ぶと
-  // thisが外れて壊れる。必ずメソッドとして呼ぶこと。
-  // キャストが要るのは、本体JSDocの引数型に config.ok が含まれていないため
-  const result = await foundry.applications.api.DialogV2.prompt({
-    // DialogV2 の既定の classes は ["dialog"] だけで emoklore も standard-form も
-    // 付かない。本体のフォーム体系に乗せるには明示的に渡す必要がある
-    classes: ["emoklore", "standard-form"],
-    // title と label は本体が _loc を通すので、キーをそのまま渡す
-    window: { title: "EMOKLORE.RollOptions.Title" },
+  return promptForm({
+    title: "EMOKLORE.RollOptions.Title",
     content,
-    ok: {
-      label: "EMOKLORE.Resonance.RollButton",
-      callback: (_event: Event, button: HTMLElement) => readInput(button),
-    },
-    // 閉じられた場合はnullで返る。rejectCloseで例外にすると本物のエラーを握り潰しやすい
-    rejectClose: false,
-  } as Parameters<typeof foundry.applications.api.DialogV2.prompt>[0]);
-
-  return (result as SkillRollInput | null) ?? null;
+    okLabel: "EMOKLORE.Resonance.RollButton",
+    read: readInput,
+  });
 }
 
 /**
@@ -73,14 +61,13 @@ export async function promptSkillRoll({
  * 書かれており、callback が null を返すと結果が文字列 `"ok"` にすり替わる。
  * 空欄の数値入力は NaN になるので0に倒し、必ずオブジェクトを返す。
  */
-function readInput(button: HTMLElement): SkillRollInput {
-  const form = (button as HTMLButtonElement).form as HTMLFormElement;
+function readInput(form: HTMLFormElement): SkillRollInput {
   const read = (name: string) => {
-    const value = (form.elements.namedItem(name) as HTMLInputElement).valueAsNumber;
+    const value = fieldOf(form, name, HTMLInputElement).valueAsNumber;
     return Number.isNaN(value) ? 0 : value;
   };
 
-  const requirement = (form.elements.namedItem("requirement") as HTMLSelectElement).value;
+  const requirement = fieldOf(form, "requirement", HTMLSelectElement).value;
 
   return {
     // 判定値修正はこのダイアログでは尋ねないので0のまま
@@ -92,4 +79,4 @@ function readInput(button: HTMLElement): SkillRollInput {
 
 /** selectの値はDOM由来なので、成功度として名乗る前に確かめる */
 const isRequirement = (value: string): value is SuccessRequirement =>
-  (SUCCESS_REQUIREMENTS as readonly string[]).includes(value);
+  SUCCESS_REQUIREMENTS.some((requirement) => requirement === value);

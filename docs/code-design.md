@@ -173,22 +173,24 @@ CSSの命名規約が [UI設計の規約](/ui-design) にあるのと同じく�
 
 ## アサーション（`as`）の使いどころ
 
-**`as` は本体APIとの境界に寄せる。`config/` と `rules/` に置いてよいのは、`Object.keys` の戻り値を有限キーのunionへ狭める形だけ。** この2層はFoundryに依存しないので、本体の型不足によるキャストが要る場面は無い。ただし `Object.keys` はTSが `string[]` を返して `keyof` へ狭めないため、キーの並びを配列で公開するときだけキャストが要る — `utils/` の `typedEntries` が閉じ込めているのと同じ制限で、`utils/` をimportできないこの2層では素の `as` で書き、理由コメントを付ける。それ以外のキャストが純粋なはずの層に現れたら、それは型付けの失敗ではなく層の設計が崩れている合図になる。
+**`as` は本体APIとの境界に寄せる。`config/` と `rules/` には置かない。** この2層はFoundryに依存しないので、本体の型不足によるキャストが要る場面は無い。キーの並びを公開するときは `Object.keys` を狭めず、配列を `as const` で先に書いて型をそこから作る（`SKILL_CATEGORIES`。表は `Record` で受けるので、書き忘れは型エラーになる）。キャストが純粋なはずの層に現れたら、それは型付けの失敗ではなく層の設計が崩れている合図になる。
 
 - **`as unknown as` の二重キャストは lint で禁止**している（`tools/no-double-cast.grit`）。まず素の `as` で通るか試すこと。アサーションの判定は代入可能性より緩いので、代入で弾かれても `as` 単体なら通ることが多い。本当に必要なときは直前の行に `// biome-ignore lint: 理由` を付ける
 - **確かめたうえで名乗り直しているなら、型述語にできる**。`if (this.type !== "weapon") throw` の直後に `as WeaponDataModel` と書いていたのがこれで、`isWeapon(): this is ...` にすると確認がそのまま絞り込みになる
+- **`as` を消すこと自体は目的にしない。** `instanceof` や型述語で実体を確かめられる、書き忘れを型で検出できる、といった検査が増えるときに置き換える。型注釈や宣言へ移すだけで検査が増えないなら、読んで分かりやすい `as` のままでよい
 - **キャストの理由はコメントに書く**。「本体のどの型が足りないのか」を具体的に書く。読んだ人が本体を読み直さずに済み、本体が直ったときに消せる
 
 ## 本体の型が足りないとき
 
 型定義はFoundryVTT本体ソース（`client/` / `common/`）を `tsconfig.json` の `paths`（`@client/*` / `@common/*`）で直接参照する。本体のJSDocがそのまま型になるので、インストール中のFoundryと型が常に一致する。fvtt-typesは採らない — v14対応が無く、本体の更新のたびに型の追従を待つことになる。レガシーグローバル（`Hooks` / `Actor` など）は `module/types/foundry-shim.d.ts` が本体の名前空間へ橋渡しし、`CONFIG.EMOKLORE` は `module/types/emoklore.d.ts` のモジュール拡張で足している。本体JSにはTSのバインダが解釈できない記法が少数あるため、`npm run typecheck`（`tools/typecheck.ts`）は `foundry/` 内の診断を除外して判定する。
 
-この方式でも、本体がJSDocで型を持つ以上、実行時に定義されるプロパティやミックスインの継承は型に出てこない。対処は2つだけ。
+この方式でも、本体がJSDocで型を持つ以上、実行時に定義されるプロパティやミックスインの継承は型に出てこない。対処は3つだけ。
 
+- **本体のクラスに足りないメンバーは宣言で補う**。`module/types/foundry-documents.d.ts` に `declare module` で足す。どこから使っても同じ型が要るもの（`User#isGM` など）はここに置き、使う側でキャストしない。宣言は実体と突き合わされないので、**使うメンバーだけ**を本体の定義で確かめてから足す
 - **スキーマ由来のプロパティは `declare` で補う**。`declare system: CharacterDataModel;` のように、サブクラスで宣言し直す
-- **足りないメンバーは交差型で補う**。`any` で潰さず、**実際に使うメンバーだけ**を足す。`type CardMessage = ChatMessage & { rolls: Roll[]; update: ... }` のように、必要な分だけ書く
+- **その場でしか要らない形は交差型で補う**。`any` で潰さず、**実際に使うメンバーだけ**を足す。`type CardMessage = ChatMessage & { rolls: Roll[]; update: ... }` のように、必要な分だけ書く
 
-**mixinを通すと、インスタンス側だけでなく静的側も落ちる。** 本体のmixinは JSDoc の引数型が `@param {Constructor<ApplicationV2>}` のようにインスタンス側しか宣言していないため、返り値の型から基底クラスの静的メンバーが消える。`DEFAULT_OPTIONS` / `TABS` を `override` で名乗ると TS4113 になるのがこれで、`ApplicationV2Statics` を交差させて補ってある。同じ理由で `User` は `ClientDocumentMixin(BaseUser)` 由来の `isGM` を型に持たない。
+**mixinを通すと、インスタンス側だけでなく静的側も落ちる。** 本体のmixinは JSDoc の引数型が `@param {Constructor<ApplicationV2>}` のようにインスタンス側しか宣言していないため、返り値の型から基底クラスの静的メンバーが消える。`DEFAULT_OPTIONS` / `TABS` を `override` で名乗ると TS4113 になるのがこれで、mixinを通したクラスでは `override` を付けずに宣言する。同じ理由で `User` は `ClientDocumentMixin(BaseUser)` 由来の `isGM` を型に持たず、宣言で補っている。
 
 **本体側に実体があるものは `declare` で宣言し直さない。** 本体が getter で持つメンバー（`EmokloreActor#sheet` など）を `declare` で上書きすると TS2610 になる。補うのは型に出ないものだけ。なお、この種の誤りはコンパイラのバージョンが上がって初めて検出されることがある — **通っていることは正しさの証明にならない**。
 

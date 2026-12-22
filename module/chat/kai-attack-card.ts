@@ -28,16 +28,10 @@ const TEMPLATE = systemPath("templates/chat/kai-attack-card.hbs");
  * ラベルは `i18nInit` の `localizeSchema` がスキーマに入れるので、ここでは読むだけでよい。
  */
 const attackFieldLabels = (): { judgeless: string; mpCost: string } => {
-  // getField は DataField 止まりで fields に降りられず、DataField の型にも label が出ない。
-  // 要素のスキーマとして名乗り直す（context/character.ts の biography と同じ形）。
-  // キーを実際に読む2つに絞ると、有限キーの Record として undefined 無しで引ける
-  const { fields } = KaiDataModel.schema.getField(
-    "attacks.element",
-  ) as foundry.data.fields.SchemaField & {
-    fields: Record<"judgeless" | "mpCost", { label: string }>;
-  };
+  const label = (key: string) =>
+    KaiDataModel.schema.getField(`attacks.element.${key}`)?.label ?? "";
 
-  return { judgeless: fields.judgeless.label, mpCost: fields.mpCost.label };
+  return { judgeless: label("judgeless"), mpCost: label("mpCost") };
 };
 
 /**

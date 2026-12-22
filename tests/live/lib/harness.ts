@@ -162,13 +162,8 @@ type SavedCombat = EmokloreCombat & { id: string; type: string };
 /** チャットメッセージ。スキーマ由来のメンバーは本体の型に出ないので、使う分だけ補う */
 export type Message = ChatMessage & {
   id: string;
-  type: string;
-  content: string;
-  flavor: string;
-  whisper: string[];
   blind: boolean;
   speaker: { actor?: string | null; alias?: string };
-  rolls: EmokloreRoll[];
 };
 
 /** 種別まで絞ったチャットカード */
@@ -178,15 +173,6 @@ export type CardOf<K extends keyof CardSystems> = Message & { type: K; system: C
 type TokenOf<A> = foundry.documents.TokenDocument & {
   actor: A;
   object: foundry.canvas.placeables.Token;
-};
-
-type ControlledToken = foundry.canvas.placeables.Token & { actor: EmokloreActor | null };
-
-/** `ClientDocumentMixin` 由来とスキーマ由来のメンバーは `User` の型に出ないので補う */
-type GameUser = foundry.documents.User & {
-  isGM: boolean;
-  character: SavedActor | null;
-  targets: Set<{ actor: EmokloreActor }>;
 };
 
 type Note = { type: string; message: string; expected: boolean };
@@ -218,9 +204,11 @@ declare global {
       type: K,
     ) => message is CardOf<K>;
     __lastDamageCard: () => CardOf<"weapon"> | CardOf<"kaiAttack"> | undefined;
-    __user: () => GameUser;
+    __user: () => foundry.documents.User;
+    /** 判定のロール。本体の型は Roll 止まりなので、クラスを確かめて返す */
+    __roll: (message: ChatMessage | undefined) => EmokloreRoll;
     __tokenOf: <A extends SavedActor>(actor: A) => TokenOf<A> | undefined;
-    __controlled: () => ControlledToken[];
+    __controlled: () => foundry.canvas.placeables.Token[];
     __cardAction: (message: ChatMessage | undefined, action: string) => Promise<void>;
     __modeToggle: (sheet: ModeSheet) => HTMLElement;
     __setMode: (sheet: ModeSheet, mode: string) => Promise<void>;
@@ -307,10 +295,7 @@ export const installPageHelpers = (page: Page) =>
     window.__pack = <K extends keyof PackDocuments>(id: K) =>
       (game.packs as typeof game.packs & Map<string, Pack<PackDocuments[K]>>).get(id);
 
-    window.__gmIds = () =>
-      (game.users.contents as (foundry.documents.User & { id: string; isGM: boolean })[])
-        .filter((u) => u.isGM)
-        .map((u) => u.id);
+    window.__gmIds = () => game.users.contents.filter((u) => u.isGM).map((u) => u.id!);
 
     // 本体の create は1件でも配列でもありうる型を返す。オブジェクト1つを渡せば1件が返る
     window.__createActor = async <K extends keyof ActorSystems>(
@@ -345,7 +330,13 @@ export const installPageHelpers = (page: Page) =>
       return el;
     };
 
-    window.__user = () => game.user as GameUser;
+    window.__user = () => game.user!;
+
+    window.__roll = (message) => {
+      const roll = message?.rolls[0];
+      if (roll?.constructor.name !== "EmokloreRoll") throw new Error("判定のロールが無い");
+      return roll as EmokloreRoll;
+    };
 
     // 本体の型では Scene と Canvas に tokens が出てこない
     window.__tokenOf = <A extends SavedActor>(actor: A) => {
@@ -355,10 +346,7 @@ export const installPageHelpers = (page: Page) =>
       return scene?.tokens.contents.find((t) => t.actor?.id === actor.id);
     };
 
-    window.__controlled = () => {
-      const board = canvas as { tokens?: { controlled: ControlledToken[] } } | null;
-      return board?.tokens?.controlled ?? [];
-    };
+    window.__controlled = () => canvas.tokens?.controlled ?? [];
 
     /**
      * チャットカードのボタンを、DOMを介さずに押す。

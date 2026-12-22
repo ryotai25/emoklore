@@ -44,20 +44,15 @@ export const getEmbeddedDocument = (
 ): EmbeddedSheetDocument | null => {
   // 要素名は問わない。アイテムタブと効果タブは li だが、技能タブの行は
   // 技能一覧の subgrid に載るため li にできない
-  const docRow = target.closest("[data-document-class]") as HTMLElement & {
-    dataset: DOMStringMap;
-  };
-
-  // ClientDocumentMixin 由来のメンバーを使うため、コレクションから取り出す境界で1回だけ絞る
-  const asSheetDocument = (doc: unknown): EmbeddedSheetDocument | null =>
-    (doc as EmbeddedSheetDocument) ?? null;
+  const docRow = target.closest<HTMLElement>("[data-document-class]");
+  if (!docRow) return null;
 
   if (docRow.dataset.documentClass === "Item") {
-    return asSheetDocument(actor.items.get(docRow.dataset.itemId!));
+    return actor.items.get(docRow.dataset.itemId!) ?? null;
   } else if (docRow.dataset.documentClass === "ActiveEffect") {
     const parent =
       docRow.dataset.parentId === actor.id ? actor : actor.items.get(docRow.dataset.parentId!);
-    return asSheetDocument(parent?.effects.get(docRow.dataset.effectId!));
+    return parent?.effects.get(docRow.dataset.effectId!) ?? null;
   } else {
     console.warn(`emoklore | 未対応の data-document-class: ${docRow.dataset.documentClass}`);
     return null;

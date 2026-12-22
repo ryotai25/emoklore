@@ -95,7 +95,7 @@ const resolveVisibility = (): MessageMode | undefined => {
       return "gm";
     // チャット欄のモード選択に従う。本体の applyMode が既定で読むのと同じ設定
     case "mode":
-      return game.settings.get("core", "messageMode") as MessageMode;
+      return game.settings.get("core", "messageMode");
     default:
       return undefined;
   }

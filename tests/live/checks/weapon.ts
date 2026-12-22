@@ -82,7 +82,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
           }
 
           // 式そのものを見る。〈ストレングス〉加算が近接にだけ乗っているかの配線検証
-          const formula = window.__card(id, "weapon").rolls.at(-1).formula;
+          const formula = window.__card(id, "weapon").rolls.at(-1)!.formula;
           const expected = template!.replace("{n}", String(afterAttack.successCount));
           if (formula.toLowerCase() !== expected.toLowerCase()) {
             return { ok: false, detail: `式が期待とずれた: ${formula}（期待 ${expected}）` };
@@ -278,10 +278,14 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
             return { ok: false, detail: "差し替え後に判定が飛ばず successCount が null のまま" };
           }
 
-          const roll = window.__card(id, "weapon").rolls.at(-1);
+          const roll = window.__card(id, "weapon").rolls.at(-1)!;
           const expected = a.system.baseSkills.throw.target;
           // em はカスタムDieの修飾子なので、目標値の指定だけを見る
-          const ok = roll.terms[0].faces === 10 && roll.formula.endsWith(`<=${expected}`);
+          const [term] = roll.terms;
+          const ok =
+            term instanceof foundry.dice.terms.DiceTerm &&
+            term.faces === 10 &&
+            roll.formula.endsWith(`<=${expected}`);
           return {
             ok,
             detail: ok

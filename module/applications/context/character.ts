@@ -14,9 +14,10 @@ import { CHARACTERISTIC_MAX, CHARACTERISTIC_MIN } from "../../rules/limits";
 import { getSetting } from "../../settings";
 import { prepareHowlingRows } from "../../utils/howling";
 import { typedEntries } from "../../utils/object";
+import { fieldsOf } from "../../utils/schema";
 import { enrichDocumentHTML } from "../../utils/sheet";
 import { BIOGRAPHY_PAIRED_COUNT, buildBiographyRows, buildValueSegments } from "../helpers";
-import type { CharacterContext, CharacteristicsMap, LabeledField } from "../types";
+import type { CharacterContext, CharacteristicsMap } from "../types";
 import { buildEffectCategories, itemsOfType } from "./actor";
 import { buildCharacteristicMod, collectModifierChanges } from "./skill-mods";
 
@@ -79,13 +80,12 @@ export const buildBiographyContext = async (
 ): Promise<Pick<CharacterContext, "biographyPairedRows" | "biographyRows">> => {
   const noteHTML = await enrichDocumentHTML(actor, actor.system.biography.note);
 
-  // systemFields の型は DataField 止まりで fields に降りられないため、スキーマから引く。
-  // fields の値も label を持つ形に補っておき、キャストを1回で済ませる
-  const biography = actor.system.schema.getField([
-    "biography",
-  ]) as foundry.data.fields.SchemaField & { fields: Record<string, LabeledField> };
-
-  const rows = buildBiographyRows(biography.fields, actor.system.biography, { note: noteHTML });
+  // systemFields の型は DataField 止まりで fields に降りられないため、スキーマから引く
+  const rows = buildBiographyRows(
+    fieldsOf(actor.system.schema, "biography"),
+    actor.system.biography,
+    { note: noteHTML },
+  );
 
   return {
     // 先頭の数件は横並びの組にするので、テンプレート側で分けて回せるよう2つに割る

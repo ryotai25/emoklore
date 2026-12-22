@@ -42,22 +42,16 @@ export const collectModifierChanges = (actor: EmokloreActor): AttributedChange[]
   const rollData = actor.getRollData();
 
   for (const effect of actor.allApplicableEffects()) {
-    // active / name / system.changes は本体JSDocの型に出ないので、実際に読む形だけ補う
-    const source = effect as ActiveEffect & {
-      active: boolean;
-      name: string;
-      system: { changes?: EffectChange[] };
-    };
-    if (!source.active) continue;
+    if (!effect.active) continue;
 
-    for (const change of source.system.changes ?? []) {
+    for (const change of effect.system.changes) {
       const parsed = parseModifierKey(change.key);
       if (!parsed) continue;
       collected.push({
         target: parsed.target,
         aspect: parsed.aspect,
         amount: resolveChangeAmount(change, rollData),
-        effectName: source.name,
+        effectName: effect.name,
       });
     }
   }
