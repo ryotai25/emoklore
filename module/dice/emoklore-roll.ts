@@ -71,6 +71,18 @@ export class EmokloreRoll extends foundry.dice.Roll {
     return _loc(`EMOKLORE.Result.${this.resultName}`);
   }
 
+  /**
+   * 成功数の表示。「成功数 2」。
+   *
+   * 結果名だけでは対抗判定の勝敗が決まらない。対抗は成功数の大小で決めるが、
+   * 結果名は4〜9を「ミラクル成功」に、負の値を「ファンブル」にまとめる。
+   * 失敗（0）とファンブル（負）にも出すのは、2枚のカードの同じ場所を見比べれば
+   * 済むようにするため
+   */
+  get successCountLabel(): string {
+    return _loc("EMOKLORE.Format.successCount", { count: this.successCount });
+  }
+
   /** 成功数修正の表示。修正がなければ空文字 */
   get successModLabel(): string {
     if (this.successMod === 0) return "";
@@ -125,6 +137,7 @@ export class EmokloreRoll extends foundry.dice.Roll {
     return {
       ...baseContext,
       resultLabel: this.resultLabel,
+      successCountLabel: this.successCountLabel,
       dmFormula: this.dmFormula,
       successModLabel: this.successModLabel,
       requirementLabel: this.requirementLabel,

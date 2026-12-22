@@ -221,6 +221,7 @@
     "Format": {
       "skillRoll": "{skillName} Roll",
       "successMod": "Successes {mod}",
+      "successCount": "Successes: {count}",
       "skillName": "{name}",
       "baseSkill": "*{name}",
       "extraSkill": "★{name}",
