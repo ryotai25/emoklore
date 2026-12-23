@@ -1,4 +1,4 @@
-# 開発・実機検証用のFoundryVTT本体。使い方と前提: docs/testing.md「検証環境のセットアップ」
+# 開発用のFoundryVTT本体。使い方と前提: docs/contributing.md「本体をコンテナで動かす」
 #
 # 本体のzipはイメージに含まれない。Node配布版を FOUNDRY_CACHE（既定 ~/.cache/foundry）に
 # foundryvtt-<FOUNDRY_VERSION>.zip の名前で置く。初回起動時にコンテナの中で展開される。

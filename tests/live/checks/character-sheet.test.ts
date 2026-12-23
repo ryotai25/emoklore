@@ -1,9 +1,8 @@
 // キャラクターシートの描画。全パートが描け、モードが切り替わり、翻訳が解決しているか。
-import { assertInPage, type CheckModule } from "../lib/harness.ts";
+import { assertInPage } from "../lib/harness.ts";
+import { test } from "../lib/test.ts";
 
-export const title = "キャラクターシート";
-
-export const run: CheckModule["run"] = async ({ page, check }) => {
+test("キャラクターシート", async ({ page, check }) => {
   await check("全パートが描画される", () =>
     assertInPage(page, async () => {
       const a = window.__fx.char();
@@ -297,4 +296,4 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       };
     }),
   );
-};
+});

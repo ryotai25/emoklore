@@ -2,11 +2,10 @@
 // ハウリング検知まで。一致度の決め方そのものは単体テストが持つ。
 //
 // ダイスは出目1固定（クリティカル）なので、共鳴値ぶんのダイスはすべて成功数2になる。
-import { assertInPage, type CheckModule, type Message } from "../lib/harness.ts";
+import { assertInPage, type Message } from "../lib/harness.ts";
+import { test } from "../lib/test.ts";
 
-export const title = "共鳴判定の要求";
-
-export const run: CheckModule["run"] = async ({ page, check }) => {
+test("共鳴判定の要求", async ({ page, check }) => {
   await check("怪異シートから要求カードが出る", () =>
     assertInPage(page, async () => {
       const kai = window.__fx.kai();
@@ -182,4 +181,4 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       }
     }),
   );
-};
+});

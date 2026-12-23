@@ -1,7 +1,8 @@
-// 検証の足場。チェックの実行と集計、ページ側に仕込む道具。
+// 検証の足場。ページ側に仕込む道具と、それを呼ぶ口。
 //
 // ページへ送る関数はソースの文字列になるので、モジュールの値は参照できない。
 // 本体のクラスやデータモデルは型としてだけ借りる
+import type { Page } from "@playwright/test";
 import type { CharacterDataModel } from "../../../module/data/character";
 import type { HowlingDataModel, SkillDataModel } from "../../../module/data/item-models";
 import type { KaiDataModel } from "../../../module/data/kai";
@@ -19,42 +20,12 @@ import type { EmokloreRoll } from "../../../module/dice/emoklore-roll";
 import type { EmokloreActor } from "../../../module/documents/actor";
 import type { EmokloreCombat } from "../../../module/documents/combat";
 import type { EmokloreItem } from "../../../module/documents/item";
-import type { Page } from "./cdp.ts";
 
 /** 検証関数が返すもの。`detail` は合格なら要約、不合格なら理由 */
 export type CheckResult = { ok: boolean; detail?: string | undefined };
 
-export type Check = (name: string, fn: () => Promise<string | undefined>) => Promise<void>;
-
-/** `checks/` の各ファイルが export する形 */
-export type CheckModule = {
-  title: string;
-  run: (context: { page: Page; check: Check }) => Promise<void>;
-};
-
-type Outcome = { name: string; ok: boolean; detail?: string | undefined; error?: string };
-
 export const messageOf = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
-
-/** 結果を集めながらチェックを走らせる。1件落ちても続けて、最後にまとめて報告する */
-export function createRunner({ log }: { log: (message: string) => void }) {
-  const results: Outcome[] = [];
-
-  const check: Check = async (name, fn) => {
-    try {
-      const detail = await fn();
-      results.push({ name, ok: true, detail });
-      log(`  ok   ${name}${detail ? ` … ${detail}` : ""}`);
-    } catch (error) {
-      const message = messageOf(error);
-      results.push({ name, ok: false, error: message });
-      log(`  NG   ${name}\n       ${message.split("\n").join("\n       ")}`);
-    }
-  };
-
-  return { check, results };
-}
 
 /**
  * ページ側の検証関数は `{ ok, detail }` を返す。ok が false なら detail を理由として投げる。
@@ -62,18 +33,27 @@ export function createRunner({ log }: { log: (message: string) => void }) {
  * 形が違うものを返したら、それも失敗として扱う。`undefined` を素通りさせると
  * 「検証関数を書き間違えた」が「合格」に化けるため。
  */
-export const assertInPage = async <A extends unknown[]>(
+export async function assertInPage(
   page: Page,
-  fn: (...args: A) => CheckResult | Promise<CheckResult>,
-  ...args: A
-) => {
-  const r = await page.eval(fn, ...args);
+  fn: () => CheckResult | Promise<CheckResult>,
+): Promise<string | undefined>;
+export async function assertInPage<A>(
+  page: Page,
+  fn: (arg: A) => CheckResult | Promise<CheckResult>,
+  arg: A,
+): Promise<string | undefined>;
+export async function assertInPage(
+  page: Page,
+  fn: (arg: unknown) => CheckResult | Promise<CheckResult>,
+  arg?: unknown,
+) {
+  const r = await page.evaluate(fn, arg);
   if (!r || typeof r !== "object") {
     throw new Error(`検証関数が {ok, detail} を返さなかった: ${JSON.stringify(r)}`);
   }
   if (!r.ok) throw new Error(r.detail ?? "詳細なし");
   return r.detail;
-};
+}
 
 type ActorSystems = { character: CharacterDataModel; npc: NpcDataModel; kai: KaiDataModel };
 
@@ -160,7 +140,7 @@ type Pack<D> = {
 };
 
 /** ワールドに保存済みの戦闘。`type` はスキーマ由来で本体の型に出ない */
-type SavedCombat = EmokloreCombat & { id: string; type: string };
+type SavedCombat = EmokloreCombat & { id: string; type: string; round: number };
 
 /** チャットメッセージ。スキーマ由来のメンバーは本体の型に出ないので、使う分だけ補う */
 export type Message = ChatMessage & {
@@ -192,9 +172,7 @@ type Settled<T> = Exclude<Awaited<T>, false | 0 | "" | null | undefined>;
 
 declare global {
   interface Window {
-    __errs: string[];
     __notes: Note[];
-    __unexpectedErrors: () => string[];
     __expectNotesSince: (from: number) => Note[];
     __actor: <K extends keyof ActorSystems>(name: string, type: K) => ActorOf<K>;
     __card: <K extends keyof CardSystems>(id: string | null | undefined, type: K) => CardOf<K>;
@@ -268,6 +246,8 @@ declare global {
     __effectSections: (
       sheet: ModeSheet,
     ) => Promise<{ sections: (string | undefined)[]; emptyInPlay: number }>;
+    /** 書き込みを1往復させる。先に出した書き込みがあれば、返るまでに届いている */
+    __roundTrip: (document: SavedActor) => Promise<void>;
     __waitFor: {
       <T>(fn: () => T, options: WaitOptions & { soft: true }): Promise<Settled<T> | undefined>;
       <T>(fn: () => T, options?: WaitOptions): Promise<Settled<T>>;
@@ -278,8 +258,7 @@ declare global {
 /**
  * ページ側に検証用の道具を仕込む。
  *
- * `__errs` はエラーの記録。console.error も横取りしないと、本体が握り潰した例外
- * （フックの中など）が見えない。
+ * `__notes` は通知の記録。エラーのほうは foundry-live-test がページの外から集める。
  *
  * `__waitFor` は「条件が満たされるまで待つ」。固定の setTimeout で待つと、待ち時間の
  * 総和がそのまま実行時間になるうえ、遅い環境では足りずに落ちる。条件で待てば
@@ -302,22 +281,7 @@ declare global {
  * バンドルの中なので、カードが公開している `ACTIONS`（モジュール向けの拡張点）から引く。
  */
 export const installPageHelpers = (page: Page) =>
-  page.eval(() => {
-    window.__errs = [];
-    window.addEventListener("error", (e) =>
-      window.__errs.push(String(e.error?.message ?? e.message)),
-    );
-    window.addEventListener("unhandledrejection", (e) => window.__errs.push(String(e.reason)));
-    const original = console.error;
-    console.error = (...args) => {
-      window.__errs.push(args.map(String).join(" "));
-      original(...args);
-    };
-
-    // 本体の通知は console にも流れる（notifications.mjs の notify は console=true が既定で、
-    // 描画時に console[fn](el.textContent) を呼ぶ）。つまり `ui.notifications.error()` で
-    // 正しくユーザーに知らせているだけの場面が、そのままコンソールエラーとして数えられる。
-    // 通知を別に記録しておき、エラーの側からは「通知で説明できるもの」を差し引く。
+  page.evaluate(() => {
     window.__notes = [];
     const notify = ui.notifications.notify.bind(ui.notifications);
     ui.notifications.notify = (message, type = "info", options = {}) => {
@@ -326,18 +290,7 @@ export const installPageHelpers = (page: Page) =>
       return notify(message, type, options);
     };
 
-    /**
-     * 通知で説明のつかないエラーだけを返す。これが空でないなら本当に何かが壊れている。
-     *
-     * 中身の無い通知は何も説明しない。空文字はどのエラーにも含まれるので、除いておかないと
-     * 空白だけの通知が1件出ただけで全部のエラーが説明のつくものになる
-     */
-    window.__unexpectedErrors = () => {
-      const explained = window.__notes.map((n) => n.message.trim()).filter((text) => text !== "");
-      return window.__errs.filter((e) => !explained.some((text) => e.includes(text)));
-    };
-
-    /** 意図して出させた通知に印を付ける。総合チェックはこれを見逃す */
+    /** 意図して出させた通知に印を付ける。テストの終わりの検査（test.ts）はこれを見逃す */
     window.__expectNotesSince = (from) => {
       const produced = window.__notes.slice(from);
       for (const n of produced) n.expected = true;
@@ -656,6 +609,12 @@ export const installPageHelpers = (page: Page) =>
       return { sections: inEdit, emptyInPlay: empty.length };
     };
 
+    // 「書き込まれないこと」は条件で待てない。同じ接続の書き込みは順に届くので、
+    // あとから出したこちらが返れば、起きるはずだったものはもう起きている
+    window.__roundTrip = async (document) => {
+      await document.setFlag("emoklore", "liveTestRoundTrip", foundry.utils.randomID());
+    };
+
     window.__waitFor = async (
       fn,
       { timeout = 8000, interval = 25, label = "", soft = false } = {},
@@ -683,7 +642,7 @@ export const installPageHelpers = (page: Page) =>
  * 実行ごとに結果が変わる検証になってしまう。
  */
 export const pinDice = (page: Page, u: number) =>
-  page.eval((value) => {
+  page.evaluate((value) => {
     CONFIG.Dice.randomUniform = () => value;
     return true;
   }, u);

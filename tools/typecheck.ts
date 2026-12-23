@@ -1,12 +1,18 @@
 // tsc --noEmit を実行し、foundry/（FoundryVTT本体ソース）内の診断を除外して報告する
 // 本体JSには this.constructor.#x などTSのバインダが解釈できない記法が少数あり、
 // checkJs無効・skipLibCheckでも文法カテゴリの診断（TS1111）だけは抑制できないため
+//
+//   node tools/typecheck.ts [プロジェクト]   既定はルートの tsconfig.json
 import { spawnSync } from "node:child_process";
 
-const tsc = spawnSync("npx", ["tsc", "--noEmit", "--pretty", "false"], {
-  encoding: "utf-8",
-  shell: process.platform === "win32",
-});
+const tsc = spawnSync(
+  "npx",
+  ["tsc", "--project", process.argv[2] ?? ".", "--noEmit", "--pretty", "false"],
+  {
+    encoding: "utf-8",
+    shell: process.platform === "win32",
+  },
+);
 if (tsc.error) {
   console.error(`tscの起動に失敗: ${tsc.error.message}`);
   process.exit(1);

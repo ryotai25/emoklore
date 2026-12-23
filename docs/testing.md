@@ -35,107 +35,52 @@ npx vitest      # ウォッチモード
 npm run verify:live
 ```
 
-**専用の検証環境が要るのはこのコマンドだけ。** `npm run dev`（proxy先のFoundry本体）も `npm run typecheck`（本体ソースの参照）も、普段使いのFoundry（`localhost:30000`）とそのインストール先のままで足りる。検証はデータを作って消すためメイン環境には向けられず（後述）、専用環境を別に用意する。
+[foundry-live-test](https://github.com/ryotai25/foundry-live-test) が、テストファイルごとに新しいワールドで本体を起こし、終われば捨てる。ログイン・ブラウザの操作・画面のエラーの検出もこれが持ち、テストは [Playwright](https://playwright.dev/) の書き方になる。普段遊ぶ環境のデータにもポートにも触れない。
 
-本体の動かし方は2通りあり、どちらでもよい。
-
-- **直接起動**: `.env` の `FOUNDRY_APP` で手元のNode配布版を指す。Dockerは要らない
-- **コンテナ**: リポジトリの `compose.yaml` を使う。Dockerと本体のzipがあれば、起動から後始末まで `verify:live` がやる
-
-`FOUNDRY_APP` があれば直接起動、無ければコンテナになる。作り方は[検証環境のセットアップ](#検証環境のセットアップ)にある。
+`tests/live/` は**独立したパッケージ**にしてある。ルートの `npm install` ではツールが入らず、型検査・lint・単体テスト・ビルドはツールが無くても通る。
 
 **CIでは回さない**（理由は[下記](#ciで回さない理由)）。各自の環境で実行する。
 
-配置は環境変数か `.env` で指す。項目と既定値は `.env.example` にあり、**既定値のままで動くなら何も要らない**。ポートとワールド名の既定値は作者のローカル運用であって、リポジトリの決まりではない。
-
-**直接起動のとき、`FVTT_DEV_DATA` にメイン環境のデータを指さないこと。** 検証はアクター・シーン・トークンを作って消すので、遊んでいるワールドに向けてはいけない。ポート30000も同じ理由で弾いており、`.env` に書いても前提確認で落ちる。
-
 ### 検証環境のセットアップ
 
-前提が足りないと `verify:live` は着手前にエラーの一覧で止まる。すべて一度きりの作業で、以後はコマンド一発で通る。
-
-#### 直接起動する
-
-`.env` に `FOUNDRY_APP` と `FVTT_DEV_DATA` を書く。
-
-1. **本体のNode配布版を置く**（「FOUNDRY_APP に main.mjs が無い」）
-
-   [foundryvtt.com](https://foundryvtt.com/) の購入者ページから **Linux/NodeJS** 版をダウンロードして展開し、`main.mjs` のあるディレクトリを `FOUNDRY_APP` に指す。世代はシステムの compatibility（v14）に合わせる。デスクトップアプリはヘッドレス起動とポート指定ができないので代用できない
-
-2. **検証専用の dataPath を作る**（「FVTT_DEV_DATA が無い」）
-
-   空のディレクトリを作って `FVTT_DEV_DATA` に指す。中身（`Config` / `Data` / `Logs`）は初回起動時に作られる。ライセンスは初回起動の画面でキーを入れるか、メイン環境の `Config/license.json` をコピーする
-
-3. **システムを配置する**（「システムが配置されていない」）
-
-   `dist/` をビルドし、dataPath の `Data/systems/emoklore` から symlink を張る
-
-   ```shell
-   npm run build
-   mkdir -p <FVTT_DEV_DATA>/Data/systems
-   ln -s "$(pwd)/dist" <FVTT_DEV_DATA>/Data/systems/emoklore
-   ```
-
-4. **検証用ワールドを作る**（「ワールドが無い」）
-
-   一度手で起動し、ブラウザでセットアップ画面からワールドを作る（システムは emoklore）。作ったワールドのID（`Data/worlds/` のフォルダ名）を `FVTT_WORLD` に指す
-
-   ```shell
-   node <FOUNDRY_APP>/main.mjs --dataPath=<FVTT_DEV_DATA> --port=30014
-   ```
-
-   セットアップ画面に入るための管理者アクセスキーは、この初回起動の画面で設定する（未設定でも入れる。検証自体はワールドへの参加しかしないのでどちらでもよい）
-
-#### コンテナで動かす
-
-1. **Dockerを入れる**（「docker compose が無い」「Dockerに接続できない」）
-
-   `docker compose`（または `docker-compose`）が通ればよい。Docker Desktop でも colima でも構わない
-
-2. **本体のzipを置く**（「本体のzipが無い」）
-
-   [foundryvtt.com](https://foundryvtt.com/) の購入者ページから **Node.js** 版をダウンロードし、**展開せずに** `~/.cache/foundry/foundryvtt-14.371.zip` の名前で置く（ビルド番号は `compose.yaml` の `FOUNDRY_VERSION` に合わせる）。イメージは本体を含まず、初回起動時にこのzipをコンテナの中で展開する。Safariはzipを自動で展開して元をゴミ箱へ移すので、その場合はゴミ箱から拾う
-
-3. **ライセンスキーを `.env` に書き、EULAに同意する**（「ライセンスが未署名」）
-
-   ```shell
-   cp .env.example .env   # FOUNDRY_LICENSE_KEY を書く
-   npm run build
-   npm run foundry:up     # ワールドを作って起動する
-   ```
-
-   `http://localhost:30014` を開くとEULAの画面が出るので同意する。署名は `.foundry/data/Config/license.json` に残り、以後は出ない
-
-ワールドは `verify:live` と `foundry:up` が無ければ作る（`world.json` を置くだけ。中身は本体が初回起動で作る）。システムは `compose.yaml` が `dist/` をマウントするので、symlinkも要らない。データは `.foundry/data`（git管理外）に溜まり、消せば最初からやり直せる。
-
-`verify:live` は毎回コンテナを作り直す（本体は `system.json` とテンプレートを起動時に読むため）。終わったら、自分で起こしたコンテナだけを止める。`foundry:up` で上げてあったものは残す。
-
-日本語化モジュールなど自分の環境だけのマウントは `compose.override.yaml`（git管理外）に書くと自動で重なる。
-
-### 本体を更新したあと
-
-コンテナでは `compose.yaml` の `image` のタグと `FOUNDRY_VERSION` を書き換え、新しいzipを置く。型チェック用の `foundry/` は `npm run foundry:types` で展開し直す。`verify:live` が作るワールドは `compatibility.verified` を世代（`14`）で持つので、下の問題は起きない。
-
-**直接起動で手作りしたワールドは、本体のビルドを上げると次の `verify:live` が必ず一度落ちる。** 症状は「joinページにユーザーが1人もいない」で、原因が本体更新だと分からない出方をするので先に書いておく。
-
-ワールドの `compatibility.verified` はビルド単位（例: `14.365`）で記録される。本体のビルドがそれより新しいと `World#canAutoLaunch`（`dist/packages/world.mjs`）が偽になり、`--world` を付けても起動しない。
-
-対処は**セットアップ画面からワールドを一度手で起動する**こと。`verified` が新しいビルドに更新され、以後は `--world` で起動できる。
+Google Chrome と、本体のライセンスと、[foundryvtt.com](https://foundryvtt.com/) の購入者ページで配られる **Node.js** 版のzipが要る。一度きりの作業で、以後はコマンド一発で通る。
 
 ```shell
-node <FOUNDRY_APP>/main.mjs --dataPath=<FVTT_DEV_DATA> --port=30014
+npm install --prefix tests/live
+cd tests/live
+npx foundry-live-test install <本体のzip>
+npx foundry-live-test license <署名済みの Config/license.json>   # 省くとブラウザで署名する
 ```
 
-合わせて `.github/workflows/ci.yml` の `FOUNDRY_BUILD` も上げる（キャッシュキーがここから作られる）。
+ツールは公開前なので、`tests/live/package.json` は隣にcloneした `../foundry-live-test`（要ビルド）を指している。
+
+本体を更新したら、新しいzipを `install` するだけでよい。既定では入っている中で一番新しいv14のビルドで動く。合わせて `.github/workflows/ci.yml` の `FOUNDRY_BUILD` も上げる（キャッシュキーがここから作られる）。
+
+### 走らせ方
+
+オプションはツールとPlaywrightにそのまま渡る。
+
+```shell
+npm run verify:live                                # 先にビルドする
+npm run verify:live -- --foundry 14.370,14.371     # ビルドを選ぶ
+npm run verify:live -- npc-kai                     # ファイルを絞る
+PLAYWRIGHT_LIST_PRINT_STEPS=1 npm run verify:live  # 1項目ずつ表示する
+npm --prefix tests/live run check                  # tests/live の型検査とlint
+```
+
+落ちたときの画面とサーバーのログは `tests/live/checks/test-results/` に残る。同じ環境を手で触るには、`tests/live` で `npx foundry-live-test up` を使う。
+
+画面の言語は `LIVE_LANG` で変えられる（`.env.example`）。
 
 ### 規約
 
-- **検証用データは毎回作って毎回消す**。ワールドの手作りデータに依存すると他人の環境で落ちる。消すのは `__verify` 接頭辞か、作成時に付く印（`tests/live/lib/marks.ts`）を持つものだけで、元からあるデータには触らない
+- **1ファイルを1テストにし、項目は `check` で区切る**。項目は同じシートやカードを引き継いで進むので、並びに意味がある。テストを分けるとログインと検証用データの作成をやり直すぶん遅くなる。1項目が落ちても残りは続ける
+- **ほかのファイルに頼らない**。ワールドはファイルごとに新しいので、要るデータは `tests/live/lib/fixtures.ts` で作り、シートは自分で開く。既定のデータが空であることも前提に入る（戦闘を1つ作れば、それが必ず表示中になる）
+- **画面のエラーと、想定外の通知は、どのテストでも失敗になる**。エラーは foundry-live-test が、警告とエラーの通知は `tests/live/lib/test.ts` が見る。わざと出させた通知には `__expectNotesSince` で印を付け、わざと起こすエラーは `foundry.allowErrors()` に渡す
 - **ダイスは `CONFIG.Dice.randomUniform` を差し替えて固定する**。固定しないと「攻撃が外れたのでダメージが振れない」を不具合と区別できず、実行ごとに結果が変わる。固定できるので、外れる出目に振って「命中しなければダメージを振れない」も検証できる
-- **待機は固定時間ではなく条件で行う**（`__waitFor`）。`setTimeout` で待つと待ち時間の総和がそのまま実行時間になるうえ、遅い環境では足りずに落ちる。例外は「何も起きないこと」を確かめる箇所だけで、そこは条件で待てないので短い固定時間を置く
-- **画面の文字と比べるときは、期待値を翻訳から組む**（`_loc` か、`CONFIG.EMOKLORE` の翻訳済みの `label`）。本体の言語は環境ごとに違い、`compose.yaml` の既定は英語なので、訳文を直に書くと他人の環境で落ちる
+- **待機は固定時間ではなく条件で行う**（`__waitFor`）。`setTimeout` で待つと待ち時間の総和がそのまま実行時間になるうえ、遅い環境では足りずに落ちる。「何も起きないこと」も時間では待たない。同じ経路をあとから通したものが届くのを待ち、それより先に届いたものが無いことを見る
+- **画面の文字と比べるときは、期待値を翻訳から組む**（`_loc` か、`CONFIG.EMOKLORE` の翻訳済みの `label`）。画面の言語は選べて既定は英語なので、訳文を直に書くと別の言語で落ちる
 - **ルールの計算式そのものは検証しない**。それは単体テストが持つ。ここで見るのは配線が生きているかどうか
-- 前提が足りなければ**着手前に落とす**。途中で落ちた場合も、通ったぶんだけ報告したうえで失敗として終わる（「1件も実行されなかった」を成功と見分けられなくしない）
 
 ### 静的チェックが見ないもの
 
@@ -170,7 +115,7 @@ npm run shots:live -- --out after
 **合否を持たない。** 見た目の良し悪しは機械で判定しないので、実機検証とは別の口にしてある。
 するのは「決めた条件で撮って、撮れなかったら落ちる」ところまでで、良し悪しは人がPNGを見て決める。
 
-PNGは `shots/<名前>/<テーマ>/`（git管理外）に出る。環境は実機検証と同じものを使い、CIでは回さない。対象とフラグは `tests/live/shots.ts` にある。
+PNGは `shots/<名前>/<テーマ>/`（git管理外）に出る。環境は実機検証と同じものを使い、CIでは回さない。対象は `tests/live/shots/shots.test.ts`、フラグは `tests/live/shots.ts` にある。
 
 `--probe` が要るのは、本体が `_updatePosition` で位置をCSSの `min-width` に丸めるため。
 打ち消さないと「いまの下限が下限だ」としか観測できず、**実際にどこで破綻するかが分からない**。

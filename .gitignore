@@ -13,7 +13,10 @@ foundry-config.yaml
 .env
 
 # スクリーンショットの採取先（npm run shots:live。docs/testing.md参照）
-shots/
+/shots/
+
+# 落ちた実機検証の画面とサーバーのログ（foundry-live-test が書く）
+test-results/
 
 # 各自のローカル環境メモ・ローカル固有スキル（docs/contributing.md「ドキュメントの方針」参照）
 CLAUDE.local.md
