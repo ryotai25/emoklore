@@ -1,12 +1,12 @@
 // 判定。シートのクリックからロールが飛ぶまでを、4つの経路すべてで見る。
-import { assertInPage, type CheckModule } from "../lib/harness.ts";
+import { assertInPage } from "../lib/harness.ts";
+import { test } from "../lib/test.ts";
 
-export const title = "判定";
-
-export const run: CheckModule["run"] = async ({ page, check }) => {
+test("判定", async ({ page, check }) => {
   await check("技能判定がシートのクリックで飛ぶ", () =>
     assertInPage(page, async () => {
       const a = window.__fx.char();
+      await window.__openSheet(a.sheet, "play");
       const el = a.sheet.element.querySelector<HTMLElement>(
         "[data-roll-type=skill][data-skill=search]",
       );
@@ -96,20 +96,14 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       const original = el.dataset.skill;
       el.dataset.skill = "serch";
       const before = game.messages.size;
-      const errsBefore = window.__errs.length;
       el.click();
-      // ここだけは条件で待てない。「何も起きない」ことを確かめているので、
-      // 起きるとしたら十分な猶予を与えたうえで、起きなかったことを見る
-      await new Promise((r) => setTimeout(r, 300));
-      const delta = game.messages.size - before;
-      const newErrs = window.__errs.slice(errsBefore);
       el.dataset.skill = original;
-      // 境界の型述語を外すと、CONFIG を引いた先の分割代入が TypeError になる
-      const ok = delta === 0 && newErrs.length === 0;
-      return {
-        ok,
-        detail: ok ? "メッセージも例外も出ない" : `増分${delta} 例外${JSON.stringify(newErrs)}`,
-      };
+      // 「何も起きない」ことは条件で待てない。あとから振った判定が出たときに、
+      // それしか増えていないことを見る。境界の型述語を外すと、CONFIG を引いた先の
+      // 分割代入が TypeError になり、テスト全体が落ちる
+      await a.rollSkill({ kind: "skill", key: "search" });
+      const delta = game.messages.size - before - 1;
+      return { ok: delta === 0, detail: `余計なメッセージ${delta}件` };
     }),
   );
 
@@ -125,24 +119,18 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       const dialog = await window.__opened("Dialog", () => el.click());
       await dialog.close();
       await window.__closed(dialog);
-      // キャンセル後の判定は非同期に着弾するので、その場で数えると競合する。
-      // 「増えないこと」の確認なので、増えるのを待って時間切れになるのが正常
-      const cancelled =
-        (await window.__waitFor(
-          () => (game.messages.size > beforeCancel ? game.messages.size - beforeCancel : null),
-          { soft: true, timeout: 1000, label: "キャンセル後の判定" },
-        )) ?? 0;
 
-      // 引数付きの直接呼び出しはダイアログを踏まない
-      const before = game.messages.size;
+      // 引数付きの直接呼び出しはダイアログを踏まない。キャンセルしたほうが振っていれば
+      // こちらより先に届くので、増えたのが1件だけなら振っていない
       await a.rollResonance(3, "none");
       const m = window.__messages().at(-1)!;
-      const ok = cancelled === 0 && game.messages.size === before + 1;
+      const cancelled = game.messages.size - beforeCancel - 1;
+      const ok = cancelled === 0;
       return {
         ok,
         detail: ok
           ? `ダイアログ→キャンセルで0件→${window.__roll(m).formula}`
-          : `キャンセル時${cancelled}件 増分${game.messages.size - before}`,
+          : `キャンセル時${cancelled}件`,
       };
     }),
   );
@@ -163,13 +151,9 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       await dialog.close();
       await window.__closed(dialog);
 
-      // キャンセル後の判定は非同期に着弾するので、その場で数えると競合する。
-      // 「増えないこと」の確認なので、増えるのを待って時間切れになるのが正常
-      const rolled =
-        (await window.__waitFor(
-          () => (game.messages.size > before ? game.messages.size - before : null),
-          { soft: true, timeout: 1000, label: "キャンセル後の判定" },
-        )) ?? 0;
+      // キャンセルしたほうが振っていれば、あとから振ったこちらより先に届く
+      await a.rollSkill({ kind: "skill", key: "search" });
+      const rolled = game.messages.size - before - 1;
 
       const ok = inputs === "bonus,success,requirement" && rolled === 0;
       return {
@@ -300,4 +284,4 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       };
     }),
   );
-};
+});

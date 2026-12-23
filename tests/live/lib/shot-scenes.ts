@@ -5,9 +5,9 @@
 // 撮れた絵が実プレイで出るものと違いうる。
 //
 // 各シーンは作ったメッセージのidを返す。撮るのは `lib/shots.ts` の `captureCard`。
-// 見本のアクターは `window.__shot.actor()` から引く（印まで見る同じ道を通る）。
+// 見本のアクターは `window.__shot.actor()` から引く。
 
-import type { Page } from "./cdp.ts";
+import type { Page } from "@playwright/test";
 import { DICE } from "./harness.ts";
 import { SHOT_NAMES } from "./shot-fixtures.ts";
 
@@ -17,8 +17,8 @@ import { SHOT_NAMES } from "./shot-fixtures.ts";
  * 成功数は失敗（0）とファンブル（負）でも出すので、出目を落とした1枚も撮っておく。
  */
 const skillRolls = (page: Page) =>
-  page.eval(
-    async (names, hit, miss) => {
+  page.evaluate(
+    async ([names, hit, miss]) => {
       const actor = window.__shot.actor(names.character, "character");
       const ref = { kind: "skill", key: "keenObservation" } as const;
 
@@ -36,14 +36,12 @@ const skillRolls = (page: Page) =>
         "skill-roll-failed": failed.id,
       };
     },
-    SHOT_NAMES,
-    DICE.alwaysHit,
-    DICE.alwaysMiss,
+    [SHOT_NAMES, DICE.alwaysHit, DICE.alwaysMiss] as const,
   );
 
 /** 武器カード。攻撃→ダメージと押して、育ちきった姿を撮る */
 const weaponCard = (page: Page) =>
-  page.eval(async (names) => {
+  page.evaluate(async (names) => {
     const weapon = window.__shot.actor(names.character, "character").items.getName(names.weapon)!;
 
     const { id } = await window.__posted(weapon.use(), "weapon");
@@ -61,7 +59,7 @@ const weaponCard = (page: Page) =>
  * 判定なしは判定を持たないぶん、押す回数が1つ少ない姿になる。
  */
 const kaiAttacks = (page: Page) =>
-  page.eval(async (names) => {
+  page.evaluate(async (names) => {
     const kai = window.__shot.actor(names.kai, "kai");
 
     const fresh = await window.__posted(kai.useKaiAttack(0), "kaiAttack");
@@ -82,7 +80,7 @@ const kaiAttacks = (page: Page) =>
 
 /** DLからの判定要求カード。チャット欄のボタン → ダイアログ、が実際の経路 */
 const skillRequest = (page: Page) =>
-  page.eval(async () => {
+  page.evaluate(async () => {
     const dialog = await window.__opened("Dialog", () =>
       document.querySelector<HTMLElement>("#chat-controls .em-request-skill")!.click(),
     );
@@ -107,7 +105,7 @@ const skillRequest = (page: Page) =>
  * 共鳴表は同梱のコンペンディウム（汎用共鳴表「因縁タイプ」）を借りる。
  */
 const resonanceChain = (page: Page) =>
-  page.eval(async (names) => {
+  page.evaluate(async (names) => {
     const table = await window.__pack("emoklore.resonance-tables")!.getDocument("emokTableInnen1a");
     const kai = window.__shot.actor(names.kai, "kai");
     await kai.update({ "system.resonanceTable": table.uuid });

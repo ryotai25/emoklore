@@ -3,10 +3,9 @@
 //
 // 回復判定の技能を「経路:キー」で持つ形が保存・choices・表示の3方向で噛み合っているか、
 // ハウリング発生から表を引いて反応を乗せるまでが一周するかを見る。
-import { TAG } from "../lib/config.ts";
-import { assertInPage, type CheckModule, DICE, pinDice, type SavedItem } from "../lib/harness.ts";
-
-export const title = "ハウリング反応";
+import { TAG } from "../lib/fixtures.ts";
+import { assertInPage, DICE, pinDice, type SavedItem } from "../lib/harness.ts";
+import { test } from "../lib/test.ts";
 
 /**
  * 検証で使う反応1件。汎用共鳴表「因縁タイプ」の 0009 精神汚染に相当する形。
@@ -44,7 +43,7 @@ const REACTION = {
   ],
 };
 
-export const run: CheckModule["run"] = async ({ page, check }) => {
+test("ハウリング反応", async ({ page, check }) => {
   await check("同梱の共鳴表が2つのパックから引ける形で入っている", () =>
     assertInPage(page, async () => {
       const reactions = window.__pack("emoklore.howling-reactions");
@@ -120,7 +119,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
   await check("ハウリング反応シートが描画される", () =>
     assertInPage(
       page,
-      async (tag, reaction) => {
+      async ([tag, reaction]) => {
         const actor = window.__fx.char();
         const [item] = await actor.createEmbeddedDocuments("Item", [
           { ...reaction, name: `${tag}_精神汚染` },
@@ -150,8 +149,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         }
         return { ok: true, detail: `${expected.length}パート（${expected.join(" ")}）分類=同調` };
       },
-      TAG,
-      REACTION,
+      [TAG, REACTION] as const,
     ),
   );
 
@@ -264,7 +262,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
   await check("ハウリング発生から共鳴表を引ける", () =>
     assertInPage(
       page,
-      async (tag, reaction) => {
+      async ([tag, reaction]) => {
         // 配り物に近い形で組む。共鳴表はワールドのItemを document 結果で指す
         const world = (await Item.implementation.create({
           ...reaction,
@@ -325,8 +323,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
             : `item=${drawn.system.itemUuid} actor=${drawn.system.actorUuid} 分類=${drawn.system.category}`,
         };
       },
-      TAG,
-      REACTION,
+      [TAG, REACTION] as const,
     ),
   );
 
@@ -424,4 +421,4 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       TAG,
     ),
   );
-};
+});

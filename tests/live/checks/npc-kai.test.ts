@@ -2,25 +2,17 @@
 // 静的チェックでは通らない、種別ごとのランタイムの形を見る。
 import type { KaiAttackCardModel } from "../../../module/data/messages/kai-attack-card";
 import type { WeaponCardModel } from "../../../module/data/messages/weapon-card";
-import { TAG } from "../lib/config.ts";
-import {
-  type ActorOf,
-  assertInPage,
-  type CardOf,
-  type CheckModule,
-  DICE,
-  pinDice,
-} from "../lib/harness.ts";
+import { TAG } from "../lib/fixtures.ts";
+import { type ActorOf, assertInPage, type CardOf, DICE, pinDice } from "../lib/harness.ts";
+import { test } from "../lib/test.ts";
 
-export const title = "NPC・怪異";
-
-export const run: CheckModule["run"] = async ({ page, check }) => {
+test("NPC・怪異", async ({ page, check }) => {
   /** 先頭のタブで開き、2つ目へ切り替えられること */
   const checkTabs = (type: "npc" | "kai", tabs: [string, string, string]) =>
     check(`${type}シートが3タブを持ち、切り替えで表示が移る`, () =>
       assertInPage(
         page,
-        async (key, expected) => {
+        async ([key, expected]) => {
           const [first, second] = expected;
           const sheet = window.__fx[key]().sheet;
           await window.__openSheet(sheet);
@@ -39,8 +31,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
             shown.join(",") === expected.join(",") && initial === first && afterChange === second;
           return { ok, detail: `タブ=${shown.join("/")} 初期=${initial} 切替→${afterChange}` };
         },
-        type,
-        tabs,
+        [type, tabs] as const,
       ),
     );
 
@@ -361,24 +352,25 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
             hint.textContent.trim(),
           );
 
-          const errors = window.__errs.length;
           const messages = game.messages.size;
           button.click();
-          // 押せないときは「何も起きないこと」を見るので、条件では待てない
+          // 押せないときは「何も起きないこと」を見る。あとから振った判定が出たときに
+          // それしか増えていなければ、押したぶんは起きていない
+          let expected = 0;
           if (enabled) {
-            await window.__waitFor(
-              () => game.messages.size > messages || window.__errs.length > errors,
-              { soft: true, label: "防御判定" },
-            );
+            await window.__waitFor(() => game.messages.size > messages, {
+              soft: true,
+              label: "防御判定",
+            });
           } else {
-            await new Promise((r) => setTimeout(r, 300));
+            await target.rollSkill({ kind: "base", key: "survival" });
+            expected = 1;
           }
-          const rolled = game.messages.size > messages;
-          const error = window.__errs[errors];
+          const rolled = game.messages.size > messages + expected;
 
           await dialog.close();
           await done;
-          return { enabled, hints, rolled, error };
+          return { enabled, hints, rolled };
         };
 
         try {
@@ -390,15 +382,13 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
           const ok =
             !onKai.enabled &&
             !onKai.rolled &&
-            onKai.error === undefined &&
             onKai.hints[0] === reason &&
             onKai.hints[1] === noArmor &&
             onCharacter.enabled &&
-            onCharacter.rolled &&
-            onCharacter.error === undefined;
+            onCharacter.rolled;
           return {
             ok,
-            detail: `怪異: 押せる=${onKai.enabled} 例外=${onKai.error ?? "なし"} 説明=${onKai.hints.join(" / ")} ／ 共鳴者: 押せる=${onCharacter.enabled} 判定=${onCharacter.rolled}`,
+            detail: `怪異: 押せる=${onKai.enabled} 説明=${onKai.hints.join(" / ")} ／ 共鳴者: 押せる=${onCharacter.enabled} 判定=${onCharacter.rolled}`,
           };
         } finally {
           await scene.deleteEmbeddedDocuments("Token", [created.id!]);
@@ -912,4 +902,4 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       };
     }),
   );
-};
+});

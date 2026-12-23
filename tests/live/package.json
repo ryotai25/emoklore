@@ -1,0 +1,13 @@
+{
+  "name": "emoklore-live-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "cd ../.. && node tools/typecheck.ts tests/live && biome check tests/live",
+    "test": "foundry-live-test test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "foundry-live-test": "file:../../../foundry-live-test"
+  }
+}

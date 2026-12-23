@@ -1,9 +1,8 @@
 // 登録の整合。system.json・CONFIG・データモデルが食い違っていないかを見る。
-import { assertInPage, type CheckModule } from "../lib/harness.ts";
+import { assertInPage } from "../lib/harness.ts";
+import { test } from "../lib/test.ts";
 
-export const title = "登録";
-
-export const run: CheckModule["run"] = async ({ page, check }) => {
+test("登録", async ({ page, check }) => {
   await check("documentTypes と dataModels が一致する", () =>
     assertInPage(page, () => {
       const report = [];
@@ -74,4 +73,4 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       };
     }),
   );
-};
+});

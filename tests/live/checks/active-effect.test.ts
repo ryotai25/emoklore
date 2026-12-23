@@ -2,10 +2,9 @@
 //
 // statusEffects は本体既定を丸ごと置き換えている。duration のスキーマは {value, units} で、
 // rounds/turns の直指定は無い。
-import { TAG } from "../lib/config.ts";
-import { assertInPage, type CheckModule } from "../lib/harness.ts";
-
-export const title = "効果";
+import { TAG } from "../lib/fixtures.ts";
+import { assertInPage } from "../lib/harness.ts";
+import { test } from "../lib/test.ts";
 
 /** 保存されていないことを確かめる項目。無いのが正しいので、すべて省略できる形で受ける */
 type StoredSystem = {
@@ -16,7 +15,7 @@ type StoredSystem = {
   resources?: { hp?: { max?: unknown } };
 };
 
-export const run: CheckModule["run"] = async ({ page, check }) => {
+test("効果", async ({ page, check }) => {
   await check("状態異常がエモクロアのものに置き換わっている", () =>
     assertInPage(page, () => {
       const expected = [
@@ -95,6 +94,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       page,
       async (tag) => {
         const a = window.__fx.char();
+        await window.__openSheet(a.sheet, "play");
         const el = a.sheet.element.querySelector<HTMLElement>(
           "[data-roll-type=skill][data-skill=search]",
         );
@@ -511,7 +511,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(page, async () => {
       const a = window.__fx.char();
       // 作成は組み立ての操作なので編集モードにしか出ない
-      await window.__setMode(a.sheet, "edit");
+      await window.__openSheet(a.sheet, "edit");
       const el = a.sheet.element.querySelector<HTMLElement>(
         "[data-effect-type=temporary] [data-action=createDoc][data-document-class=ActiveEffect]",
       );
@@ -540,4 +540,4 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       return { ok, detail };
     }),
   );
-};
+});

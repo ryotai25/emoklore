@@ -2,12 +2,11 @@
 //
 // 既定（すべて有効）の側は他のチェックが通ることで確かめられているので、ここは
 // 切った側だけを見る。設定は必ず元へ戻す（検証用データと同じ扱い）。
-import { TAG } from "../lib/config.ts";
-import { assertInPage, type CheckModule, DICE, pinDice } from "../lib/harness.ts";
+import { TAG } from "../lib/fixtures.ts";
+import { assertInPage, DICE, pinDice } from "../lib/harness.ts";
+import { test } from "../lib/test.ts";
 
-export const title = "自動化の設定";
-
-export const run: CheckModule["run"] = async ({ page, check }) => {
+test("自動化の設定", async ({ page, check }) => {
   // 出目を固定して damageTotal を決定的にする
   await pinDice(page, DICE.alwaysHit);
 
@@ -98,18 +97,23 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
           await combat.startCombat();
 
           const before = window.__messages().length;
+          const ended = combat.round;
           await combat.nextRound();
 
-          // 「出ないこと」は条件で待てないので、出るのを待って時間切れになるのが正常
-          const reminder = await window.__waitFor(
-            () =>
-              window
-                .__messages()
-                .slice(before)
-                .find((m) => m.type === "survivalReminder"),
-            { soft: true, timeout: 1000, label: "生存リマインダの作成" },
-          );
-          if (reminder) return { ok: false, detail: "切ってもリマインダが出た" };
+          // 「出ないこと」は条件で待てない。設定を戻して次のラウンドを終え、そちらの
+          // リマインダが出たときに、切っていたラウンドのぶんが無いことを見る
+          await game.settings.set("emoklore", "autoSurvivalReminder", true);
+          await combat.nextRound();
+          const rounds = () =>
+            window
+              .__messages()
+              .slice(before)
+              .filter((m) => window.__isCard(m, "survivalReminder"))
+              .map((m) => m.system.round);
+          await window.__waitFor(() => rounds().includes(ended + 1), {
+            label: "設定を戻したあとのリマインダ",
+          });
+          if (rounds().includes(ended)) return { ok: false, detail: "切ってもリマインダが出た" };
 
           return { ok: true, detail: "心肺停止でもリマインダが出ない" };
         } finally {
@@ -150,4 +154,4 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       }
     }),
   );
-};
+});

@@ -1,10 +1,9 @@
 // 共鳴感情のピッカー。5属性×47感情を一望して選び、シートへ書き戻すまでの配線を見る。
 // 列の組み立てそのものは単体テスト（helpers.test.ts）が持つので、ここでは通るかどうかだけ。
-import { assertInPage, type CheckModule } from "../lib/harness.ts";
+import { assertInPage } from "../lib/harness.ts";
+import { test } from "../lib/test.ts";
 
-export const title = "感情ピッカー";
-
-export const run: CheckModule["run"] = async ({ page, check }) => {
+test("感情ピッカー", async ({ page, check }) => {
   await check("ピッカーが5属性の列に47感情を並べる", () =>
     assertInPage(page, async () => {
       const sheet = window.__fx.char().sheet;
@@ -76,17 +75,15 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       await picker.close();
       await window.__closed(picker);
 
-      // 「変わらないこと」の確認なので、変わるのを待って時間切れになるのが正常
-      const changed = await window.__waitFor(
-        () => (actor.system.emotions.surface === before ? null : actor.system.emotions.surface),
-        { soft: true, timeout: 1000, label: "キャンセル後の書き戻し" },
-      );
+      // 書き戻していれば、あとから出したこの書き込みより先に届く
+      await window.__roundTrip(actor);
+      const after = actor.system.emotions.surface;
       // 後続のチェックがこのシートを開いたまま使うので、閉じずに閲覧へ戻す
       await window.__setMode(actor.sheet, "play");
 
       return {
-        ok: !changed,
-        detail: changed ? `${before} → ${changed} に変わった` : `${before} のまま`,
+        ok: after === before,
+        detail: after !== before ? `${before} → ${after} に変わった` : `${before} のまま`,
       };
     }),
   );
@@ -176,7 +173,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       const jealousy = CONFIG.EMOKLORE.resonantEmotions.jealousy.label;
       const shown = await window.__waitFor(
         () => sheet.element.querySelector(".em-acquired__list")?.textContent.includes(jealousy),
-        { soft: true, timeout: 1000, label: "効果タブの追加取得" },
+        { soft: true, label: "効果タブの追加取得" },
       );
       // ヘッダの感情は3枠だけ。移したはずのものが両方に出ていないことまで見る
       const notInHeader = !sheet.element
@@ -196,4 +193,4 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       };
     }),
   );
-};
+});
