@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
  *
  * 扱うのはパス・ポート・名前だけなので、`KEY=VALUE` と `#` コメントで足りる。
  *
- * **すでにある環境変数を上書きしない。** `FVTT_PORT=30015 npm run verify:live`
+ * **すでにある環境変数を上書きしない。** `FVTT_PORT=30015 npm run foundry:up`
  * のような一時的な指定が、`.env` に負けると驚く。
  */
 export const loadEnvFile = () => {

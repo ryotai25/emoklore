@@ -1,5 +1,5 @@
-// compose.yaml のFoundry本体を扱う道具。`npm run foundry:up` などの入口と、
-// 実機検証（tests/live/lib/foundry.ts）の両方から使う。
+// compose.yaml のFoundry本体を扱う道具。`npm run foundry:up` などの入口。
+// 実機検証はここを通らず、本体を自分で起こす（docs/testing.md）。
 //
 //   node tools/foundry-compose.ts up      ワールドを用意して起動する
 //   node tools/foundry-compose.ts down    止める
@@ -16,11 +16,11 @@ loadEnvFile();
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
-/** compose.yaml がマウントするdataPath。検証専用で、git管理外 */
-export const COMPOSE_DATA = join(ROOT, ".foundry/data");
+/** compose.yaml がマウントするdataPath。開発専用で、git管理外 */
+const COMPOSE_DATA = join(ROOT, ".foundry/data");
 
-/** 検証用ワールドのID。空文字を未指定とみなすのは compose.yaml の `:-` と揃えるため */
-export const WORLD = process.env.FVTT_WORLD || "emoklore-test";
+/** 開発用ワールドのID。空文字を未指定とみなすのは compose.yaml の `:-` と揃えるため */
+const WORLD = process.env.FVTT_WORLD || "emoklore-test";
 
 type RunOptions = Pick<SpawnSyncOptions, "env" | "stdio">;
 
@@ -37,7 +37,7 @@ let composeCommand: ComposeCommand | null | undefined;
  * Homebrewの `docker` はプラグインを自動では見つけないので、`docker-compose` だけが
  * 通る環境がある。どちらも無ければ null。
  */
-export const findCompose = () => {
+const findCompose = () => {
   if (composeCommand !== undefined) return composeCommand;
   if (run("docker", ["compose", "version"]).status === 0) composeCommand = ["docker", "compose"];
   else if (run("docker-compose", ["version"]).status === 0) composeCommand = ["docker-compose"];
@@ -45,37 +45,32 @@ export const findCompose = () => {
   return composeCommand;
 };
 
-export const compose = (args: string[], options: RunOptions = {}) => {
+const compose = (args: string[], options: RunOptions = {}) => {
   const command = findCompose();
   if (!command) throw new Error("docker compose が見つからない");
   return run(command[0], [...command.slice(1), ...args], options);
 };
 
-export const dockerReachable = () => run("docker", ["info"]).status === 0;
-
-export const composeRunning = () =>
-  compose(["ps", "--status", "running", "--quiet", "foundry"]).stdout.trim() !== "";
-
 /** compose.yaml の FOUNDRY_VERSION（例: "14.370"） */
-export const foundryVersion = () => {
+const foundryVersion = () => {
   const text = readFileSync(join(ROOT, "compose.yaml"), "utf-8");
   const version = text.match(/^\s*FOUNDRY_VERSION:\s*"?([\d.]+)"?\s*$/m)?.[1];
   if (!version) throw new Error("compose.yaml に FOUNDRY_VERSION が無い");
   return version;
 };
 
-export const zipPath = () => {
+const zipPath = () => {
   const cache = (process.env.FOUNDRY_CACHE || "~/.cache/foundry").replace(/^~(?=\/|$)/, homedir());
   return join(cache, `foundryvtt-${foundryVersion()}.zip`);
 };
 
 /**
- * 検証用ワールドが無ければ world.json だけを置く。データベースは初回起動時に本体が作る。
+ * 開発用ワールドが無ければ world.json だけを置く。データベースは初回起動時に本体が作る。
  *
  * `compatibility.verified` を世代（"14"）で書くのが要点。ビルド単位（"14.370"）で書くと、
  * 本体を上げるたびに `World#canAutoLaunch` が偽になり、FOUNDRY_WORLD を指定しても開かない。
  */
-export const ensureWorld = (world: string) => {
+const ensureWorld = (world: string) => {
   const dir = join(COMPOSE_DATA, "Data/worlds", world);
   const file = join(dir, "world.json");
   if (existsSync(file)) return false;
@@ -100,7 +95,7 @@ export const ensureWorld = (world: string) => {
 };
 
 /** dist/ が無いままマウントすると、Dockerが空のディレクトリを作ってシステムが見つからなくなる */
-export const distBuilt = () => existsSync(join(ROOT, "dist/system.json"));
+const distBuilt = () => existsSync(join(ROOT, "dist/system.json"));
 
 const extractTypes = () => {
   const zip = zipPath();
