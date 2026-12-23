@@ -130,11 +130,12 @@ test("境界の案内", async ({ page, check }) => {
       });
       if (!got) return { ok: false, detail: "ボタンを押しても失神が付かない" };
 
-      // 0のままの再更新では出さない（境界をまたいだときだけ）。
+      // 0のままの再更新では出さない（境界をまたいだときだけ）。同じ値の更新は差分が
+      // 無いと捨てられて _onUpdate まで届かないので、diff を切って届かせる。
       // 出ていれば、あとから別のアクターにまたがせた案内より先に届く
       const count = window.__messages().length;
       const later = window.__fx.char();
-      await world.update({ "system.resources.mp.value": 0 });
+      await world.update({ "system.resources.mp.value": 0 }, { diff: false });
       await later.update({ "system.resources.mp.value": 2 });
       await later.update({ "system.resources.mp.value": 0 });
       const noticesSince = () =>
