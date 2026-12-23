@@ -1,16 +1,14 @@
 // キャラクター取り込み。貼り付けたJSONが欠けていても壊れないかを見る。
-import type { Page } from "../lib/cdp.ts";
-import { TAG } from "../lib/config.ts";
-import type { CheckModule } from "../lib/harness.ts";
-
-export const title = "取り込み";
+import type { Page } from "@playwright/test";
+import { TAG } from "../lib/fixtures.ts";
+import { test } from "../lib/test.ts";
 
 const IMPORTED_NAME = "パラム無し";
 
 /** 取り込みダイアログを開き、JSONを貼って実行する。結果は呼び出し側が見る */
 const submitJson = async (page: Page, json: string) =>
-  page.eval(
-    async (tag, payload) => {
+  page.evaluate(
+    async ([tag, payload]) => {
       const a = window.__fx.importee();
       const open = a.sheet.options.actions?.importCharacter;
       if (typeof open !== "function") return { error: "importCharacter アクションが無い" };
@@ -26,27 +24,22 @@ const submitJson = async (page: Page, json: string) =>
       ta.value = payload;
       ta.dispatchEvent(new Event("input", { bubbles: true }));
 
-      const errsBefore = window.__unexpectedErrors().length;
       const notesBefore = window.__notes.length;
       const nameBefore = a.name;
       btn.click();
 
-      // 取り込みが通れば名前が変わり、弾かれれば通知が出る。例外が出た場合も拾う
-      await window.__waitFor(
-        () =>
-          a.name !== nameBefore ||
-          window.__notes.length > notesBefore ||
-          window.__unexpectedErrors().length > errsBefore,
-        { soft: true, label: "取り込みの完了" },
-      );
+      // 取り込みが通れば名前が変わり、弾かれれば通知が出る
+      await window.__waitFor(() => a.name !== nameBefore || window.__notes.length > notesBefore, {
+        soft: true,
+        label: "取り込みの完了",
+      });
 
-      // この検証が出させた通知は想定内なので印を付ける（総合チェックが拾わないように）
+      // この検証が出させた通知は想定内なので印を付ける
       const notes = window.__expectNotesSince(notesBefore);
       const result = {
         name: a.name,
         renamed: a.name !== nameBefore,
         hp: a.system.resources.hp.value,
-        errors: window.__unexpectedErrors().slice(errsBefore),
         notes: notes.map((n) => `${n.type}: ${n.message.trim()}`),
       };
       if (dlg.rendered) await dlg.close();
@@ -54,20 +47,18 @@ const submitJson = async (page: Page, json: string) =>
       if (result.renamed) await a.update({ name: `${tag}_import` });
       return result;
     },
-    TAG,
-    json,
+    [TAG, json] as const,
   );
 
-export const run: CheckModule["run"] = async ({ page, check }) => {
+test("取り込み", async ({ page, check }) => {
   await check("params を持たないJSONでも例外にならない", async () => {
-    // data.params を配列チェックなしで回すと、ここで TypeError になる
+    // data.params を配列チェックなしで回すと TypeError になり、テスト全体が落ちる
     const json = JSON.stringify({
       kind: "character",
       data: { name: IMPORTED_NAME, status: [{ label: "HP", value: 9, max: 9 }] },
     });
     const r = await submitJson(page, json);
     if ("error" in r) throw new Error(r.error);
-    if (r.errors.length > 0) throw new Error(`例外が出た: ${JSON.stringify(r.errors)}`);
     if (!r.renamed) throw new Error(`名前が取り込まれていない: ${r.name}`);
     return `name=${IMPORTED_NAME} HP=${r.hp}`;
   });
@@ -75,13 +66,11 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
   await check("壊れたJSONは通知で弾かれ、例外にならない", async () => {
     const r = await submitJson(page, "{これはJSONではない");
     if ("error" in r) throw new Error(r.error);
-    // 「握り潰さず、しかし例外にもしない」がここで見たいこと。
-    // 通知が出ないなら黙って失敗している
-    if (r.errors.length > 0) throw new Error(`例外が出た: ${JSON.stringify(r.errors)}`);
+    // 通知が出ないなら黙って失敗している。例外になっていればテスト全体が落ちる
     if (r.renamed) throw new Error("壊れたJSONなのに取り込まれてしまった");
     if (!r.notes.some((n) => n.startsWith("error"))) {
       throw new Error(`エラー通知が出ていない: ${JSON.stringify(r.notes)}`);
     }
     return r.notes.join(" / ");
   });
-};
+});

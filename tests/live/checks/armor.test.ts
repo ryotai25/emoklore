@@ -1,9 +1,8 @@
 // 防具。装備中の防御力がダメージ適用の引き算に自動で乗る配線を見る。
-import { assertInPage, type CheckModule, DICE, pinDice } from "../lib/harness.ts";
+import { assertInPage, DICE, pinDice } from "../lib/harness.ts";
+import { test } from "../lib/test.ts";
 
-export const title = "防具";
-
-export const run: CheckModule["run"] = async ({ page, check }) => {
+test("防具", async ({ page, check }) => {
   await check("防具シートが描画される", () =>
     assertInPage(page, async () => {
       const item = window.__fx.mail();
@@ -209,4 +208,4 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       };
     }),
   );
-};
+});

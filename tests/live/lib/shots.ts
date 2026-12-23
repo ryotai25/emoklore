@@ -4,13 +4,12 @@
 // 「決めた条件で撮って、撮れなかったら落ちる」ところまで。判断は人がPNGを見て行う。
 //
 // ページ側の道具は `window.__shot` にまとめて仕込む（`harness.ts` の
-// `installPageHelpers` と同じ形）。`page.eval` は関数のソースを送って評価するだけで
+// `installPageHelpers` と同じ形）。`page.evaluate` は関数のソースを送って評価するだけで
 // クロージャを持てないので、寸法などの定数は引数で渡す。
 
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import type { Page } from "./cdp.ts";
-import { SHOT_FLAG } from "./config.ts";
+import type { Page } from "@playwright/test";
 import type { ActorOf, Mode } from "./harness.ts";
 
 type Rect = { x: number; y: number; width: number; height: number };
@@ -67,20 +66,15 @@ const MIN_BYTES = 2000;
  * `__setMode` を使う。
  */
 export const installShotHelpers = (page: Page) =>
-  page.eval((flag) => {
+  page.evaluate(() => {
     /**
      * 対象のApplicationを引く。
-     *
-     * 名前だけでなく**印も見る**。見本データの名前は普通の名前なので、ワールドに
-     * 同名のアクターが居ると取り違える。
      *
      * **見つからなければ投げる。** 空振りしたまま撮ると、前に撮ったシートが写った
      * PNGが「別の対象のもの」として残り、撮れていないことに気付けない。
      */
     const findActor = <K extends SampleKind>(name: string, type?: K) => {
-      const found = (game.actors.contents as ActorOf<SampleKind>[]).find(
-        (a) => a.name === name && a.getFlag(flag.scope, flag.key) === true,
-      );
+      const found = game.actors.getName(name) as ActorOf<SampleKind> | undefined;
       if (!found) throw new Error(`見本のアクターが見つからない: ${name}`);
       if (type && found.type !== type) throw new Error(`見本の種別が ${type} でない: ${name}`);
       return found as ActorOf<K>;
@@ -232,7 +226,7 @@ export const installShotHelpers = (page: Page) =>
     };
 
     return true;
-  }, SHOT_FLAG);
+  });
 
 /** ビューポートからはみ出さない範囲で、矩形を余白ぶん広げる */
 const withBleed = ({ x, y, width, height }: Rect) => ({
@@ -252,34 +246,40 @@ const withBleed = ({ x, y, width, height }: Rect) => ({
  */
 const write = async (page: Page, path: string, rect: Rect) => {
   mkdirSync(dirname(path), { recursive: true });
-  const bytes = await page.shot(path, { clip: withBleed(rect) });
-  if (bytes < MIN_BYTES) {
-    throw new Error(`PNGが小さすぎる（${bytes}バイト）。撮れていない: ${path}`);
+  // page.screenshot の切り出しは倍率を選べず、文脈の deviceScaleFactor に従う
+  const session = await page.context().newCDPSession(page);
+  const { data } = await session.send("Page.captureScreenshot", {
+    format: "png",
+    clip: withBleed(rect),
+  });
+  await session.detach();
+  const png = Buffer.from(data, "base64");
+  if (png.byteLength < MIN_BYTES) {
+    throw new Error(`PNGが小さすぎる（${png.byteLength}バイト）。撮れていない: ${path}`);
   }
-  return bytes;
+  writeFileSync(path, png);
 };
 
 export const setTheme = (page: Page, theme: string) =>
-  page.eval((name) => window.__shot.theme(name), theme);
+  page.evaluate((name) => window.__shot.theme(name), theme);
 
 export const openSheet = (page: Page, spec: SheetSpec) =>
-  page.eval((s) => window.__shot.open(s), spec);
+  page.evaluate((s) => window.__shot.open(s), spec);
 
 export const closeSheet = (page: Page, spec: SheetSpec) =>
-  page.eval((s) => window.__shot.close(s), spec);
+  page.evaluate((s) => window.__shot.close(s), spec);
 
-export const openChat = (page: Page) => page.eval(() => window.__shot.openChat());
+export const openChat = (page: Page) => page.evaluate(() => window.__shot.openChat());
 
 /** シートを整えて撮る。戻り値は実際に写った寸法（要求した幅と違いうる） */
 export const captureSheet = async (
   page: Page,
   { spec, path, ...layout }: Layout & { spec: SheetSpec; path: string },
 ) => {
-  const rect = await page.eval((s, o) => window.__shot.layout(s, o), spec, {
-    tabGroup: "primary",
-    ...ORIGIN,
-    ...layout,
-  });
+  const rect = await page.evaluate(([s, o]) => window.__shot.layout(s, o), [
+    spec,
+    { tabGroup: "primary", ...ORIGIN, ...layout },
+  ] as const);
   await write(page, path, rect);
   return { width: Math.round(rect.width), height: Math.round(rect.height) };
 };
@@ -289,7 +289,7 @@ export const captureCard = async (
   page: Page,
   { messageId, path }: { messageId: string; path: string },
 ) => {
-  const rect = await page.eval((id) => window.__shot.cardRect(id), messageId);
+  const rect = await page.evaluate((id) => window.__shot.cardRect(id), messageId);
   await write(page, path, rect);
   return { width: Math.round(rect.width), height: Math.round(rect.height) };
 };

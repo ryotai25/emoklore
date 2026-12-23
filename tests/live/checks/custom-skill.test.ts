@@ -3,12 +3,11 @@
 // ここは「保存はItem、判定に効く値はアクターのミラー」という二段構えなので、
 // どちらか片方だけ見ても意味がない。作る・振る・レベルを変える・消す のそれぞれで
 // 両側が噛み合っていることを確かめる。
-import { TAG } from "../lib/config.ts";
-import { assertInPage, type CheckModule } from "../lib/harness.ts";
+import { TAG } from "../lib/fixtures.ts";
+import { assertInPage } from "../lib/harness.ts";
+import { test } from "../lib/test.ts";
 
-export const title = "カスタム技能";
-
-export const run: CheckModule["run"] = async ({ page, check }) => {
+test("カスタム技能", async ({ page, check }) => {
   await check("技能アイテムを作るとミラーが揃う", () =>
     assertInPage(
       page,
@@ -392,4 +391,4 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       TAG,
     ),
   );
-};
+});

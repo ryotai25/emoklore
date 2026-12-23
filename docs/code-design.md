@@ -238,10 +238,10 @@ CSSの命名規約が [UI設計の規約](/ui-design) にあるのと同じく�
 | Biome `noMisusedSpread` | 1件 | `getRollData` が `{ ...this.system }` でデータだけを写す箇所。本体の流儀どおりで、メソッドが落ちるのは意図どおり |
 | Biome `useAtomicUpdates` | 7件 | 全部が `_preparePartContext` で自分に渡された `context` へ書き足す箇所。並行して書き換える相手がいない |
 | Biome `noMixedReturns` | 6件 | 中止を素の `return` で表す書き方を咎める。`noImplicitReturns` が書き忘れのほうは拾っている |
-| Biome `noUnsafeMemberAccess` | 6件 | 全部が `JSON.parse` の戻り値を読む箇所（`tests/live/lib/cdp.ts` と `tools/build-packs.ts`） |
+| Biome `noUnsafeMemberAccess` | 2件 | 全部が `JSON.parse` の戻り値を読む箇所（`utils/charsheet-importer.ts` と `tools/build-packs.ts`） |
 | Biome `noAccidentalBitwiseOperators` / `noUninvokedArrayCallback` / `noDuplicateMapKeys` / `noUselessTypeAssertion` | 0件 | 2.6.11 では、わざと違反させたコードにも発火しなかった。0件が保証にならない |
 
-Biomeの型推論は部分的で（`?.` の短絡や `RegExp.exec` のnullを追えない）、型に関する検査の正は `tsc` 側にある。有効にしている型情報系ルール（`noFloatingPromises` など）は、`tsc` に無い検査を足すものと捉える。`tools/` と `tests/live/` もTSで、本体と同じ `tsc` の設定で見ている。組み込みルールに無いものは**GritQLプラグインで書けることがある**（二重キャストの禁止がそれ）。「Biomeでは無理」と決める前にプラグインを検討すること。
+Biomeの型推論は部分的で（`?.` の短絡や `RegExp.exec` のnullを追えない）、型に関する検査の正は `tsc` 側にある。有効にしている型情報系ルール（`noFloatingPromises` など）は、`tsc` に無い検査を足すものと捉える。`tools/` と `tests/live/` もTSで、本体と同じ `tsc` の設定で見ている（`tests/live/` は依存が別なので、`npm --prefix tests/live run check` で見る）。組み込みルールに無いものは**GritQLプラグインで書けることがある**（二重キャストの禁止がそれ）。「Biomeでは無理」と決める前にプラグインを検討すること。
 
 ## コメント
 

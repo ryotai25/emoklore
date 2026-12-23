@@ -1,9 +1,8 @@
 // HP/MP境界の案内。適用結果カードの案内文と、状態を付与するボタンの配線を見る。
-import { assertInPage, type CheckModule, DICE, pinDice } from "../lib/harness.ts";
+import { assertInPage, DICE, pinDice } from "../lib/harness.ts";
+import { test } from "../lib/test.ts";
 
-export const title = "境界の案内";
-
-export const run: CheckModule["run"] = async ({ page, check }) => {
+test("境界の案内", async ({ page, check }) => {
   // 出目を固定して damageTotal を決定的にする（全ダイス1: ダメージは最大HP未満に収まる）
   await pinDice(page, DICE.alwaysHit);
 
@@ -132,11 +131,22 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       if (!got) return { ok: false, detail: "ボタンを押しても失神が付かない" };
 
       // 0のままの再更新では出さない（境界をまたいだときだけ）。
-      // 「出ない」ことの確認なので、非同期の作成が届きうる猶予だけ置いて数を見る
+      // 出ていれば、あとから別のアクターにまたがせた案内より先に届く
       const count = window.__messages().length;
+      const later = window.__fx.char();
       await world.update({ "system.resources.mp.value": 0 });
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      if (window.__messages().length !== count) {
+      await later.update({ "system.resources.mp.value": 2 });
+      await later.update({ "system.resources.mp.value": 0 });
+      const noticesSince = () =>
+        window
+          .__messages()
+          .slice(count)
+          .filter((m) => window.__isCard(m, "damageApplied"))
+          .map((m) => m.system.targets[0]?.name);
+      await window.__waitFor(() => noticesSince().includes(later.name), {
+        label: "別のアクターの案内",
+      });
+      if (noticesSince().includes(world.name)) {
         return { ok: false, detail: "0のままの更新でも案内が出てしまう" };
       }
 
@@ -145,4 +155,4 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       return { ok: true, detail: "MP 2 → 0 で案内、ボタンで付与、0のままでは出ない" };
     }),
   );
-};
+});

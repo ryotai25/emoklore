@@ -1,7 +1,6 @@
 // スキーマの中身。CONFIG.EMOKLORE と保存データが対応しているかを見る。
-import { assertInPage, type CheckModule } from "../lib/harness.ts";
-
-export const title = "スキーマ";
+import { assertInPage } from "../lib/harness.ts";
+import { test } from "../lib/test.ts";
 
 /** 欠けがないかを確かめる側なので、項目はどれも無いかもしれない形で受ける */
 type SavedEntry = {
@@ -13,7 +12,7 @@ type SavedEntry = {
 };
 type SavedEntries = Record<string, SavedEntry | undefined>;
 
-export const run: CheckModule["run"] = async ({ page, check }) => {
+test("スキーマ", async ({ page, check }) => {
   await check("スキーマのキーが CONFIG と一致する", () =>
     assertInPage(page, () => {
       const s = window.__fx.char().system;
@@ -123,4 +122,4 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       };
     }),
   );
-};
+});

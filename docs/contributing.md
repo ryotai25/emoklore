@@ -19,9 +19,29 @@ npm run dev   # 初回build + HMR付きdevサーバ（localhost:30001）
 ```
 
 - FoundryVTT の `Data/systems/emoklore` に `dist/` を配置（またはsymlink）すると、ローカルのFoundryでシステムが読み込まれる。devサーバを使うときも必要（Foundryサーバ本体が `system.json` とテンプレートをディスクから読むため）
-- 本体を持っていない、または開発用に分けたい場合は、リポジトリの `compose.yaml` でコンテナとして立てられる（`npm run foundry:up`。`dist/` は自動でマウントされる。準備は[テスト方針](/testing#検証環境のセットアップ)）。その場合のdevサーバは `FOUNDRY_URL=http://localhost:30014 npm run dev`
+- 本体を持っていない、または開発用に分けたい場合は、リポジトリの `compose.yaml` でコンテナとして立てられる（`npm run foundry:up`。準備は[下記](#本体をコンテナで動かす)）。その場合のdevサーバは `FOUNDRY_URL=http://localhost:30014 npm run dev`
 - Foundry本体（既定 `localhost:30000`、環境変数 `FOUNDRY_URL` で変更可）を起動した状態で `localhost:30001` を開くと、ソースから直接配信された画面で開発できる。CSSは保存で即時反映（HMR、リロード不要）、TS・テンプレート・言語ファイルは保存で自動フルリロードされる
 - `localhost:30000` を直接開いた場合は、最後に `npm run build` した内容が表示される（devサーバの変更は乗らない）。バンドルされた実物で確認したいときは `npm run watch`（旧来の `vite build --watch`）を使う
+
+### 本体をコンテナで動かす
+
+`compose.yaml` は開発用の本体を立てる。実機検証（`verify:live`）はこれを使わない。
+
+1. **Dockerを入れる。** `docker compose`（または `docker-compose`）が通ればよい。Docker Desktop でも colima でも構わない
+2. **本体のzipを置く。** [foundryvtt.com](https://foundryvtt.com/) の購入者ページから **Node.js** 版をダウンロードし、**展開せずに** `~/.cache/foundry/foundryvtt-14.371.zip` の名前で置く（ビルド番号は `compose.yaml` の `FOUNDRY_VERSION` に合わせる）。イメージは本体を含まず、初回起動時にこのzipをコンテナの中で展開する。Safariはzipを自動で展開して元をゴミ箱へ移すので、その場合はゴミ箱から拾う
+3. **ライセンスキーを `.env` に書き、起動してEULAに同意する**
+
+   ```shell
+   cp .env.example .env   # FOUNDRY_LICENSE_KEY を書く
+   npm run build
+   npm run foundry:up     # ワールドを作って起動する
+   ```
+
+   `http://localhost:30014` を開くとEULAの画面が出るので同意する。署名は `.foundry/data/Config/license.json` に残り、以後は出ない
+
+システムは `compose.yaml` が `dist/` をマウントするので、symlinkは要らない。データは `.foundry/data`（git管理外）に溜まり、消せば最初からやり直せる。日本語化モジュールなど自分の環境だけのマウントは `compose.override.yaml`（git管理外）に書くと自動で重なる。
+
+本体を上げるときは、`compose.yaml` の `image` のタグと `FOUNDRY_VERSION` を書き換えて新しいzipを置き、`npm run foundry:types` で型チェック用の `foundry/` を展開し直す。
 
 ### 型チェック
 
@@ -56,14 +76,14 @@ npm run build:packs   # packs/src → dist/packs
 
 ### テスト
 
-**テストの方針は [テスト方針](/testing) が正**。単体テスト（vitest）と実機検証の使い分け、置き場所、実機検証の環境変数はそちらにある。
+**テストの方針は [テスト方針](/testing) が正**。単体テスト（vitest）と実機検証の使い分け、置き場所、実機検証の準備はそちらにある。
 
 ```shell
 npm test              # 単体テスト
 npm run verify:live   # 実機検証（ローカルのみ。CIでは回さない）
 ```
 
-- `verify:live` だけは専用の検証環境が要る（`dev` と `typecheck` は普段のFoundryで足りる）。作り方は[テスト方針](/testing#検証環境のセットアップ)にある
+- `verify:live` だけは別の準備が要る（`dev` と `typecheck` は普段のFoundryで足りる）。手順は[テスト方針](/testing#検証環境のセットアップ)にある
 
 ## ブランチ運用
 

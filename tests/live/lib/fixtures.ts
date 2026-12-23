@@ -1,10 +1,11 @@
 // 検証用データの作成。
 //
-// ワールドの手作りデータに依存すると、他人の環境で落ちる。毎回自分で作って自分で消す
-// （消すのは marks.ts）。
-import type { Page } from "./cdp.ts";
-import { TAG } from "./config.ts";
+// ワールドはテストファイルごとに新しく、中身はここで作ったものだけになる。
+import type { Page } from "@playwright/test";
 import type { ActorOf, SavedItem } from "./harness.ts";
+
+/** 検証用に作るものの名前の接頭辞 */
+export const TAG = "__verify";
 
 /** 検証が名指しで使うデータの名前。作る側と引く側（`window.__fx`）で共有する */
 const NAMES = {
@@ -37,8 +38,8 @@ declare global {
 }
 
 export const createFixtures = (page: Page) =>
-  page.eval(
-    async (tag, names) => {
+  page.evaluate(
+    async ([tag, names]) => {
       const itemOf = (actor: ActorOf<"character">, name: string) => {
         const item = actor.items.getName(name);
         if (!item) throw new Error(`${actor.name} が ${name} を持っていない`);
@@ -181,6 +182,5 @@ export const createFixtures = (page: Page) =>
 
       return made;
     },
-    TAG,
-    NAMES,
+    [TAG, NAMES] as const,
   );

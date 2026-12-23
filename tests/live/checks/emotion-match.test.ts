@@ -1,11 +1,10 @@
 // 共鳴判定の感情マッチング。感情を選ぶと一致度が自動で決まり、手で上書きもできる。
 // 一致度の決め方そのものは単体テスト（emotion-match.test.ts）が持つので、
 // ここで見るのはダイアログからロールまでの配線。
-import { assertInPage, type CheckModule } from "../lib/harness.ts";
+import { assertInPage } from "../lib/harness.ts";
+import { test } from "../lib/test.ts";
 
-export const title = "感情マッチング";
-
-export const run: CheckModule["run"] = async ({ page, check }) => {
+test("感情マッチング", async ({ page, check }) => {
   await check("ダイアログのピッカーで感情を選べる", () =>
     assertInPage(page, async () => {
       const actor = window.__fx.char();
@@ -136,4 +135,4 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       return { ok: formula === "6DM≦5", detail: `手動で完全一致 → ${formula}` };
     }),
   );
-};
+});

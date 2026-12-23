@@ -1,10 +1,9 @@
 // DLからの判定要求。チャット欄のボタン → ダイアログ → カード → 押した人のアクターで振る、
 // までを実際の経路で通す。検証はGamemasterで入るのでPL側の権限の挙動は見ない。
-import { assertInPage, type CheckModule } from "../lib/harness.ts";
+import { assertInPage } from "../lib/harness.ts";
+import { test } from "../lib/test.ts";
 
-export const title = "判定要求";
-
-export const run: CheckModule["run"] = async ({ page, check }) => {
+test("判定要求", async ({ page, check }) => {
   await check("チャット欄にDL用の要求ボタンが1つだけ出る", () =>
     assertInPage(page, async () => {
       const found = await window.__waitFor(
@@ -105,12 +104,13 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       const before = game.messages.size;
       card.querySelector<HTMLElement>("[data-action=rollRequested]")!.click();
 
-      // 「振らないこと」の確認なので、増えるのを待って時間切れになるのが正常
-      const rolled =
-        (await window.__waitFor(
-          () => (game.messages.size > before ? game.messages.size - before : null),
-          { soft: true, timeout: 1000, label: "判定のメッセージ" },
-        )) ?? 0;
+      // 通知は断るときに出る。それでも振っていれば、あとから振った判定より先に届く
+      await window.__waitFor(() => window.__notes.length > noteFrom, {
+        soft: true,
+        label: "断りの通知",
+      });
+      await window.__fx.char().rollSkill({ kind: "skill", key: "search" });
+      const rolled = game.messages.size - before - 1;
       const notes = window.__expectNotesSince(noteFrom);
       await restore();
 
@@ -121,4 +121,4 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       };
     }),
   );
-};
+});

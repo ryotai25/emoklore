@@ -37,7 +37,6 @@
     "*.ts",
     "module/**/*",
     "tools/**/*.ts",
-    "tests/**/*.ts",
     "foundry/client/global.d.mts",
     "foundry/common/global.d.mts"
   ],

@@ -1,12 +1,11 @@
 // 技能タブの効果修正の可視化。実効値のセル・強調・ツールチップの配線を見る。
 // 帰属の突き合わせそのものは utils/effect-breakdown.test.ts（vitest）が持ち、
 // ここで見るのは効果を乗せたときに画面がそのとおり変わるか。
-import { TAG } from "../lib/config.ts";
-import { assertInPage, type CheckModule } from "../lib/harness.ts";
+import { TAG } from "../lib/fixtures.ts";
+import { assertInPage } from "../lib/harness.ts";
+import { test } from "../lib/test.ts";
 
-export const title = "技能タブの修正表示";
-
-export const run: CheckModule["run"] = async ({ page, check }) => {
+test("技能タブの修正表示", async ({ page, check }) => {
   await check("判定値修正が実効値でセルに乗り、強調と内訳が付く", () =>
     assertInPage(
       page,
@@ -430,4 +429,4 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       TAG,
     ),
   );
-};
+});

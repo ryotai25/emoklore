@@ -1,10 +1,9 @@
 // 武器。シートの描画と、カードの 攻撃 → ダメージ → 適用 の連鎖を見る。
-import { TAG } from "../lib/config.ts";
-import { assertInPage, type CheckModule, DICE, pinDice } from "../lib/harness.ts";
+import { TAG } from "../lib/fixtures.ts";
+import { assertInPage, DICE, pinDice } from "../lib/harness.ts";
+import { test } from "../lib/test.ts";
 
-export const title = "武器";
-
-export const run: CheckModule["run"] = async ({ page, check }) => {
+test("武器", async ({ page, check }) => {
   await check("武器シートが描画される", () =>
     assertInPage(page, async () => {
       const item = window.__fx.sword();
@@ -38,7 +37,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     await check(`武器カードが 攻撃→ダメージ と進む（${label}）`, () =>
       assertInPage(
         page,
-        async (name, template) => {
+        async ([name, template]) => {
           const item = window.__fx[name]();
           if (!item.isWeapon()) return { ok: false, detail: "isWeapon() が false" };
 
@@ -66,8 +65,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
             detail: `成功数${afterAttack.successCount} → ${formula} = ${card.damageTotal}`,
           };
         },
-        weapon,
-        expectedFormula,
+        [weapon, expectedFormula] as const,
       ),
     );
   }
@@ -249,4 +247,4 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       TAG,
     ),
   );
-};
+});

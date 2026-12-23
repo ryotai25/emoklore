@@ -1,10 +1,9 @@
 // イニシアチブのCombat統合。登録・基準の保存と式の配線・トラッカーのバー・生存リマインダを見る。
-import { TAG } from "../lib/config.ts";
-import { assertInPage, type CheckModule } from "../lib/harness.ts";
+import { TAG } from "../lib/fixtures.ts";
+import { assertInPage } from "../lib/harness.ts";
+import { test } from "../lib/test.ts";
 
-export const title = "イニシアチブ";
-
-export const run: CheckModule["run"] = async ({ page, check }) => {
+test("イニシアチブ", async ({ page, check }) => {
   await check("Combat・Combatant・トラッカーが差し替わっている", () =>
     assertInPage(page, () => {
       const combat = CONFIG.Combat.documentClass?.name;
@@ -105,6 +104,9 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
   // 見るので、表示していないCombatの更新で落ちる（#100）。差分を先に外して super へ渡している
   await check("表示していないCombatの更新でトラッカーが落ちない", () =>
     assertInPage(page, async () => {
+      // 戦闘が1つだけだと必ずそれが表示される。別の戦闘を先に表示しておく
+      const shown = await window.__createCombat();
+      await shown.activate();
       const combat = await window.__createCombat();
       try {
         await ui.combat.render({ force: true });
@@ -136,6 +138,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         return { ok: true, detail: "表示中のCombatに一致しない差分でも再描画が通った" };
       } finally {
         await combat.delete();
+        await shown.delete();
       }
     }),
   );
@@ -208,4 +211,4 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
       TAG,
     ),
   );
-};
+});
