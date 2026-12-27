@@ -8,7 +8,11 @@
       {{#if successModLabel}}<span class="em-success-mod">{{successModLabel}}</span>{{/if}}
     </div>
     {{{tooltip}}}
-    <h4 class="dice-total">{{resultLabel}}</h4>
+    {{! 成功数は結果名の横に常に出す。対抗判定は2枚のカードの成功数を見比べて決める }}
+    <h4 class="dice-total">
+      {{resultLabel}}
+      <span class="em-success-count">{{successCountLabel}}</span>
+    </h4>
     {{#if requirementLabel}}
       <div class="em-requirement">{{requirementLabel}}</div>
     {{/if}}

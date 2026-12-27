@@ -285,6 +285,28 @@ export async function run({ page, check }) {
     ),
   );
 
+  // 結果名は4〜9を「ミラクル成功」にまとめるので、対抗判定は成功数の表示が頼り
+  await check("成功数が判定カードに出る", () =>
+    assertInPage(
+      page,
+      async (tag) => {
+        const a = game.actors.getName(`${tag}_char`);
+        const m = await a.rollSkill({ kind: "skill", key: "search" });
+        const shown = await window.__waitFor(
+          () => document.querySelector(`[data-message-id="${m.id}"] .em-success-count`),
+          { soft: true, label: "成功数の描画" },
+        );
+        const count = m.rolls[0].successCount;
+        const text = shown?.textContent.trim() ?? "";
+        return {
+          ok: count > 0 && text.includes(String(count)),
+          detail: `成功数${count} 表示「${text}」`,
+        };
+      },
+      TAG,
+    ),
+  );
+
   await check("判定がチャット欄のモード選択に従う", () =>
     assertInPage(
       page,

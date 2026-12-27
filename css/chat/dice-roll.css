@@ -19,6 +19,15 @@
     font-size: var(--font-size-12);
   }
 
+  /* 結果名に添える成功数。主役は結果名なので、見出しの大きさと太さは継がせない。
+     数字は等幅にして、2枚のカードを並べたときに桁の位置が揃うようにする */
+  .dice-roll .dice-total .em-success-count {
+    margin-left: var(--spacer-4);
+    font-size: var(--font-size-14);
+    font-weight: normal;
+    font-variant-numeric: tabular-nums;
+  }
+
   /* DLが要求した成功数への到達。結果の下に1行添える。
      達成と未達を色では分けない。文言（達成 / 未達）が意味を持っているので、
      色を足すと意味が二重になり、色でしか読めない情報も作ってしまう */

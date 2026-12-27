@@ -153,15 +153,21 @@ export const installShotHelpers = (page) =>
        * 幅は指定しない。
        */
       async cardRect(messageId) {
+        // 寸法が付くまで待つ。DOMに居ても描かれていないことがある — Dice So Nice が
+        // 有効なワールドでは、ダイスの演出が終わるまでロールのカードが隠される
         const el = await window.__waitFor(
-          () => document.querySelector(`#chat .chat-message[data-message-id="${messageId}"]`),
+          () => {
+            const card = document.querySelector(
+              `#chat .chat-message[data-message-id="${messageId}"]`,
+            );
+            return card && card.offsetHeight > 0 ? card : null;
+          },
           { label: `カードの描画 ${messageId}` },
         );
         el.scrollIntoView({ block: "center" });
         await new Promise((r) => requestAnimationFrame(() => r()));
 
         const rect = rectOf(el);
-        if (rect.width < 1 || rect.height < 1) throw new Error(`カードの矩形が空: ${messageId}`);
 
         // 表示領域の外は撮っても白紙になる。**切れたまま出さずに落とす** —
         // 途中で切れたカードは、一見それらしく写るぶん見落としやすい
