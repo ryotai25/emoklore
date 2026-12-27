@@ -1,6 +1,6 @@
-// `npm run shots:live` の入口。フラグを環境変数に直して、採取（shots/）を走らせる。
+// `npm run shots:e2e` の入口。フラグを環境変数に直して、採取（shots/）を走らせる。
 //
-//   npm run shots:live -- --out before
+//   npm run shots:e2e -- --out before
 //
 // フラグ:
 //   --out <名前>    出力先を shots/<名前>/ にする（既定 current）。前後比較に使う
@@ -17,15 +17,19 @@ const { values } = parseArgs({
   },
 });
 
-const { status } = spawnSync("npx", ["foundry-live-test", "test", "--config", "shots.config.ts"], {
-  cwd: import.meta.dirname,
-  stdio: "inherit",
-  shell: process.platform === "win32",
-  env: {
-    ...process.env,
-    SHOTS_OUT: values.out,
-    SHOTS_PROBE: values.probe ? "1" : "",
-    SHOTS_MATRIX: values.matrix,
+const { status } = spawnSync(
+  "npx",
+  ["--no-install", "foundryvtt-e2e", "test", "--config", "shots.config.ts"],
+  {
+    cwd: import.meta.dirname,
+    stdio: "inherit",
+    shell: process.platform === "win32",
+    env: {
+      ...process.env,
+      SHOTS_OUT: values.out,
+      SHOTS_PROBE: values.probe ? "1" : "",
+      SHOTS_MATRIX: values.matrix,
+    },
   },
-});
+);
 process.exitCode = status ?? 1;

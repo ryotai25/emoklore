@@ -304,7 +304,7 @@ BEMを土台に、層をまたぐ共有だけ合成を許す形になる。[CUBE
 書いておかないと、次に読む人が「規則を消し忘れたのか、まだ書いていないのか」を判断できない。
 
 ::: warning フックは `module/` だけではない
-**`tests/live/checks/` のセレクタもフック。** `.em-skill-row--custom` と `.em-emotion-picker__column` はCSSの規則を持たないが、実機検証が「カスタム技能の行だけを数える」「属性の列数を数える」ために引いている。`module/` と `templates/` だけを見て「使われていない」と判断すると、静的チェックは全部通ったうえで `verify:live` だけが落ちる。
+**`tests/e2e/checks/` のセレクタもフック。** `.em-skill-row--custom` と `.em-emotion-picker__column` はCSSの規則を持たないが、実機検証が「カスタム技能の行だけを数える」「属性の列数を数える」ために引いている。`module/` と `templates/` だけを見て「使われていない」と判断すると、静的チェックは全部通ったうえで `test:e2e` だけが落ちる。
 
 クラスを消す前に **`grep -rn "<クラス名>" module/ templates/ tests/`** を通すこと。
 :::

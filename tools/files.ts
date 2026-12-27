@@ -4,7 +4,7 @@ import path from "node:path";
 
 /**
  * `dir` の下から拡張子の合うファイルを集める。`node_modules` は見ない
- * （`tests/live` は自分の依存を持つ）。
+ * （`tests/e2e` は自分の依存を持つ）。
  *
  * 区切りはどのOSでも `/`。拾ったパスはテンプレートの参照や allowlist と文字列で
  * 突き合わせるので、OSの区切りのまま返すと Windows でだけ全部外れる。
