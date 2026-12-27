@@ -157,7 +157,7 @@ export class EmotionPicker extends HandlebarsApplicationMixin(
   async wait(): Promise<PickerResult | null> {
     return new Promise((resolve) => {
       this.#resolve = resolve;
-      this.render(true);
+      void this.render(true);
     });
   }
 

@@ -233,7 +233,7 @@ test("ハウリング反応", async ({ page, check }) => {
         let threw = false;
         try {
           await item.update({ "system.recovery.skills": ["skill:__nope"] });
-        } catch (_error) {
+        } catch {
           threw = true;
         }
 

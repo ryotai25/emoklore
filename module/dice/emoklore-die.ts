@@ -63,7 +63,7 @@ export class EmokloreDie extends foundry.dice.terms.Die {
     const data = super.getTooltipData();
     const target = this.#target;
 
-    return target === null ? data : { ...data, formula: `${this.number}DM≦${target}` };
+    return target === null ? data : { ...data, formula: `${String(this.number)}DM≦${target}` };
   }
 
   /**

@@ -37,7 +37,7 @@ const misordered =
 // プレースホルダが片方だけに書かれていると、展開されずに `{name}` と画面に出るか、
 // 渡した値がどこにも出ない。翻訳のときに落としやすいので機械で見る
 const placeholders = (value: string | undefined) =>
-  [...String(value).matchAll(/\{([^}]+)\}/g)].map((match) => match[1]).sort();
+  [...String(value).matchAll(/\{([^}]+)\}/g)].map((match) => match[1] ?? "").toSorted();
 const mismatched =
   missing.length + extra.length === 0
     ? jaEntries.filter(([key, value]) => {
@@ -74,7 +74,7 @@ for (const [lang, raw] of [
 // en.json にかな・漢字が残っていたら訳し忘れ。記号（〈〉 や ＊ ★ ∞）は
 // 訳語の一部として正当なので、文字種はかなと漢字だけを見る
 const JAPANESE = /[々ぁ-ゖァ-ヺ一-鿿]/;
-const untranslated = enEntries.filter(([, value]) => JAPANESE.test(String(value)));
+const untranslated = enEntries.filter(([, value]) => JAPANESE.test(value));
 
 /**
  * 使ってはいけない表記。
@@ -94,7 +94,7 @@ for (const [lang, entries] of [
 ] as const) {
   for (const [key, value] of entries) {
     for (const { pattern, label } of BANNED) {
-      if (pattern.test(String(value))) banned.push({ lang, key, label, value });
+      if (pattern.test(value)) banned.push({ lang, key, label, value });
     }
   }
 }
@@ -111,19 +111,18 @@ for (const [lang, entries] of [
  */
 const baseSkillLabels = jaEntries
   .filter(([key]) => key.startsWith("EMOKLORE.Config.baseSkills."))
-  .map(([, value]) => String(value));
+  .map(([, value]) => value);
 const unmarked: { key: string; label: string; value: string }[] = [];
 for (const [key, value] of jaEntries) {
   for (const label of baseSkillLabels) {
-    if (String(value).includes(`〈${label}〉`)) unmarked.push({ key, label, value });
+    if (value.includes(`〈${label}〉`)) unmarked.push({ key, label, value });
   }
 }
 
 // 複数の文を並べた値が、末尾だけ句点を落としているもの。日本語UIは文末に「。」を付ける
 // （本体の日本語化と揃える）。1文の値は下の通知の検査で見るので、ここは複文だけを見る
 const unterminated = jaEntries.filter(([, value]) => {
-  const text = String(value);
-  return text.slice(0, -1).includes("。") && !/[。！？]$/.test(text);
+  return value.slice(0, -1).includes("。") && !/[。！？]$/.test(value);
 });
 
 /**
@@ -148,7 +147,7 @@ for (const file of listFiles("module", [".ts"])) {
 
 const unterminatedNotice = [...notificationKeys]
   .filter((key) => ja.has(key) && !/[。！？]$/.test(String(ja.get(key))))
-  .sort();
+  .toSorted();
 
 if (dotted.length > 0) {
   console.error(`ドットを含むキー（木として辿れない）: ${dotted.length}件`);

@@ -124,7 +124,7 @@ function readInput(form: HTMLFormElement): DamageReductionInput {
   // 全チェックのままなら送らず、既定の「装備合計を自動で」に任せる
   // （ActiveEffect で system.armor を修正している場合と食い違わせないため）
   const pieces = [...form.querySelectorAll<HTMLInputElement>('input[name="armorPiece"]')];
-  if (pieces.length > 0 && pieces.some((box) => !box.checked)) {
+  if (pieces.some((box) => !box.checked)) {
     input.armor = pieces.reduce((sum, box) => (box.checked ? sum + Number(box.value) : sum), 0);
   }
 

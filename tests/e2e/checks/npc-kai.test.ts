@@ -53,7 +53,7 @@ test("NPC・怪異", async ({ page, check }) => {
         kai.system.initiative === 6 &&
         kai.system.emotions.has("selfAssertion");
       return {
-        ok: !!(npcOk && kaiOk),
+        ok: npcOk && kaiOk,
         detail: `npc=${npc?.type}(技能あり,邪気なし) kai=${kai?.type} 攻撃${kai?.system.attacks.length} 装甲${kai?.system.resources.armor} 初速${kai?.system.initiative}`,
       };
     }),
@@ -322,7 +322,7 @@ test("NPC・怪異", async ({ page, check }) => {
       async (tag) => {
         const kai = window.__actor(`${tag}_kai`, "kai");
         const target = window.__actor(`${tag}_target`, "character");
-        const scene = game.scenes.active!;
+        const scene = game.scenes.active;
         const [created] = await scene.createEmbeddedDocuments("Token", [
           { name: kai.name, actorId: kai.id, x: 300, y: 300 },
         ]);
@@ -808,7 +808,7 @@ test("NPC・怪異", async ({ page, check }) => {
           await window.__openSheet(sheet);
           // 編集モードは全項目が出て確実にはみ出す。枠を小さくして溢れさせる
           await window.__setMode(sheet, "edit");
-          await sheet.setPosition({ height: 220 });
+          sheet.setPosition({ height: 220 });
           const part = sheet.element.querySelector("section.tab.active")!;
           await window.__waitFor(() => part.scrollHeight > part.clientHeight + 4, {
             soft: true,

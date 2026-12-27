@@ -271,7 +271,7 @@ test("カスタム技能", async ({ page, check }) => {
             changes: [
               {
                 key: `system.customSkills.${item.id}.mod.target`,
-                mode: CONST.ACTIVE_EFFECT_MODES.ADD,
+                type: "add",
                 value: "3",
               },
             ],

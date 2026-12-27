@@ -379,7 +379,7 @@ export function validateCharSheetJSON(
   let json: unknown;
   try {
     json = JSON.parse(jsonString);
-  } catch (_error) {
+  } catch {
     return { valid: false, error: "EMOKLORE.Import.ErrorInvalidJSON" };
   }
 

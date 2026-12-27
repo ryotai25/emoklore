@@ -121,7 +121,7 @@ for (const file of templates) {
     if (/[A-Za-z_]\w*\s*=/.test(args)) withHashArgs.add(path.slice(SYSTEM_PREFIX.length));
   }
 }
-for (const partial of [...withHashArgs].sort()) {
+for (const partial of [...withHashArgs].toSorted()) {
   if (!existsSync(partial)) continue;
   // 先頭のコメントブロックだけを見る。本文中の @param は目次にならない
   const head = /^\s*\{\{!--([\s\S]*?)--\}\}|^\s*\{\{!([\s\S]*?)\}\}/.exec(

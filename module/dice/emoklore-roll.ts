@@ -121,7 +121,7 @@ export class EmokloreRoll extends foundry.dice.Roll {
     const [diceTerm] = parts;
 
     if (diceTerm && this.successMod !== 0) {
-      diceTerm.total = `${diceTerm.total}${formatSigned(this.successMod)}`;
+      diceTerm.total = `${String(diceTerm.total)}${formatSigned(this.successMod)}`;
     }
 
     return foundry.applications.handlebars.renderTemplate(

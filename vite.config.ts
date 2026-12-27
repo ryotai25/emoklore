@@ -31,7 +31,7 @@ export default defineConfig({
     // Vite 8 のバンドラは rolldown で、変換は esbuild ではなく oxc が行う。
     // 旧 `esbuild: { keepNames: true }` は黙って無視され、クラス名が1文字に潰れる。
     // 本体はシート登録やデータモデルの識別にクラス名を使うので、出力側で保つ
-    rollupOptions: {
+    rolldownOptions: {
       output: { keepNames: true },
     },
     lib: {

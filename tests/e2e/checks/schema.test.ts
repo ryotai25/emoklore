@@ -18,8 +18,8 @@ test("スキーマ", async ({ page, check }) => {
       const s = window.__fx.char().system;
       const diffs: string[] = [];
       const compare = (label: string, config: object, saved: object) => {
-        const a = Object.keys(config).sort();
-        const b = Object.keys(saved).sort();
+        const a = Object.keys(config).toSorted();
+        const b = Object.keys(saved).toSorted();
         if (a.join() !== b.join()) {
           const missing = a.filter((k) => !b.includes(k));
           const extra = b.filter((k) => !a.includes(k));

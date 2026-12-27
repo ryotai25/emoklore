@@ -106,9 +106,9 @@ export async function createCardMessage<S>(
  *
  * 作成時と違って更新では `sound` が鳴らないので、ダイス音はここで明示的に鳴らす。
  */
-export async function updateCardMessage<S>(
+export async function updateCardMessage(
   message: CardMessage,
-  { content, rolls, system }: { content: string; rolls: foundry.dice.Roll[]; system: S },
+  { content, rolls, system }: { content: string; rolls: foundry.dice.Roll[]; system: object },
 ): Promise<void> {
   await message.update({ content, rolls, system });
 

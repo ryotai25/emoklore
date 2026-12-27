@@ -259,7 +259,10 @@ test("判定", async ({ page, check }) => {
         const gmIds = window.__gmIds();
         const whispered = gmIds.length > 0 && gmIds.every((id) => posted.whisper.includes(id));
         if (!whispered) {
-          return { ok: false, detail: `DLへの限定になっていない: whisper=${posted.whisper}` };
+          return {
+            ok: false,
+            detail: `DLへの限定になっていない: whisper=${posted.whisper.join()}`,
+          };
         }
         return { ok: true, detail: `whisper=${posted.whisper.length}人（DLのみ）` };
       } finally {

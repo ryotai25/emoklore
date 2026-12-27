@@ -263,7 +263,7 @@ test("キャラクターシート", async ({ page, check }) => {
       const ok = labels.length === 2 && !labels.some((label) => label.includes("EMOKLORE."));
       // 開いている右クリックメニュー。本体の ui の型には出てこない
       const { context } = ui as { context?: foundry.applications.ux.ContextMenu };
-      context?.close({ animate: false });
+      void context?.close({ animate: false });
       sheet.changeTab("skills", "primary");
 
       return { ok, detail: `閲覧モードの項目: ${labels.join(" / ") || "なし"}` };

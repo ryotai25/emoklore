@@ -131,7 +131,7 @@ test("イニシアチブ", async ({ page, check }) => {
         } catch (err) {
           return {
             ok: false,
-            detail: `トラッカーの再描画が落ちた: ${err instanceof Error ? err.message : err}`,
+            detail: `トラッカーの再描画が落ちた: ${err instanceof Error ? err.message : String(err)}`,
           };
         }
 

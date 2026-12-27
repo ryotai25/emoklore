@@ -141,7 +141,7 @@ export abstract class AttackCardModel extends ChatCardModel {
       const row = button.parentElement;
       button.remove();
       // 空になったボタンの行は間隔だけが残るので畳む
-      if (row && row.childElementCount === 0) row.remove();
+      if (row?.childElementCount === 0) row.remove();
     }
   }
 }

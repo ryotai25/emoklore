@@ -71,7 +71,7 @@ export class CharSheetImportDialog extends HandlebarsApplicationMixin(
     // 取り込む
     try {
       await this.actor.importFromCharSheet(validation.data);
-      this.close();
+      void this.close();
     } catch (error) {
       console.error("emoklore | キャラクターの取り込みに失敗しました", error);
       ui.notifications?.error("EMOKLORE.Import.ErrorImportFailed", { localize: true });
@@ -88,7 +88,7 @@ export class CharSheetImportDialog extends HandlebarsApplicationMixin(
    */
   static async show(actor: EmokloreActor): Promise<CharSheetImportDialog> {
     const dialog = new CharSheetImportDialog(actor);
-    dialog.render(true);
+    void dialog.render(true);
     return dialog;
   }
 }

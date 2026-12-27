@@ -272,5 +272,5 @@ Hooks.once("ready", () => {
     return;
   }
 
-  actor.sheet?.render(true);
+  void actor.sheet?.render(true);
 });
