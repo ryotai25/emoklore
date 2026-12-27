@@ -125,7 +125,7 @@ CSSの命名規約が [UI設計の規約](/ui-design) にあるのと同じく�
 
 ## 名前の綴り
 
-**機械で守れるものはBiomeに書いてある**（`useNamingConvention` / `useFilenamingConvention`）。ここには、そのうえで人が判断する必要がある分だけ書く。
+**機械で守れるものはlintに書いてある**（Biomeの `useNamingConvention` とOxlintの `unicorn/filename-case`）。ここには、そのうえで人が判断する必要がある分だけ書く。
 
 - **頭字語は大文字のまま綴る**。`noteHTML` `CharSheetJSON` `formatDMPart` のように `Html` `Json` へ倒さない。本体APIが `enrichHTML` / `toJSON` / `HTMLField` と綴るので、そちらと地続きにしておくほうが読み替えが要らない。Biome側は `strictCase: false` で合わせてある
 - **ただし `id` は例外で、`Id` と綴る**（`partId` `actorId` `itemId` `effectId`）。`partId` は本体ApplicationV2の綴りで、本体もこちら側。**頭字語だから大文字、と機械的に広げないこと**
@@ -214,10 +214,10 @@ CSSの命名規約が [UI設計の規約](/ui-design) にあるのと同じく�
 
 有効にしているフラグの一覧は `tsconfig.json` にある（数を本文に書くと古くなるため、ここには写さない）。書き方に効くものだけ挙げる。
 
-- **`any` は lint で禁止**（`noExplicitAny`）。本体の型が足りないときは `any` で潰さず交差型で補う。抑制してよいのは交差型でも表現できないとき（mixin のコンストラクタ制約がそれ）だけで、必ず理由コメントを付ける
+- **`any` は lint で禁止**（`no-explicit-any`）。本体の型が足りないときは `any` で潰さず交差型で補う。抑制してよいのは交差型でも表現できないとき（mixin のコンストラクタ制約がそれ）だけで、必ず理由コメントを付ける
 - **`exactOptionalPropertyTypes` が有効**。任意プロパティに明示的な `undefined` を入れうる場合は `foo?: T | undefined` と書く
 - **`verbatimModuleSyntax` が有効**。型だけのimportは `import type` と書く
-- **Biomeの `noFloatingPromises` が有効**。待たないと決めたPromiseは `void` を前置して、await漏れと区別する
+- **Oxlintの `no-floating-promises` が有効**。待たないと決めたPromiseは `void` を前置して、await漏れと区別する
 
 以下は**入れなかったものと、その理由**。同じ検討を繰り返さないために残す。フラグを増やすときは、**推測ではなくフラグごとにエラー数を実測してから決めること**。
 
@@ -227,21 +227,19 @@ CSSの命名規約が [UI設計の規約](/ui-design) にあるのと同じく�
 | `lib: ES2025` / `ESNext` | 4件 | `DataModel` を挟む比較・キャストが comparability を失う（`data/messages/attack-card.ts` の `this.parent as CardMessage`、`applications/actor-sheet.ts` の `effect.parent === this.actor`）。ES2024までは0件なので、そちらに固定している。二重キャストは禁止しているので、直すなら型述語か構造の側 |
 | `types: ["node"]` の分離 | — | ブラウザ向けコードにNodeのグローバルが載るが、ルートの `vite.config.ts` が同じ `include` にあるため tsconfig を分ける必要がある。module/ にNodeグローバルの参照は実測0件 |
 | `skipLibCheck: false` | 0件 | 今は依存のd.tsも全部通るが、依存更新でd.tsのバグを踏むと無関係なPRが止まる。auditを `high` で留めるのと同じ判断で `true` のまま |
-| Biome `preset: all` | 700件超 | `useNamingConvention` 116 / `noMagicNumbers` 51 / `noConsole` 36 / `noTernary` 26 と、大半がノイズ |
-| Biome `noUnnecessaryConditions` | 7件 | 6件は誤検出。`a?.b ?? c` の短絡で生じる `undefined` を「非nullish保証」と判定し、`RegExp.exec` のnullやprivateフィールドへの代入も追えない。残る1件（`active-effect-config.ts` のキャストが `undefined` を落とす）はキャストの側を直す話 |
-| Biome `useAwait` | 16件 | 本体API契約上 `async` が必須のハンドラを咎める |
-| Biome `useImportExtensions` | 470件 | bundlerの解決方式と噛み合わない |
-| Biome `noMisleadingReturnType` | 3件 | 全部が本体API契約の戻り値型（`_preUpdate` など、実装より広いunionを本体が要求するもの）。`useAwait` と同型のノイズ |
-| Biome `useNullishCoalescing` | 3件 | 3件とも `name` や `img` の空文字を既定値へ倒す意図的な論理和で、`??` に直すと挙動が変わる |
-| Biome `useExhaustiveSwitchCases` | 0件 | `useDefaultSwitchClause` が全switchにdefaultを求めるため実質発火しない。設定だけ増える |
-| Biome `noLateEventControl` | 1件 | 誤検出。`return` で抜ける分岐の中の `await` まで「`preventDefault()` より前に待っている」と数える（`applications/actor-sheet.ts`） |
-| Biome `noMisusedSpread` | 1件 | `getRollData` が `{ ...this.system }` でデータだけを写す箇所。本体の流儀どおりで、メソッドが落ちるのは意図どおり |
-| Biome `useAtomicUpdates` | 7件 | 全部が `_preparePartContext` で自分に渡された `context` へ書き足す箇所。並行して書き換える相手がいない |
-| Biome `noMixedReturns` | 6件 | 中止を素の `return` で表す書き方を咎める。`noImplicitReturns` が書き忘れのほうは拾っている |
-| Biome `noUnsafeMemberAccess` | 2件 | 全部が `JSON.parse` の戻り値を読む箇所（`utils/charsheet-importer.ts` と `tools/build-packs.ts`） |
-| Biome `noAccidentalBitwiseOperators` / `noUninvokedArrayCallback` / `noDuplicateMapKeys` / `noUselessTypeAssertion` | 0件 | 2.6.11 では、わざと違反させたコードにも発火しなかった。0件が保証にならない |
+| `no-unnecessary-condition` | 105件 | 大半が `ui.notifications?.` や `game.users?.`。本体のJSDocの型は、まだ無い時期の null を落としているので、型を信じて `?.` を外すと実行時に落ちうる |
+| `no-unsafe-assignment` / `-member-access` / `-argument` / `-call` | 74件 | `JSON.parse` と、本体の `getProperty`・`toObject` のように `any` を返すAPIを受ける箇所。受けた側で型を付けている。関数の外へ漏れるほうは `no-unsafe-return` で見る |
+| `no-non-null-assertion` | 228件 | 大半が実機検証のフィクスチャの取り出し。無ければその場で落ちるので、確かめても情報が増えない |
+| `explicit-function-return-type` | 263件 | 推論で足りる。型を書き写しても検査は増えない |
+| `unbound-method` | 28件 | 1件を除いて `DEFAULT_OPTIONS` の `actions` や `handler` に静的メソッドを渡す箇所。`this` は本体が束縛する |
+| `require-await` | 5件 | 本体API契約上 `async` が必須のハンドラを咎める |
+| `prefer-nullish-coalescing` | 7件 | `name` や `img` の空文字を既定値へ倒す意図的な論理和があり、`??` に直すと挙動が変わる |
+| `switch-exhaustiveness-check` | 3件 | `default-case` が全switchにdefaultを求めるので重なる |
+| `no-unnecessary-boolean-literal-compare` | 11件 | `Hooks.call(...) === false` は、中止を表す本体の書き方 |
+| `no-misused-spread` | 3件 | `getRollData` が `{ ...this.system }` でデータだけを写す箇所。本体の流儀どおりで、メソッドが落ちるのは意図どおり |
+| `consistent-return` | 7件 | 中止を素の `return` で表す書き方を咎める。`noImplicitReturns` が書き忘れのほうは拾っている |
 
-Biomeの型推論は部分的で（`?.` の短絡や `RegExp.exec` のnullを追えない）、型に関する検査の正は `tsc` 側にある。有効にしている型情報系ルール（`noFloatingPromises` など）は、`tsc` に無い検査を足すものと捉える。`tools/` と `tests/e2e/` もTSで、本体と同じ `tsc` の設定で見ている（`tests/e2e/` は依存が別なので、`npm --prefix tests/e2e run check` で見る）。組み込みルールに無いものは**GritQLプラグインで書けることがある**（二重キャストの禁止がそれ）。「Biomeでは無理」と決める前にプラグインを検討すること。
+型を使うルールは、`tsc` に無い検査を足すものと捉える。本体のソースが無いと走らせられないので、CIでは型を使わないルールだけを全部のPRで見て、残りは型チェックのジョブで見る。`tools/` と `tests/e2e/` もTSで、本体と同じ `tsc` の設定で見ている（`tests/e2e/` は依存が別なので、`npm --prefix tests/e2e run check` で見る）。組み込みルールに無いものは**BiomeのGritQLプラグインで書けることがある**（二重キャストの禁止がそれ）。「lintでは無理」と決める前に検討すること。
 
 ## コメント
 
@@ -251,7 +249,7 @@ Biomeの型推論は部分的で（`?.` の短絡や `RegExp.exec` のnullを追
 
 - **本体の仕様への依存**。「本体のシートは `phase` を hidden でしか持たない」のように、このコードの形を外から強制している事実。読んだ人が本体を読み直さずに済む
 - **一見不要・一見誤りに見えるコードの理由**。消したくなった人を止める1文
-- **型の主張の根拠**。キャストの理由、`declare` の保証根拠、`biome-ignore` の理由。それぞれの定めは上の各節にあるとおり
+- **型の主張の根拠**。キャストの理由、`declare` の保証根拠、lintの抑制の理由。それぞれの定めは上の各節にあるとおり
 - 回帰テストには**防いでいる事故を現在形で**書く。「何が起きたか」ではなく「何が起こりうるか」
 
 書かないもの:

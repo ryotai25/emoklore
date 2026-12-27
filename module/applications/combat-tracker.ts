@@ -16,6 +16,7 @@ const BAR_TEMPLATE = systemPath("templates/combat/initiative-bar.hbs");
  * `ApplicationRenderOptions` の型定義には無いので受け取る側で足す
  * （`client/applications/_types.mjs:73-88`）。
  */
+// oxlint-disable-next-line typescript/no-redundant-type-constituents -- 本体の型が解けず any になる。使う形を書き残しておく
 type RenderOptions = Parameters<InstanceType<typeof CombatTracker>["_onRender"]>[1] & {
   renderData?: unknown;
 };

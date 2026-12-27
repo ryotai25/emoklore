@@ -19,39 +19,12 @@
   "linter": {
     "enabled": true,
     "rules": {
-      "preset": "recommended",
-      "suspicious": {
-        "noExplicitAny": "error",
-        "noDuplicateSelectors": "error",
-        "noImportCycles": "error",
-        "noLoopFunc": "error",
-        "noShadow": "error"
-      },
+      "preset": "none",
       "nursery": {
-        "noArrayDelete": "error",
         "noAsyncPromiseFinally": "error",
-        "noAwaitInPromiseMethods": "error",
-        "noBaseToString": "error",
-        "noConstantComparisons": "error",
-        "noFloatingPromises": "error",
-        "noImpliedEval": "error",
-        "noInvalidRemoveEventListener": "error",
-        "noLateCurrentTargetAccess": "error",
-        "noMissingThrow": "error",
-        "noMisusedPromises": "error",
-        "noObjectLiteralComparison": "error",
-        "noUnsafePlusOperands": "error",
-        "noUnsafeReturn": "error",
-        "useAwaitThenable": "error"
-      },
-      "complexity": {
-        "noThisInStatic": "off"
+        "noLateCurrentTargetAccess": "error"
       },
       "style": {
-        "noNonNullAssertion": "off",
-        "useDefaultSwitchClause": "error",
-        "useNumberNamespace": "error",
-        "useFilenamingConvention": "error",
         "useNamingConvention": {
           "level": "error",
           "options": {
@@ -59,7 +32,9 @@
             "requireAscii": false,
             "conventions": [
               {
-                "selector": { "kind": "objectLiteralProperty" },
+                "selector": {
+                  "kind": "objectLiteralProperty"
+                },
                 "formats": ["camelCase", "CONSTANT_CASE"]
               }
             ]
@@ -87,12 +62,12 @@
       }
     },
     {
-      "includes": ["**/*.d.ts"],
+      "includes": ["**/*.css", "**/*.json"],
       "linter": {
         "rules": {
-          "correctness": {
-            "noUnusedImports": "off",
-            "noUnusedVariables": "off"
+          "preset": "recommended",
+          "suspicious": {
+            "noDuplicateSelectors": "error"
           }
         }
       }

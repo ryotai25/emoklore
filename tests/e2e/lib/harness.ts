@@ -285,6 +285,7 @@ export const installPageHelpers = (page: Page) =>
     window.__notes = [];
     const notify = ui.notifications.notify.bind(ui.notifications);
     ui.notifications.notify = (message, type = "info", options = {}) => {
+      // oxlint-disable-next-line typescript/no-base-to-string -- 本体と同じ扱い
       const text = options?.localize ? game.i18n.localize(String(message)) : String(message);
       window.__notes.push({ type, message: text, expected: false });
       return notify(message, type, options);
@@ -352,6 +353,7 @@ export const installPageHelpers = (page: Page) =>
     window.__roll = (message) => {
       const roll = message?.rolls[0];
       if (roll?.constructor.name !== "EmokloreRoll") throw new Error("判定のロールが無い");
+      // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment -- 実体は上で名前から確かめた
       return roll as EmokloreRoll;
     };
 
@@ -506,7 +508,7 @@ export const installPageHelpers = (page: Page) =>
     window.__actAs = async (actor) => {
       const previous = window.__user().character;
       await window.__user().update({ character: actor?.id ?? null });
-      for (const token of [...window.__controlled()]) token.release();
+      for (const token of window.__controlled().slice()) token.release();
       await window.__waitFor(() => window.__controlled().length === 0, {
         label: "トークンの選択解除",
       });
@@ -572,7 +574,7 @@ export const installPageHelpers = (page: Page) =>
     window.__findUnresolvedKeys = (root) => {
       const found = new Set<string>();
       const scan = (text: string | null) => {
-        for (const m of String(text ?? "").matchAll(/EMOKLORE\.[A-Za-z0-9._]+/g)) found.add(m[0]);
+        for (const m of (text ?? "").matchAll(/EMOKLORE\.[A-Za-z0-9._]+/g)) found.add(m[0]);
       };
       for (const node of root.querySelectorAll("*")) {
         for (const child of node.childNodes) {

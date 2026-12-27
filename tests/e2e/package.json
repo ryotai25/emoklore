@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "cd ../.. && node tools/typecheck.ts tests/e2e && biome check tests/e2e",
+    "check": "cd ../.. && node tools/typecheck.ts tests/e2e && biome check tests/e2e && cd tests/e2e && oxlint --deny-warnings --type-aware",
     "test": "foundryvtt-e2e test"
   },
   "devDependencies": {

@@ -15,7 +15,7 @@ const { HandlebarsApplicationMixin } = foundry.applications.api;
  * コンストラクタ引数はサブクラスごとに異なるため、mixinの制約としては any[] にするしかない
  * （unknown[] だと引数を持つクラスを受け付けられない）。
  */
-// biome-ignore lint/suspicious/noExplicitAny: mixinのコンストラクタ制約には any[] が必要
+// oxlint-disable-next-line typescript/no-explicit-any -- mixinのコンストラクタ制約には any[] が必要
 type ApplicationV2Constructor = new (...args: any[]) => foundry.applications.api.ApplicationV2;
 
 // base を any にすると extends any になり、このファイル全体の型チェックが効かなくなる
@@ -123,7 +123,7 @@ export default (base: ApplicationV2Constructor) => {
       this._mode = this.isPlayMode
         ? EmokloreDocumentSheet.MODES.EDIT
         : EmokloreDocumentSheet.MODES.PLAY;
-      this.render();
+      void this.render();
     }
   };
 };

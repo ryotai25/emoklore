@@ -20,7 +20,13 @@ const CODE_TREES: [dir: string, exts: string[]][] = [
   [".github", [".yml", ".yaml"]],
   ["docs/.vitepress", [".ts", ".mts", ".mjs"]],
 ];
-const CODE_FILES = ["lefthook.yml", "biome.json", "vite.config.ts", "vitest.config.ts"];
+const CODE_FILES = [
+  "lefthook.yml",
+  "biome.json",
+  ".oxlintrc.json",
+  "vite.config.ts",
+  "vitest.config.ts",
+];
 
 // docsの本文。閉じた番号に例外は無い
 const DOCS_FILES = [
@@ -31,7 +37,7 @@ const DOCS_FILES = [
   "CLAUDE.md",
 ];
 
-const codeFiles = [...CODE_FILES.filter((file) => existsSync(file))];
+const codeFiles = CODE_FILES.filter((file) => existsSync(file));
 for (const [dir, exts] of CODE_TREES) {
   if (existsSync(dir)) codeFiles.push(...listFiles(dir, exts));
 }

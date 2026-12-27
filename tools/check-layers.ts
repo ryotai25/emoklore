@@ -2,7 +2,7 @@
 // importがその方向に従っているかチェックする。従っていなければ exit 1
 //
 // 表をここへ書き写さないのは、規約とチェッカーの二重管理を作らないため。
-// 表の行を書き換えれば検査もそのまま追従する。循環はBiomeの noImportCycles が
+// 表の行を書き換えれば検査もそのまま追従する。循環はOxlintの import/no-cycle が
 // 守っているので、ここでは方向だけを見る
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";

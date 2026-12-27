@@ -1,0 +1,52 @@
+{
+  // 型の検査を使うルールは --type-aware を付けたときだけ走る（本体のソースが要る）
+  "plugins": ["typescript", "import", "unicorn", "node", "promise"],
+  "categories": { "correctness": "error", "suspicious": "error" },
+  // tests/e2e は依存が別なので、そちらの設定で見る
+  "ignorePatterns": ["/dist", "/foundry", "/docs/.vitepress", "/tests/e2e"],
+  "rules": {
+    // 見送ったルールと理由は docs/code-design.md「厳格フラグ」の表
+    "no-underscore-dangle": "off",
+    "typescript/consistent-return": "off",
+    "typescript/no-misused-spread": "off",
+    "typescript/no-unnecessary-boolean-literal-compare": "off",
+    "typescript/no-unsafe-type-assertion": "off",
+    "typescript/unbound-method": "off",
+    "unicorn/consistent-function-scoping": "off",
+
+    // 間違いを止める
+    "default-case": "error",
+    "eqeqeq": "error",
+    "import/no-cycle": "error",
+    "no-irregular-whitespace": ["error", { "skipComments": true }],
+    "no-loop-func": "error",
+    "no-var": "error",
+    "prefer-const": "error",
+    "typescript/no-deprecated": "error",
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/only-throw-error": "error",
+    "typescript/prefer-optional-chain": "error",
+    "typescript/restrict-plus-operands": "error",
+    "typescript/return-await": "error",
+
+    // 型に嘘をつかせない
+    "typescript/ban-ts-comment": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-unsafe-return": "error",
+    "typescript/use-unknown-in-catch-callback-variable": "error",
+
+    // 書き方を揃える
+    "import/no-unassigned-import": ["error", { "allow": ["**/*.css"] }],
+    "typescript/consistent-type-imports": ["error", { "disallowTypeAnnotations": false }],
+    "unicorn/filename-case": "error",
+    "unicorn/prefer-number-properties": "error"
+  },
+  "overrides": [
+    {
+      // 本体と同じ名前のグローバルとモジュールを宣言する
+      "files": ["**/*.d.ts"],
+      "rules": { "no-shadow-restricted-names": "off", "unicorn/require-module-specifiers": "off" }
+    }
+  ]
+}

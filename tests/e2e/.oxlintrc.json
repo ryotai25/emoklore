@@ -1,0 +1,7 @@
+{
+  "extends": ["../../.oxlintrc.json"],
+  "rules": {
+    // ページの中の Foundry から引いた値は any になりやすい
+    "typescript/no-unsafe-return": "off"
+  }
+}

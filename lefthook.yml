@@ -1,13 +1,19 @@
 # gitフック定義（スキップしたい場合は `git commit --no-verify` / `git push --no-verify`。非推奨）
-# - pre-commit: stagedファイルにBiome（format+lint）を自動適用し、テンプレートと翻訳を検査する
+# - pre-commit: stagedファイルにBiome（整形とCSSなどのlint）を自動適用し、Oxlintでコードを、専用のチェックでテンプレートと翻訳を検査する
 # - commit-msg: コミットメッセージがdocs/contributing.mdの規約に沿うか検査する
-# - pre-push: 単体テストと型チェックを回す
+# - pre-push: 単体テスト、型チェック、型を使うlintを回す
 pre-commit:
   jobs:
     - name: biome
       glob: "*.{ts,mts,cts,js,mjs,cjs,json,jsonc,css}"
       run: npx biome check --write --no-errors-on-unmatched {staged_files}
       stage_fixed: true
+
+    # 型を使わないルールだけ。型を使うルールは本体のソースが要るので pre-push で見る。
+    # 循環importのように全体を見るルールがあるので、ファイルは渡さない
+    - name: oxlint
+      glob: "*.{ts,mts,cts,js,mjs,cjs}"
+      run: npm run lint:ts
 
     # BiomeはHandlebarsを扱えないので、hbsは専用のチェックに回す。
     # 参照の検査はリポジトリ全体を見る必要があるため {staged_files} は渡さない
@@ -107,10 +113,10 @@ pre-push:
       # symlinkが切れた場合も拾うため（-d はリンク先の実在まで見る）
       run: |
         if [ ! -d foundry/client ]; then
-          echo "foundry/ が無いので型チェックを飛ばす（npm run link:foundry で用意できる）"
+          echo "foundry/ が無いので型チェックと型を使うlintを飛ばす（npm run link:foundry で用意できる）"
           exit 0
         fi
-        npm run typecheck
+        npm run typecheck && npm run lint:ts -- --type-aware
 
 commit-msg:
   jobs:

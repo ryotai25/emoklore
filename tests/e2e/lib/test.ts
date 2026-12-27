@@ -32,7 +32,7 @@ export const test = bareTest.extend<{ check: Check }>({
   },
 
   // 1件落ちても続ける。どこまで壊れたかを1回の実行で見渡すため
-  // biome-ignore lint: Playwright は依存する fixture が無くても分割代入を求める
+  // oxlint-disable-next-line no-empty-pattern -- Playwright は依存する fixture が無くても分割代入を求める
   check: async ({}, use, testInfo) => {
     await use((name, body) =>
       base.step(name, async () => {

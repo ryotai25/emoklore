@@ -271,6 +271,7 @@ export class EmokloreActorSheet extends EmokloreDocumentSheetMixin(
       parentClassHooks: false,
       // `fixed` は本体JSDocのオプション型に無いが、残りはそのまま ContextMenu の
       // コンストラクタへ渡る。タブは overflow: auto なので、注入方式だと切られる
+      // oxlint-disable-next-line unicorn/no-useless-spread -- 直に書くと、余分なプロパティとして型エラーになる
       ...{ fixed: true },
     });
   }
@@ -317,6 +318,7 @@ export class EmokloreActorSheet extends EmokloreDocumentSheetMixin(
       ".draggable :is(input, select, textarea)",
     )) {
       input.draggable = true;
+      // oxlint-disable-next-line unicorn/prefer-add-event-listener -- 描画のたびに通るので、重ねて付かない形にする
       input.ondragstart = (event) => {
         event.preventDefault();
         event.stopPropagation();

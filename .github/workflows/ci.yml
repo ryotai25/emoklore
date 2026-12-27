@@ -41,6 +41,8 @@ jobs:
       # setup-biome でバージョンを書くと、Dependabotが package.json だけを上げた週に
       # 必ず食い違って落ちていた
       - run: npx biome ci .
+      # 型を使わないルールだけ。型を使うルールは本体のソースが要るので typecheck で見る
+      - run: npm run lint:ts
 
   build:
     name: Build & Checks
@@ -140,9 +142,12 @@ jobs:
       - name: Type check
         if: steps.foundry-cache.outputs.cache-hit == 'true' || steps.fetch.outcome == 'success'
         run: npm run typecheck
+      - name: Lint with types
+        if: steps.foundry-cache.outputs.cache-hit == 'true' || steps.fetch.outcome == 'success'
+        run: npm run lint:ts -- --type-aware
       # 飛ばしたことを緑の中に埋もれさせない。「CIが緑なので検証済み」という誤解は
       # docs/testing.md が実機検証をCIに載せない理由に挙げているもので、ここでも同じ
       - name: Note skipped type check
         if: steps.foundry-cache.outputs.cache-hit != 'true' && steps.fetch.outcome != 'success'
         run: |
-          echo "::warning::本体ソースを用意できなかったため型チェックを飛ばした（cacheミス、かつsecretsの無いPR）"
+          echo "::warning::本体ソースを用意できなかったため型チェックと型を使うlintを飛ばした（cacheミス、かつsecretsの無いPR）"
