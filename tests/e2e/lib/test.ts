@@ -1,6 +1,5 @@
 // 検証の入口。DLで入った `page` と、1項目を走らせる `check` を配る。
-import { expect } from "@playwright/test";
-import { test as base } from "foundry-live-test";
+import { test as base, expect } from "@ryotai25/foundryvtt-e2e";
 import { createFixtures } from "./fixtures.ts";
 import { DICE, installPageHelpers, messageOf, pinDice } from "./harness.ts";
 
@@ -22,7 +21,7 @@ export const test = bareTest.extend<{ check: Check }>({
     await createFixtures(page);
     await use(page);
 
-    // エラーは foundry-live-test が見る。警告の通知と、文面が console と一致して
+    // エラーは foundryvtt-e2e が見る。警告の通知と、文面が console と一致して
     // エラーに数えられない通知は、ここで見ないと誰も拾わない
     const unexpected = await page.evaluate(() =>
       window.__notes

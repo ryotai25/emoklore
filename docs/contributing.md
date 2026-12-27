@@ -25,7 +25,7 @@ npm run dev   # 初回build + HMR付きdevサーバ（localhost:30001）
 
 ### 本体をコンテナで動かす
 
-`compose.yaml` は開発用の本体を立てる。実機検証（`verify:live`）はこれを使わない。
+`compose.yaml` は開発用の本体を立てる。実機検証（`test:e2e`）はこれを使わない。
 
 1. **Dockerを入れる。** `docker compose`（または `docker-compose`）が通ればよい。Docker Desktop でも colima でも構わない
 2. **本体のzipを置く。** [foundryvtt.com](https://foundryvtt.com/) の購入者ページから **Node.js** 版をダウンロードし、**展開せずに** `~/.cache/foundry/foundryvtt-14.371.zip` の名前で置く（ビルド番号は `compose.yaml` の `FOUNDRY_VERSION` に合わせる）。イメージは本体を含まず、初回起動時にこのzipをコンテナの中で展開する。Safariはzipを自動で展開して元をゴミ箱へ移すので、その場合はゴミ箱から拾う
@@ -80,10 +80,10 @@ npm run build:packs   # packs/src → dist/packs
 
 ```shell
 npm test              # 単体テスト
-npm run verify:live   # 実機検証（ローカルのみ。CIでは回さない）
+npm run test:e2e      # 実機検証（ローカルのみ。CIでは回さない）
 ```
 
-- `verify:live` だけは別の準備が要る（`dev` と `typecheck` は普段のFoundryで足りる）。手順は[テスト方針](/testing#検証環境のセットアップ)にある
+- `test:e2e` だけは別の準備が要る（`dev` と `typecheck` は普段のFoundryで足りる）。手順は[テスト方針](/testing#検証環境のセットアップ)にある
 
 ## ブランチ運用
 
@@ -124,7 +124,7 @@ feat: add resonance roll dialog
 ## プルリクエスト
 
 - `develop` 宛てに作成する。**タイトル・説明は日本語推奨**（タイトルはコミットメッセージと違いprefix不要。内容が一目で分かる日本語で書く）
-- 画面やドキュメントの挙動に関わる変更は、**手元で `npm run verify:live` を通してから出す**。CIでは回らない（[理由](/testing#ciで回さない理由)）
+- 画面やドキュメントの挙動に関わる変更は、**手元で `npm run test:e2e` を通してから出す**。CIでは回らない（[理由](/testing#ciで回さない理由)）
 - マージは **merge commit**（squashしない）。PR内のコミットがそのまま履歴に残るため、コミット規約に沿っていることを確認する
 - 大きな変更は、着手前にIssueやDiscordで方向性を相談してもらえると安心です
 
@@ -164,7 +164,7 @@ feat: add resonance roll dialog
 **Releaseとタグを作るのは人**で、`.github/workflows/release.yml` はビルドして `system.json` と `dist.zip` を添付するだけ。draw-steel / ryuutama と同じ形にしてある。
 
 1. `system.json` の `version` と `download` を更新する（`download` は `releases/download/<version>/dist.zip`。揃っていなければ `check:manifest-urls` が落ちるので、直し忘れはコミットの時点で分かる）
-2. `npm run verify:live` を通す（[実機検証](/testing#実機検証)。CIでは回らないので、ここは人が確認する）
+2. `npm run test:e2e` を通す（[実機検証](/testing#実機検証)。CIでは回らないので、ここは人が確認する）
 3. `develop` から `main` へPRを出す。ワークフローがビルドと `dist.zip` の作成まで走らせ、成果物を artifact に残すので、**マージ前に中身を確認できる**。`version` が最新Releaseと同じままなら通知が出る（落としはしない。`main` はドキュメントサイトのデプロイ元でもあり、版を上げないマージも通常のため）
 4. マージする
 5. GitHubのReleases画面でReleaseを作る。**タグ名は `system.json` の `version` と同じにする**（`main` を対象に「Create new tag on publish」）。ノートを書いてpublishする

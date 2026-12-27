@@ -6,8 +6,8 @@
 
 | | 単体テスト | 実機検証 |
 |---|---|---|
-| コマンド | `npm test` | `npm run verify:live` |
-| 置き場所 | 対象と同じディレクトリ | `tests/live/` |
+| コマンド | `npm test` | `npm run test:e2e` |
+| 置き場所 | 対象と同じディレクトリ | `tests/e2e/` |
 | 対象 | Foundry非依存の純粋関数 | 起動しないと分からないこと |
 | CI | 回す | **回さない** |
 | pre-push | 回す | 回さない |
@@ -32,12 +32,12 @@ npx vitest      # ウォッチモード
 本体を実際に起動し、ヘッドレスChromeでシステムを動かす。
 
 ```shell
-npm run verify:live
+npm run test:e2e
 ```
 
-[foundry-live-test](https://github.com/ryotai25/foundry-live-test) が、テストファイルごとに新しいワールドで本体を起こし、終われば捨てる。ログイン・ブラウザの操作・画面のエラーの検出もこれが持ち、テストは [Playwright](https://playwright.dev/) の書き方になる。普段遊ぶ環境のデータにもポートにも触れない。
+[foundryvtt-e2e](https://github.com/ryotai25/foundryvtt-e2e) が、テストファイルごとに新しいワールドで本体を起こし、終われば捨てる。ログイン・ブラウザの操作・画面のエラーの検出もこれが持ち、テストは [Playwright](https://playwright.dev/) の書き方になる。普段遊ぶ環境のデータにもポートにも触れない。
 
-`tests/live/` は**独立したパッケージ**にしてある。ルートの `npm install` ではツールが入らず、型検査・lint・単体テスト・ビルドはツールが無くても通る。
+`tests/e2e/` は**独立したパッケージ**にしてある。ルートの `npm install` ではツールが入らず、型検査・lint・単体テスト・ビルドはツールが無くても通る。
 
 **CIでは回さない**（理由は[下記](#ciで回さない理由)）。各自の環境で実行する。
 
@@ -46,13 +46,13 @@ npm run verify:live
 Google Chrome と、本体のライセンスと、[foundryvtt.com](https://foundryvtt.com/) の購入者ページで配られる **Node.js** 版のzipが要る。一度きりの作業で、以後はコマンド一発で通る。
 
 ```shell
-npm install --prefix tests/live
-cd tests/live
-npx foundry-live-test install <本体のzip>
-npx foundry-live-test license <署名済みの Config/license.json>   # 省くとブラウザで署名する
+npm install --prefix tests/e2e
+cd tests/e2e
+npx --no-install foundryvtt-e2e install <本体のzip>
+npx --no-install foundryvtt-e2e license <署名済みの Config/license.json>   # 省くとブラウザで署名する
 ```
 
-ツールは公開前なので、`tests/live/package.json` は隣にcloneした `../foundry-live-test`（要ビルド）を指している。
+ツールは公開前なので、`tests/e2e/package.json` は隣にcloneした `../foundryvtt-e2e`（要ビルド）を指している。
 
 本体を更新したら、新しいzipを `install` するだけでよい。既定では入っている中で一番新しいv14のビルドで動く。合わせて `.github/workflows/ci.yml` の `FOUNDRY_BUILD` も上げる（キャッシュキーがここから作られる）。
 
@@ -61,22 +61,22 @@ npx foundry-live-test license <署名済みの Config/license.json>   # 省く�
 オプションはツールとPlaywrightにそのまま渡る。
 
 ```shell
-npm run verify:live                                # 先にビルドする
-npm run verify:live -- --foundry 14.370,14.371     # ビルドを選ぶ
-npm run verify:live -- npc-kai                     # ファイルを絞る
-PLAYWRIGHT_LIST_PRINT_STEPS=1 npm run verify:live  # 1項目ずつ表示する
-npm --prefix tests/live run check                  # tests/live の型検査とlint
+npm run test:e2e                                # 先にビルドする
+npm run test:e2e -- --foundry 14.370,14.371     # ビルドを選ぶ
+npm run test:e2e -- npc-kai                     # ファイルを絞る
+PLAYWRIGHT_LIST_PRINT_STEPS=1 npm run test:e2e  # 1項目ずつ表示する
+npm --prefix tests/e2e run check                # tests/e2e の型検査とlint
 ```
 
-落ちたときの画面とサーバーのログは `tests/live/checks/test-results/` に残る。同じ環境を手で触るには、`tests/live` で `npx foundry-live-test up` を使う。
+落ちたときの画面とサーバーのログは `tests/e2e/checks/test-results/` に残る。同じ環境を手で触るには、`tests/e2e` で `npx --no-install foundryvtt-e2e up` を使う。
 
-画面の言語は `LIVE_LANG` で変えられる（`.env.example`）。
+画面の言語は `E2E_LANG` で変えられる（`.env.example`）。
 
 ### 規約
 
 - **1ファイルを1テストにし、項目は `check` で区切る**。項目は同じシートやカードを引き継いで進むので、並びに意味がある。テストを分けるとログインと検証用データの作成をやり直すぶん遅くなる。1項目が落ちても残りは続ける
-- **ほかのファイルに頼らない**。ワールドはファイルごとに新しいので、要るデータは `tests/live/lib/fixtures.ts` で作り、シートは自分で開く。既定のデータが空であることも前提に入る（戦闘を1つ作れば、それが必ず表示中になる）
-- **画面のエラーと、想定外の通知は、どのテストでも失敗になる**。エラーは foundry-live-test が、警告とエラーの通知は `tests/live/lib/test.ts` が見る。わざと出させた通知には `__expectNotesSince` で印を付け、わざと起こすエラーは `foundry.allowErrors()` に渡す
+- **ほかのファイルに頼らない**。ワールドはファイルごとに新しいので、要るデータは `tests/e2e/lib/fixtures.ts` で作り、シートは自分で開く。既定のデータが空であることも前提に入る（戦闘を1つ作れば、それが必ず表示中になる）
+- **画面のエラーと、想定外の通知は、どのテストでも失敗になる**。エラーは foundryvtt-e2e が、警告とエラーの通知は `tests/e2e/lib/test.ts` が見る。わざと出させた通知には `__expectNotesSince` で印を付け、わざと起こすエラーは `foundry.allowErrors()` に渡す
 - **ダイスは `CONFIG.Dice.randomUniform` を差し替えて固定する**。固定しないと「攻撃が外れたのでダメージが振れない」を不具合と区別できず、実行ごとに結果が変わる。固定できるので、外れる出目に振って「命中しなければダメージを振れない」も検証できる
 - **待機は固定時間ではなく条件で行う**（`__waitFor`）。`setTimeout` で待つと待ち時間の総和がそのまま実行時間になるうえ、遅い環境では足りずに落ちる。「何も起きないこと」も時間では待たない。同じ経路をあとから通したものが届くのを待ち、それより先に届いたものが無いことを見る
 - **画面の文字と比べるときは、期待値を翻訳から組む**（`_loc` か、`CONFIG.EMOKLORE` の翻訳済みの `label`）。画面の言語は選べて既定は英語なので、訳文を直に書くと別の言語で落ちる
@@ -100,22 +100,22 @@ npm --prefix tests/live run check                  # tests/live の型検査とl
 
 入れるとしたら「PRのゲート」ではなく「マージ後の見張り」として `push: [develop]` と `workflow_dispatch` に限る形になるが、ライセンスの件が解決しない限り採らない。
 
-**CIが見てくれないぶん、人が回す。** マージ前とリリース前に `npm run verify:live` を通すこと。
+**CIが見てくれないぶん、人が回す。** マージ前とリリース前に `npm run test:e2e` を通すこと。
 
 ## スクリーンショットの採取
 
 見た目を変えるときは、実機のシートとチャットカードをPNGで並べて判断する。
 
 ```shell
-npm run shots:live -- --out before   # 変更前
+npm run shots:e2e -- --out before   # 変更前
 # …変更…
-npm run shots:live -- --out after
+npm run shots:e2e -- --out after
 ```
 
 **合否を持たない。** 見た目の良し悪しは機械で判定しないので、実機検証とは別の口にしてある。
 するのは「決めた条件で撮って、撮れなかったら落ちる」ところまでで、良し悪しは人がPNGを見て決める。
 
-PNGは `shots/<名前>/<テーマ>/`（git管理外）に出る。環境は実機検証と同じものを使い、CIでは回さない。対象は `tests/live/shots/shots.test.ts`、フラグは `tests/live/shots.ts` にある。
+PNGは `shots/<名前>/<テーマ>/`（git管理外）に出る。環境は実機検証と同じものを使い、CIでは回さない。対象は `tests/e2e/shots/shots.test.ts`、フラグは `tests/e2e/shots.ts` にある。
 
 `--probe` が要るのは、本体が `_updatePosition` で位置をCSSの `min-width` に丸めるため。
 打ち消さないと「いまの下限が下限だ」としか観測できず、**実際にどこで破綻するかが分からない**。

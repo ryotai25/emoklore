@@ -1,6 +1,6 @@
 // スクリーンショット用の見本データ。
 //
-// `verify:live` の fixture（`fixtures.ts`）は判定の配線を見るための最小構成で、技能が
+// `test:e2e` の fixture（`fixtures.ts`）は判定の配線を見るための最小構成で、技能が
 // 3本しか無い。見た目の判断は**中身が詰まっていないと写らない**（行の密度、長い名前の
 // 切り詰め、印の並び、桁の違う数値）ので、採取用には別に用意する。
 import type { Page } from "@playwright/test";

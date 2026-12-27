@@ -5,7 +5,7 @@
 // 2. lang/ja.json にあるのにどこからも参照されないキー（消し忘れ）
 //
 // check:lang は ja/en の突き合わせしか見ず、check:templates は i18n を一切見ない。
-// テンプレート側の綴り間違いはこれまで verify:live の描画でしか捕まらなかった。
+// テンプレート側の綴り間違いはこれまで test:e2e の描画でしか捕まらなかった。
 import { readFileSync } from "node:fs";
 import { listFiles } from "./files.ts";
 import { flatten, type LangTree } from "./lang-tree.ts";
@@ -78,7 +78,7 @@ const defined = new Set(keys);
 const namespaces = new Set(nodePaths(lang));
 
 // tests/ は見ない。実機検証が期待値を組むために書いたキーまで数えると、画面から
-// 使われなくなったキーが残っていても気づけない。綴り違いは verify:live が落ちて分かる
+// 使われなくなったキーが残っていても気づけない。綴り違いは test:e2e が落ちて分かる
 const sources = [
   ...listFiles("templates", [".hbs"]),
   ...listFiles("module", [".ts"]),
