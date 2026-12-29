@@ -12,8 +12,11 @@ foundry-config.yaml
 # 実機検証の環境設定（雛形は .env.example。docs/testing.md参照）
 .env
 
-# スクリーンショットの採取先（npm run shots:live。docs/testing.md参照）
-shots/
+# スクリーンショットの採取先（npm run shots:e2e。docs/testing.md参照）
+/shots/
+
+# 落ちた実機検証の画面とサーバーのログ（foundryvtt-e2e が書く）
+test-results/
 
 # 各自のローカル環境メモ・ローカル固有スキル（docs/contributing.md「ドキュメントの方針」参照）
 CLAUDE.local.md

@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.json",
+  "include": [
+    "**/*.ts",
+    "../../module/**/*.d.ts",
+    "../../foundry/client/global.d.mts",
+    "../../foundry/common/global.d.mts"
+  ],
+  "exclude": ["node_modules"]
+}

@@ -1,0 +1,13 @@
+{
+  "name": "emoklore-e2e-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "cd ../.. && node tools/typecheck.ts tests/e2e && biome check tests/e2e",
+    "test": "foundryvtt-e2e test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@ryotai25/foundryvtt-e2e": "github:ryotai25/foundryvtt-e2e#v0.1.0"
+  }
+}
