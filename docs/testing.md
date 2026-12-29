@@ -52,7 +52,7 @@ npx --no-install foundryvtt-e2e install <本体のzip>
 npx --no-install foundryvtt-e2e license <署名済みの Config/license.json>   # 省くとブラウザで署名する
 ```
 
-ツールは公開前なので、`tests/e2e/package.json` は隣にcloneした `../foundryvtt-e2e`（要ビルド）を指している。
+ツールはnpmには出しておらず、GitHubから `tests/e2e/package.json` に書いたタグのものが入る。ビルドは `npm install` が済ませる。
 
 本体を更新したら、新しいzipを `install` するだけでよい。既定では入っている中で一番新しいv14のビルドで動く。合わせて `.github/workflows/ci.yml` の `FOUNDRY_BUILD` も上げる（キャッシュキーがここから作られる）。
 
