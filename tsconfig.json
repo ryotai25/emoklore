@@ -3,6 +3,7 @@
     "target": "esnext",
     "module": "ESNext",
     "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "noEmit": true,
 
@@ -35,7 +36,8 @@
   "include": [
     "*.ts",
     "module/**/*",
-    "tools/*.ts",
+    "tools/**/*.ts",
+    "tests/**/*.ts",
     "foundry/client/global.d.mts",
     "foundry/common/global.d.mts"
   ],
