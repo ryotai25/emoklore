@@ -88,9 +88,13 @@ export abstract class AttackCardModel extends ChatCardModel {
     };
   }
 
-  /** カードが載っているメッセージ。parent の型が DataModel 止まりなのでここで1回だけ絞る */
+  /** カードが載っているメッセージ。parent の型は DataModel 止まりなので、ここで確かめる */
   get message(): CardMessage {
-    return this.parent as CardMessage;
+    if (!(this.parent instanceof ChatMessage)) {
+      throw new Error("emoklore | 攻撃カードがメッセージに載っていない");
+    }
+
+    return this.parent;
   }
 
   /**

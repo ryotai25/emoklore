@@ -9,7 +9,7 @@
 import { buildHowlingDrawState, createHowlingDrawMessage } from "../chat/howling-draw";
 import type { HowlingDrawModel } from "../data/messages/howling-draw";
 import type { ResonanceOutcomeModel } from "../data/messages/resonance-outcome";
-import type { EmokloreActor } from "../documents/actor";
+import { fetchActor } from "../utils/documents";
 import { resolveResonanceTable } from "../utils/howling";
 
 /**
@@ -34,9 +34,7 @@ export async function drawHowling(this: ResonanceOutcomeModel): Promise<void> {
     return;
   }
 
-  const actor = this.actorUuid
-    ? ((await foundry.utils.fromUuid(this.actorUuid)) as EmokloreActor | null)
-    : null;
+  const actor = this.actorUuid ? await fetchActor(this.actorUuid) : null;
 
   const state = await buildHowlingDrawState(result, {
     actorUuid: this.actorUuid,
@@ -58,7 +56,7 @@ export async function applyHowling(this: HowlingDrawModel): Promise<void> {
   // ボタンは itemUuid と actorUuid が揃っているときしか描かれない
   if (!this.itemUuid || !this.actorUuid) return;
 
-  const actor = (await foundry.utils.fromUuid(this.actorUuid)) as EmokloreActor | null;
+  const actor = await fetchActor(this.actorUuid);
   if (!actor) {
     ui.notifications?.warn("EMOKLORE.Howling.NoActor", { localize: true });
     return;
@@ -70,9 +68,7 @@ export async function applyHowling(this: HowlingDrawModel): Promise<void> {
     return;
   }
 
-  const item = (await foundry.utils.fromUuid(this.itemUuid)) as {
-    toObject: () => Record<string, unknown>;
-  } | null;
+  const item = await foundry.utils.fromUuid(this.itemUuid);
   if (!item) {
     ui.notifications?.warn("EMOKLORE.Howling.NoReaction", { localize: true });
     return;

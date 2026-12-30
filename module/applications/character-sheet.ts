@@ -14,7 +14,7 @@ import {
 import { buildSkillsContext } from "./context/skills";
 import { EmotionPicker } from "./emotion-picker";
 import { EMOTION_KEYS, getAcquiredEmotionRows, getEmotionRows } from "./helpers";
-import type { CharacterContext, EmokloreRenderOptions, EmotionKey } from "./types";
+import type { CharacterContext, EmokloreRenderOptions } from "./types";
 /**
  * characterアクターのシート。
  *
@@ -112,7 +112,7 @@ export class EmokloreCharacterSheet extends EmokloreActorSheet {
     },
   };
 
-  static override TABS = {
+  static TABS = {
     primary: {
       tabs: [{ id: "skills" }, { id: "biography" }, { id: "items" }, { id: "effects" }],
       labelPrefix: "EMOKLORE.Sheet.character.tab",
@@ -121,23 +121,27 @@ export class EmokloreCharacterSheet extends EmokloreActorSheet {
   };
 
   override async _prepareContext(options: EmokloreRenderOptions): Promise<CharacterContext> {
-    // 基底のコンテキストはドキュメント種別を問わない形なので、
-    // characterシートであることが分かっているここで1回だけ絞る
     const baseContext = await super._prepareContext(options);
-    const context = baseContext as CharacterContext;
-    context.config = CONFIG.EMOKLORE;
-    context.emotionRows = getEmotionRows(
-      context.system.emotions,
-      context.config.resonantEmotions,
-      context.config.emotionAttributes,
-    );
-    context.acquiredEmotionRows = getAcquiredEmotionRows(
-      context.system.emotions.acquired,
-      context.config.resonantEmotions,
-      context.config.emotionAttributes,
-    );
+    const { system } = this.actor;
+    const config = CONFIG.EMOKLORE;
 
-    return context;
+    return {
+      ...baseContext,
+      document: this.actor,
+      tabs: baseContext.tabs ?? {},
+      system,
+      config,
+      emotionRows: getEmotionRows(
+        system.emotions,
+        config.resonantEmotions,
+        config.emotionAttributes,
+      ),
+      acquiredEmotionRows: getAcquiredEmotionRows(
+        system.emotions.acquired,
+        config.resonantEmotions,
+        config.emotionAttributes,
+      ),
+    };
   }
 
   override async _preparePartContext(
@@ -188,11 +192,7 @@ export class EmokloreCharacterSheet extends EmokloreActorSheet {
     event.preventDefault();
 
     const emotions = this.actor.system.emotions;
-    // SchemaField の入れ子は本体の型に出ないので、実際に使うメンバーだけ交差型で補う。
-    // キーを EmotionKey に絞ると、有限キーの Record として undefined 無しで引ける
-    const field = this.actor.system.schema.fields.emotions as foundry.data.fields.DataField & {
-      fields: Record<EmotionKey, { label: string }>;
-    };
+    const { schema } = this.actor.system;
 
     const picked = await EmotionPicker.pickSlots(
       EMOTION_KEYS.map((key) => {
@@ -200,7 +200,7 @@ export class EmokloreCharacterSheet extends EmokloreActorSheet {
 
         return {
           key,
-          label: field.fields[key].label,
+          label: schema.getField(`emotions.${key}`)?.label ?? "",
           // 保存値は素の StringField で `choices` が無い。感情キーとして名乗る前に確かめる
           value: saved && isResonantEmotionKey(saved) ? saved : null,
         };

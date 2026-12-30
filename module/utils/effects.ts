@@ -1,6 +1,3 @@
-// disabled / sort はスキーマ由来で本体JSDocの型に出ないため補強する
-type SheetActiveEffect = ActiveEffect & { disabled: boolean; sort: number };
-
 export function prepareActiveEffectCategories(
   effects: Iterable<ActiveEffect>,
 ): Record<EffectCategory["type"], EffectCategory> {
@@ -28,7 +25,7 @@ export function prepareActiveEffectCategories(
   // `active` が落ちる。ただしここが見ているのは `disabled`（利用者が切ったか）なので、
   // 期限切れは「無効」ではなく一時的／恒常のどちらかに残る。区分は
   // 「利用者が切ったか」であって「いま効いているか」ではない
-  for (const e of effects as Iterable<SheetActiveEffect>) {
+  for (const e of effects) {
     if (e.disabled) categories.inactive.effects.push(e);
     else if (e.isTemporary) categories.temporary.effects.push(e);
     else categories.passive.effects.push(e);
@@ -43,5 +40,5 @@ export function prepareActiveEffectCategories(
 interface EffectCategory {
   type: "temporary" | "passive" | "inactive";
   label: string;
-  effects: SheetActiveEffect[];
+  effects: ActiveEffect[];
 }

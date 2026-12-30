@@ -56,7 +56,7 @@ export class EmokloreNpcSheet extends EmokloreActorSheet {
     effects: EmokloreActorSheet.EFFECTS_TAB_PART,
   };
 
-  static override TABS = {
+  static TABS = {
     primary: {
       tabs: [{ id: "skills" }, { id: "items" }, { id: "effects" }],
       labelPrefix: "EMOKLORE.Sheet.npc.tab",
@@ -106,7 +106,7 @@ export class EmokloreNpcSheet extends EmokloreActorSheet {
     if (!isBaseSkillKey(key)) return;
 
     const shown = new Set(this.actor.system.shownBaseSkills);
-    if ((target as HTMLInputElement).checked) shown.add(key);
+    if (target instanceof HTMLInputElement && target.checked) shown.add(key);
     else shown.delete(key);
 
     await this.actor.update({ "system.shownBaseSkills": [...shown] });

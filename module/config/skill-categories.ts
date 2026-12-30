@@ -16,24 +16,19 @@ export interface SkillCategoryConfig {
   labelKey: string;
 }
 
-const definitions = {
+/** 区分の並び。作成ダイアログのラジオがこの順に出る */
+export const SKILL_CATEGORIES = ["base", "normal", "extra"] as const;
+
+export type SkillCategory = (typeof SKILL_CATEGORIES)[number];
+
+export const skillCategories: Record<SkillCategory, SkillCategoryConfig> = {
   base: { labelKey: "EMOKLORE.Item.skill.Category.base" },
   normal: { labelKey: "EMOKLORE.Item.skill.Category.normal" },
   extra: { labelKey: "EMOKLORE.Item.skill.Category.extra" },
-} satisfies Record<string, SkillCategoryConfig>;
-
-export type SkillCategory = keyof typeof definitions;
-
-// satisfies だけだと各値が個別の狭い型に推論されるため、値の型は SkillCategoryConfig に揃える。
-// キーは literal のまま保たれるので SkillCategory が使える
-export const skillCategories: Record<SkillCategory, SkillCategoryConfig> = definitions;
-
-/** 区分の並び。作成ダイアログのラジオがこの順に出る */
-// Object.keys は keyof へ狭めず string[] を返すためのキャスト（docs/code-design.md「as の使いどころ」）
-export const SKILL_CATEGORIES = Object.keys(definitions) as SkillCategory[];
+};
 
 /** 区分キーかどうか。フォームの入力など、外から来た文字列を絞るときに通す */
-export const isSkillCategory = (value: string): value is SkillCategory => value in definitions;
+export const isSkillCategory = (value: string): value is SkillCategory => value in skillCategories;
 
 /**
  * スキーマの choices に渡す表。値は翻訳済み文字列ではなくi18nキー。
@@ -42,5 +37,5 @@ export const isSkillCategory = (value: string): value is SkillCategory => value 
  * スキーマ定義の時点で翻訳に触らない）
  */
 export const skillCategoryChoices: Record<string, string> = Object.fromEntries(
-  Object.entries(definitions).map(([key, { labelKey }]) => [key, labelKey]),
+  Object.entries(skillCategories).map(([key, { labelKey }]) => [key, labelKey]),
 );

@@ -10,7 +10,7 @@ import {
   howlingCategories,
   isHowlingCategory,
 } from "../config/howling-categories";
-import type { KaiDataModel } from "../data/kai";
+import { fetchActor } from "./documents";
 import { type SkillRollShortcut, toSkillRollShortcuts } from "./skill";
 
 /** 本体の型に出ないメンバーだけを補う。共鳴表として使うぶんだけ */
@@ -59,8 +59,10 @@ export const resolveResonanceTable = async (
 ): Promise<ResonanceTable | null> => {
   if (!kaiUuid) return null;
 
-  const kai = (await foundry.utils.fromUuid(kaiUuid)) as { system?: KaiDataModel } | null;
-  const tableUuid = kai?.system?.resonanceTable;
+  const kai = await fetchActor(kaiUuid);
+  if (!kai?.isKai()) return null;
+
+  const tableUuid = kai.system.resonanceTable;
   if (!tableUuid) return null;
 
   const table = (await foundry.utils.fromUuid(tableUuid)) as ResonanceTable | null;

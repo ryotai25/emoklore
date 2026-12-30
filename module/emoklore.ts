@@ -235,8 +235,10 @@ Hooks.once("init", () => {
 // チャットカードのボタンを繋ぐ。本体のチャットログは自前のアクション表しか見ないので、
 // システム側のボタンはメッセージが描かれるたびに自分で拾う必要がある
 Hooks.on("renderChatMessageHTML", (message: ChatMessage, html: HTMLElement) => {
-  const system = (message as { system?: { addListeners?: (html: HTMLElement) => void } }).system;
-  system?.addListeners?.(html);
+  const { system } = message;
+  if ("addListeners" in system && typeof system.addListeners === "function") {
+    system.addListeners(html);
+  }
 });
 
 // チャット欄にDL用のボタンを差す。v14は入力欄まわりの要素をこのフックで渡してくる
@@ -247,8 +249,7 @@ Hooks.on("renderChatInput", (_chat: unknown, elements: Record<string, HTMLElemen
 Hooks.once("i18nInit", () => {
   // CONFIG.EMOKLORE のラベル（i18nキー）をその場で翻訳文字列に置き換える。
   // スキーマのラベルは LOCALIZATION_PREFIXES 経由で本体が処理するため、ここでは触らない
-  // biome-ignore lint: CONFIG.EMOKLORE は具体型なので汎用の Record へは素の as では通らない
-  performPreLocalization(CONFIG.EMOKLORE as unknown as Record<string, unknown>);
+  performPreLocalization(CONFIG.EMOKLORE);
 });
 
 // 開発時に決まったアクターのシートを自動で開くための仕込み。
@@ -259,8 +260,7 @@ Hooks.once("ready", () => {
   const actorId = getSetting("developerActorId");
   if (!actorId) return;
 
-  // CONFIG.Actor.documentClass に EmokloreActor を登録しているが、コレクションの型は基底のまま
-  const actor = game.actors.get(actorId) as EmokloreActor | undefined;
+  const actor = game.actors.get(actorId);
   if (!actor) {
     console.warn(`emoklore | developerActorId のアクターが見つかりません: ${actorId}`);
     return;

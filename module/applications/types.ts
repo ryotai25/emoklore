@@ -17,19 +17,6 @@ import type { HowlingRow } from "../utils/howling";
 import type { SkillDisplay } from "../utils/skill";
 import type { ValueSegment } from "./helpers";
 
-/**
- * `HandlebarsApplicationMixin` の返り値に足りない静的メンバー。
- *
- * 本体のJSDocは `@param {Constructor<ApplicationV2>}` とインスタンス側しか宣言していないので
- * （`client/applications/api/handlebars-application.mjs:32`）、mixinを通すと `ApplicationV2` の
- * 静的メンバーが型から落ち、`DEFAULT_OPTIONS` / `TABS` を `override` で名乗れなくなる（TS4113）。
- * 実際に override しているものだけ交差型で足す。本体が静的側を持つようになったら消せる。
- */
-export type ApplicationV2Statics = Pick<
-  typeof foundry.applications.api.ApplicationV2,
-  "DEFAULT_OPTIONS" | "TABS"
->;
-
 export type EmotionKey = "surface" | "hidden" | "root";
 
 /** 共鳴感情の表示用データ。どちらも翻訳済みの文字列で、未選択なら空文字 */
@@ -308,14 +295,6 @@ export interface RowContextEntry {
 }
 
 /**
- * 並び替えの対象になる ActiveEffect。
- *
- * `parent` / `sort` はスキーマとClientDocumentMixin由来で、本体JSDocの型に出てこない。
- * 使う分だけ交差型で足す（`utils/effects.ts` の SheetActiveEffect と同じ扱い）。
- */
-export type SheetEffect = ActiveEffect & { parent: unknown; sort: number };
-
-/**
  * ウィンドウ枠の操作メニュー（⋮）の項目。
  *
  * 本体の ApplicationHeaderControlsEntry のうち、実際に使うメンバーだけを並べている。
@@ -406,9 +385,6 @@ export type SheetContextBase<D, S> = {
 
 /**
  * characterシートのコンテキスト。
- *
- * `_prepareContext` のキャストは閉じた型のままでも素の as 1つで通る
- * （アサーションの比較可能性は代入可能性より緩いため）。
  */
 export type CharacterContext = SheetContextBase<EmokloreActor, CharacterDataModel> & {
   config: typeof CONFIG.EMOKLORE;

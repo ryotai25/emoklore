@@ -28,9 +28,6 @@ const BUTTONS = [
   },
 ];
 
-/** 本体の型に出ないメンバーだけを補う */
-type GamemasterUser = { isGM: boolean };
-
 /**
  * DLだけに見える「判定を要求」ボタンを `#chat-controls` に差す。
  *
@@ -38,7 +35,7 @@ type GamemasterUser = { isGM: boolean };
  * 通知の開閉のたびにボタンが増える。
  */
 export function injectChatControls(elements: Record<string, HTMLElement>): void {
-  if (!(game.user as GamemasterUser | null | undefined)?.isGM) return;
+  if (!game.user?.isGM) return;
 
   const controls = elements["#chat-controls"];
   if (!controls) return;

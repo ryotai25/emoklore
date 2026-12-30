@@ -129,26 +129,18 @@ export const createFixtures = (page: Page) =>
     ]);
     // トークンはDocumentが出来てから canvas に描かれるので、描画側まで待つ
     await window.__waitFor(
-      () =>
-        (
-          canvas as { tokens?: { placeables: { document: { actorId: string } }[] } }
-        ).tokens?.placeables.some((t) => t.document.actorId === target.id),
+      () => canvas.tokens?.placeables.some((t) => t.document.actorId === target.id),
       { label: "トークンの配置" },
     );
 
     return made;
   }, TAG);
 
-/** `name` はスキーマ由来で、本体の型に出ない */
-export type Named<D> = D & { name: string };
-
 export const removeFixtures = (page: Page) =>
   page.eval(
     async (tag, importedName) => {
       const removed = [];
-      for (const actor of (game.actors.contents as Named<foundry.documents.Actor>[]).filter((a) =>
-        a.name.startsWith(tag),
-      )) {
+      for (const actor of game.actors.contents.filter((a) => a.name.startsWith(tag))) {
         removed.push(actor.name);
         await actor.delete();
       }
@@ -158,9 +150,7 @@ export const removeFixtures = (page: Page) =>
         removed.push(importedName);
         await stray.delete();
       }
-      for (const scene of (game.scenes.contents as Named<foundry.documents.Scene>[]).filter((s) =>
-        s.name.startsWith(tag),
-      )) {
+      for (const scene of game.scenes.contents.filter((s) => s.name.startsWith(tag))) {
         removed.push(scene.name);
         await scene.delete();
       }

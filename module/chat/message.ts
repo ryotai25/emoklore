@@ -40,8 +40,7 @@ export type PostOptions = {
  * 追従させるのは「振った人の結果」だけにする。DLからの要求カードや自動で出る
  * リマインダまで追従させると、届かないと機能しないものが黙って隠れる。
  */
-export const currentMessageMode = (): MessageMode =>
-  game.settings.get("core", "messageMode") as MessageMode;
+export const currentMessageMode = (): MessageMode => game.settings.get("core", "messageMode");
 
 /**
  * 型付きカード1枚ぶんの中身。
@@ -77,6 +76,10 @@ export const buildCardMessageData = <S>(data: CardMessageData<S>) => ({
  */
 type CreateOptions = Parameters<typeof ChatMessage.create>[1] & { messageMode?: MessageMode };
 
+/** 本体の `create` は配列や undefined も返しうる型なので、1件ぶんに絞る */
+const asSingleMessage = (created: unknown): ChatMessage | undefined =>
+  created instanceof ChatMessage ? created : undefined;
+
 /** 組み立て済みのメッセージをチャットに置く。フックを挟んだ側の受け口 */
 export async function postMessage(
   data: ReturnType<typeof buildCardMessageData>,
@@ -84,8 +87,7 @@ export async function postMessage(
 ): Promise<ChatMessage | undefined> {
   const options: CreateOptions = messageMode ? { messageMode } : {};
 
-  // 本体の create は Document 止まりの型を返すので、ここで1回だけ絞る
-  return (await ChatMessage.create(data, options)) as ChatMessage | undefined;
+  return asSingleMessage(await ChatMessage.create(data, options));
 }
 
 /** 型付きカードを1枚チャットに置く。フックを挟まないカードはこちらを使う */
@@ -148,5 +150,5 @@ export async function createRollMessage(
     options,
   );
 
-  return created as ChatMessage | undefined;
+  return asSingleMessage(created);
 }

@@ -91,8 +91,8 @@ export const parseTargetId = (id: string): ModifierTarget | null => {
   return { kind: "collection", collection, key };
 };
 
-const isModifierAspect = (value: string): value is ModifierAspect =>
-  (MODIFIER_ASPECTS as readonly string[]).includes(value);
+export const isModifierAspect = (value: string): value is ModifierAspect =>
+  MODIFIER_ASPECTS.some((aspect) => aspect === value);
 
 const isModifierCollection = (value: string): value is ModifierCollection =>
-  (MODIFIER_COLLECTIONS as readonly string[]).includes(value);
+  MODIFIER_COLLECTIONS.some((collection) => collection === value);

@@ -29,10 +29,10 @@ export async function rollKaiAttack(this: KaiAttackCardModel): Promise<void> {
 
 /** ダメージを振り、同じカードに書き足す */
 export async function rollKaiDamage(this: KaiAttackCardModel): Promise<void> {
-  if (!this.buttons.canRollDamage) return;
+  // canRollDamage が成功数の非nullを保証しているが、型には出ないので条件に並べる
+  if (!this.buttons.canRollDamage || this.successCount === null) return;
 
-  // canRollKaiDamage が成功数の非nullを保証している
-  const formula = substituteSuccess(this.damageFormula, this.successCount as number);
+  const formula = substituteSuccess(this.damageFormula, this.successCount);
   const roll = new foundry.dice.Roll(formula);
   await roll.evaluate();
 
