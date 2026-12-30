@@ -87,54 +87,46 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
   );
 
   await check("同梱の反応の効果が v14 の形で乗る", () =>
-    assertInPage(
-      page,
-      async (tag) => {
-        const actor = window.__actor(`${tag}_char`, "character");
-        const source = await window
-          .__pack("emoklore.howling-reactions")!
-          .getDocument("emokHowling0009a");
+    assertInPage(page, async () => {
+      const actor = window.__fx.char();
+      const source = await window
+        .__pack("emoklore.howling-reactions")!
+        .getDocument("emokHowling0009a");
 
-        const baseline = actor.system.characteristics.mentality.mod.success;
-        const [applied] = await actor.createEmbeddedDocuments("Item", [source.toObject()]);
-        const withEffect = actor.system.characteristics.mentality.mod.success;
+      const baseline = actor.system.characteristics.mentality.mod.success;
+      const [applied] = await actor.createEmbeddedDocuments("Item", [source.toObject()]);
+      const withEffect = actor.system.characteristics.mentality.mod.success;
 
-        // 素の changes ではなく system.changes に書けていること（互換シム頼りにしない）
-        const change = applied!.effects.contents[0]?.system?.changes?.[0];
-        await applied!.delete();
-        const afterDelete = actor.system.characteristics.mentality.mod.success;
+      // 素の changes ではなく system.changes に書けていること（互換シム頼りにしない）
+      const change = applied!.effects.contents[0]?.system?.changes?.[0];
+      await applied!.delete();
+      const afterDelete = actor.system.characteristics.mentality.mod.success;
 
-        const ok =
-          withEffect === baseline - 1 &&
-          afterDelete === baseline &&
-          change?.type === "add" &&
-          change?.phase === "initial";
+      const ok =
+        withEffect === baseline - 1 &&
+        afterDelete === baseline &&
+        change?.type === "add" &&
+        change?.phase === "initial";
 
-        return {
-          ok,
-          detail: ok
-            ? `精神汚染で成功数 ${baseline} → ${withEffect}（type=${change.type} phase=${change.phase}）`
-            : `${baseline} → ${withEffect} → ${afterDelete} change=${JSON.stringify(change)}`,
-        };
-      },
-      TAG,
-    ),
+      return {
+        ok,
+        detail: ok
+          ? `精神汚染で成功数 ${baseline} → ${withEffect}（type=${change.type} phase=${change.phase}）`
+          : `${baseline} → ${withEffect} → ${afterDelete} change=${JSON.stringify(change)}`,
+      };
+    }),
   );
 
   await check("ハウリング反応シートが描画される", () =>
     assertInPage(
       page,
       async (tag, reaction) => {
-        const actor = window.__actor(`${tag}_char`, "character");
+        const actor = window.__fx.char();
         const [item] = await actor.createEmbeddedDocuments("Item", [
           { ...reaction, name: `${tag}_精神汚染` },
         ]);
 
-        await item!.sheet.render(true);
-        await window.__waitFor(() => item!.sheet.rendered && item!.sheet.element, {
-          label: "ハウリング反応シートの描画",
-        });
-        await window.__setMode(item!.sheet, "play");
+        await window.__openSheet(item!.sheet, "play");
 
         const el = item!.sheet.element;
         const expected = Object.keys(item!.sheet.constructor.PARTS);
@@ -167,17 +159,13 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const actor = window.__actor(`${tag}_char`, "character");
+        const actor = window.__fx.char();
         const item = actor.items.getName(`${tag}_精神汚染`)!;
 
         // 保存データは「経路:キー」のまま。キーだけでは通常技能と基本技能を区別できない
         const saved = item.toObject().system.recovery.skills;
 
-        await item.sheet.render(true);
-        await window.__waitFor(() => item.sheet.rendered && item.sheet.element, {
-          label: "ハウリング反応シートの描画",
-        });
-        await window.__setMode(item.sheet, "play");
+        await window.__openSheet(item.sheet, "play");
         const text = item.sheet.element.textContent;
         await item.sheet.close();
 
@@ -205,14 +193,10 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const actor = window.__actor(`${tag}_char`, "character");
+        const actor = window.__fx.char();
         const item = actor.items.getName(`${tag}_精神汚染`)!;
 
-        await item.sheet.render(true);
-        await window.__waitFor(() => item.sheet.rendered && item.sheet.element, {
-          label: "ハウリング反応シートの描画",
-        });
-        await window.__setMode(item.sheet, "edit");
+        await window.__openSheet(item.sheet, "edit");
 
         const field = item.sheet.element.querySelector<HTMLInputElement>(
           '[name="system.recovery.skills"]',
@@ -245,7 +229,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const actor = window.__actor(`${tag}_char`, "character");
+        const actor = window.__fx.char();
         const item = actor.items.getName(`${tag}_精神汚染`)!;
 
         let threw = false;
@@ -281,11 +265,6 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag, reaction) => {
-        const findDialog = () =>
-          [...foundry.applications.instances.values()].find(
-            (x) => x.constructor.name.includes("Dialog") && x.rendered,
-          );
-
         // 配り物に近い形で組む。共鳴表はワールドのItemを document 結果で指す
         const world = (await Item.implementation.create({
           ...reaction,
@@ -299,55 +278,32 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
           results: [{ type: "document", documentUuid: world.uuid, range: [1, 1] }],
         })) as foundry.documents.RollTable & { uuid: string };
 
-        const kai = window.__actor(`${tag}_kai`, "kai");
+        const kai = window.__fx.kai();
         await kai.update({ "system.resonanceTable": table.uuid });
 
-        const actor = window.__actor(`${tag}_char`, "character");
+        const actor = window.__fx.char();
         await actor.update({ "system.resources.resonance.value": 2 });
 
-        // 誰で振るかを固定する。選択中のトークンが先に当たるので、担当を決めてから解除する
-        const previous = window.__user().character;
-        await window.__user().update({ character: actor.id });
-        for (const token of [...window.__controlled()]) token.release();
+        const restore = await window.__actAs(actor);
 
         // 怪異シートから要求を出すと kaiUuid が付き、結果カードから表を辿れる
-        await kai.sheet.render(true);
-        await window.__setMode(kai.sheet, "play");
-        kai.sheet.element.querySelector<HTMLElement>("[data-action=requestResonance]")!.click();
-
-        const dlg = await window.__waitFor(findDialog, { label: "要求作成ダイアログ" });
-        window.__input(dlg.element, "intensity").value = "9";
-
-        let before = game.messages.size;
-        dlg.element.querySelector<HTMLElement>("button[data-action=ok]")!.click();
-        await window.__waitFor(() => game.messages.size > before, { label: "要求カード" });
+        await window.__openSheet(kai.sheet, "play");
+        const { card } = await window.__requestResonance(
+          () =>
+            kai.sheet.element.querySelector<HTMLElement>("[data-action=requestResonance]")!.click(),
+          { intensity: "9" },
+        );
         await kai.sheet.close();
 
-        const request = window.__messages().at(-1)!;
-        const requestCard = await window.__waitFor(
-          () => document.querySelector(`[data-message-id="${request.id}"] .em-resonance-request`),
-          { label: "要求カードの描画" },
-        );
+        const outcome = await window.__rollResonance(card);
+        const drawButton = await window.__cardElement(outcome.id, "[data-action=drawHowling]");
 
-        before = game.messages.size;
-        requestCard.querySelector<HTMLElement>("[data-action=rollResonance]")!.click();
-        await window.__waitFor(() => game.messages.size >= before + 2, { label: "判定と結果" });
-
-        const outcome = window.__messages().at(-1)!;
-        const drawButton = await window.__waitFor(
-          () =>
-            document.querySelector<HTMLElement>(
-              `[data-message-id="${outcome.id}"] [data-action=drawHowling]`,
-            ),
-          { label: "共鳴表を引くボタン" },
-        );
-
-        before = game.messages.size;
+        const before = game.messages.size;
         drawButton.click();
         await window.__waitFor(() => game.messages.size > before, { label: "反応カード" });
 
         const drawn = window.__messages().at(-1)!;
-        await window.__user().update({ character: previous?.id ?? null });
+        await restore();
         if (
           !window.__isCard(outcome, "resonanceOutcome") ||
           !window.__isCard(drawn, "howlingDraw")
@@ -378,16 +334,10 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const actor = window.__actor(`${tag}_char`, "character");
+        const actor = window.__fx.char();
         const drawn = window.__messages().findLast((m) => m.type === "howlingDraw")!;
 
-        const applyButton = await window.__waitFor(
-          () =>
-            document.querySelector<HTMLElement>(
-              `[data-message-id="${drawn.id}"] [data-action=applyHowling]`,
-            ),
-          { label: "適用ボタン" },
-        );
+        const applyButton = await window.__cardElement(drawn.id, "[data-action=applyHowling]");
 
         // 前の検証で作った反応がまだ乗っているので、絶対値ではなく差分で見る
         const baseline = actor.system.characteristics.mentality.mod.success;
@@ -420,12 +370,12 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const actor = window.__actor(`${tag}_char`, "character");
+        const actor = window.__fx.char();
         const baseline = actor.system.characteristics.mentality.mod.success;
 
         // あとの検証が開いたままのシートを当てにしているので、開けた場合だけ閉じる
         const wasOpen = actor.sheet.rendered;
-        await actor.sheet.render(true);
+        await window.__openSheet(actor.sheet);
         const row = await window.__waitFor(
           () =>
             [

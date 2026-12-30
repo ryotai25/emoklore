@@ -11,7 +11,7 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const actor = window.__actor(`${tag}_char`, "character");
+        const actor = window.__fx.char();
         const sheet = actor.sheet;
         await sheet.render(true);
         await window.__waitFor(
@@ -27,7 +27,8 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
           sheet.element.querySelector<HTMLElement>('.em-skill-row[data-skill="search"] .em-target');
         const before = cell()?.textContent.trim();
 
-        const [effect] = await actor.createEmbeddedDocuments("ActiveEffect", [
+        return window.__withEffect(
+          actor,
           {
             name: `${tag}_集中`,
             system: {
@@ -36,39 +37,37 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
               ],
             },
           },
-        ]);
-        try {
-          await window.__waitFor(() => cell()?.textContent.trim() === String(base + 2), {
-            soft: true,
-            label: "実効値の反映",
-          });
-          const applied = cell();
-          const shown = applied?.textContent.trim();
-          const highlighted = applied?.classList.contains("em-mod-mark") ?? false;
-          const tooltip = applied?.dataset.tooltipHtml ?? "";
-          const named = tooltip.includes("集中") && tooltip.includes("+2");
+          async () => {
+            await window.__waitFor(() => cell()?.textContent.trim() === String(base + 2), {
+              soft: true,
+              label: "実効値の反映",
+            });
+            const applied = cell();
+            const shown = applied?.textContent.trim();
+            const highlighted = applied?.classList.contains("em-mod-mark") ?? false;
+            const tooltip = applied?.dataset.tooltipHtml ?? "";
+            const named = tooltip.includes("集中") && tooltip.includes("+2");
 
-          // 編集モードは組み立ての画面なので基準値のまま
-          await window.__setMode(sheet, "edit");
-          const editCell = sheet.element.querySelector(
-            '.em-skill-row--edit[data-skill="search"] .em-target',
-          );
-          const editBase = editCell?.textContent.trim() === String(base);
-          await window.__setMode(sheet, "play");
+            // 編集モードは組み立ての画面なので基準値のまま
+            await window.__setMode(sheet, "edit");
+            const editCell = sheet.element.querySelector(
+              '.em-skill-row--edit[data-skill="search"] .em-target',
+            );
+            const editBase = editCell?.textContent.trim() === String(base);
+            await window.__setMode(sheet, "play");
 
-          const ok =
-            before === String(base) &&
-            shown === String(base + 2) &&
-            highlighted &&
-            named &&
-            editBase;
-          return {
-            ok,
-            detail: `判定値 ${before} → ${shown}（強調=${highlighted} 内訳に効果名と金額=${named} 編集は基準値のまま=${editBase}）`,
-          };
-        } finally {
-          await effect!.delete();
-        }
+            const ok =
+              before === String(base) &&
+              shown === String(base + 2) &&
+              highlighted &&
+              named &&
+              editBase;
+            return {
+              ok,
+              detail: `判定値 ${before} → ${shown}（強調=${highlighted} 内訳に効果名と金額=${named} 編集は基準値のまま=${editBase}）`,
+            };
+          },
+        );
       },
       TAG,
     ),
@@ -78,10 +77,9 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const actor = window.__actor(`${tag}_char`, "character");
+        const actor = window.__fx.char();
         const sheet = actor.sheet;
-        if (!sheet.rendered) await sheet.render(true);
-        await window.__setMode(sheet, "play");
+        await window.__openSheet(sheet, "play");
 
         const chc = actor.system.skills.search.characteristic;
         // 色を付ける場所は効果が掛かっている対象。能力値なら、その能力値のアイコン
@@ -91,7 +89,8 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         const side = () =>
           sheet.element.querySelector(`.em-stat-tile[data-characteristic="${chc}"] .em-mod-mark`);
 
-        const [effect] = await actor.createEmbeddedDocuments("ActiveEffect", [
+        return window.__withEffect(
+          actor,
           {
             name: `${tag}_号令`,
             system: {
@@ -105,32 +104,30 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
               ],
             },
           },
-        ]);
-        try {
-          await window.__waitFor(() => icon(), { soft: true, label: "アイコンの色付け" });
-          const marked = !!icon() && !!side();
-          const up = marked && !icon()!.classList.contains("em-mod-mark--down");
-          const plainRow = !row()?.querySelector(
-            ".em-skill-row__level.em-mod-mark, .em-target.em-mod-mark",
-          );
-          const iconTip = icon()?.dataset.tooltipHtml ?? "";
-          // 行の数字は色を付けないが、効果込みの値の内訳は引き続き数字のツールチップで読める
-          const tooltip =
-            row()?.querySelector<HTMLElement>(".em-target")?.dataset.tooltipHtml ?? "";
-          const level = actor.system.skills.search.level;
-          const dice = _loc("EMOKLORE.Effect.Breakdown.Dice", {
-            base: level,
-            effective: level + 1,
-          });
-          const named =
-            iconTip.includes("号令") && tooltip.includes(dice) && tooltip.includes("号令");
-          return {
-            ok: marked && up && plainRow && named,
-            detail: `アイコンの印=${marked}（上昇=${up}） 行の数字は素=${plainRow} 内訳に効果名=${named}（能力値=${chc}）`,
-          };
-        } finally {
-          await effect!.delete();
-        }
+          async () => {
+            await window.__waitFor(() => icon(), { soft: true, label: "アイコンの色付け" });
+            const marked = !!icon() && !!side();
+            const up = marked && !icon()!.classList.contains("em-mod-mark--down");
+            const plainRow = !row()?.querySelector(
+              ".em-skill-row__level.em-mod-mark, .em-target.em-mod-mark",
+            );
+            const iconTip = icon()?.dataset.tooltipHtml ?? "";
+            // 行の数字は色を付けないが、効果込みの値の内訳は引き続き数字のツールチップで読める
+            const tooltip =
+              row()?.querySelector<HTMLElement>(".em-target")?.dataset.tooltipHtml ?? "";
+            const level = actor.system.skills.search.level;
+            const dice = _loc("EMOKLORE.Effect.Breakdown.Dice", {
+              base: level,
+              effective: level + 1,
+            });
+            const named =
+              iconTip.includes("号令") && tooltip.includes(dice) && tooltip.includes("号令");
+            return {
+              ok: marked && up && plainRow && named,
+              detail: `アイコンの印=${marked}（上昇=${up}） 行の数字は素=${plainRow} 内訳に効果名=${named}（能力値=${chc}）`,
+            };
+          },
+        );
       },
       TAG,
     ),
@@ -140,10 +137,9 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const actor = window.__actor(`${tag}_char`, "character");
+        const actor = window.__fx.char();
         const sheet = actor.sheet;
-        if (!sheet.rendered) await sheet.render(true);
-        await window.__setMode(sheet, "play");
+        await window.__openSheet(sheet, "play");
 
         const { group } = CONFIG.EMOKLORE.skills.search;
         // 見出しは系統の枠の先頭。search の行が入っている枠から引く
@@ -153,7 +149,8 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
             ?.closest(".em-skill-group")
             ?.querySelector<HTMLElement>(".em-skill-group__label");
 
-        const [effect] = await actor.createEmbeddedDocuments("ActiveEffect", [
+        return window.__withEffect(
+          actor,
           {
             name: `${tag}_動揺`,
             system: {
@@ -167,25 +164,23 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
               ],
             },
           },
-        ]);
-        try {
-          await window.__waitFor(() => label()?.classList.contains("em-mod-mark") ?? false, {
-            soft: true,
-            label: "見出しの色付け",
-          });
-          const marked = label()?.classList.contains("em-mod-mark") ?? false;
-          const down = label()?.classList.contains("em-mod-mark--down") ?? false;
-          const named = (label()?.dataset.tooltipHtml ?? "").includes("動揺");
-          const plainRow = !sheet.element.querySelector(
-            '.em-skill-row[data-skill="search"] .em-target.em-mod-mark',
-          );
-          return {
-            ok: marked && down && named && plainRow,
-            detail: `見出しの印=${marked}（下降=${down}） 内訳に効果名=${named} 行の数字は素=${plainRow}（系統=${group}）`,
-          };
-        } finally {
-          await effect!.delete();
-        }
+          async () => {
+            await window.__waitFor(() => label()?.classList.contains("em-mod-mark") ?? false, {
+              soft: true,
+              label: "見出しの色付け",
+            });
+            const marked = label()?.classList.contains("em-mod-mark") ?? false;
+            const down = label()?.classList.contains("em-mod-mark--down") ?? false;
+            const named = (label()?.dataset.tooltipHtml ?? "").includes("動揺");
+            const plainRow = !sheet.element.querySelector(
+              '.em-skill-row[data-skill="search"] .em-target.em-mod-mark',
+            );
+            return {
+              ok: marked && down && named && plainRow,
+              detail: `見出しの印=${marked}（下降=${down}） 内訳に効果名=${named} 行の数字は素=${plainRow}（系統=${group}）`,
+            };
+          },
+        );
       },
       TAG,
     ),
@@ -195,13 +190,13 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const actor = window.__actor(`${tag}_char`, "character");
+        const actor = window.__fx.char();
         const sheet = actor.sheet;
-        if (!sheet.rendered) await sheet.render(true);
-        await window.__setMode(sheet, "play");
+        await window.__openSheet(sheet, "play");
 
         const row = () => sheet.element.querySelector('.em-skill-row[data-skill="search"]');
-        const [effect] = await actor.createEmbeddedDocuments("ActiveEffect", [
+        return window.__withEffect(
+          actor,
           {
             name: `${tag}_混乱`,
             system: {
@@ -216,25 +211,23 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
               ],
             },
           },
-        ]);
-        try {
-          await window.__waitFor(() => row()?.querySelector(".em-target.em-mod-mark"), {
-            soft: true,
-            label: "行の色付け",
-          });
-          const target = row()?.querySelector(".em-target");
-          const level = row()?.querySelector(".em-skill-row__level");
-          const targetDown = target?.classList.contains("em-mod-mark--down") ?? false;
-          const levelUp =
-            (level?.classList.contains("em-mod-mark") ?? false) &&
-            !level?.classList.contains("em-mod-mark--down");
-          return {
-            ok: targetDown && levelUp,
-            detail: `判定値-2は下降の色=${targetDown} ／ ダイス+1は上昇の色=${levelUp}`,
-          };
-        } finally {
-          await effect!.delete();
-        }
+          async () => {
+            await window.__waitFor(() => row()?.querySelector(".em-target.em-mod-mark"), {
+              soft: true,
+              label: "行の色付け",
+            });
+            const target = row()?.querySelector(".em-target");
+            const level = row()?.querySelector(".em-skill-row__level");
+            const targetDown = target?.classList.contains("em-mod-mark--down") ?? false;
+            const levelUp =
+              (level?.classList.contains("em-mod-mark") ?? false) &&
+              !level?.classList.contains("em-mod-mark--down");
+            return {
+              ok: targetDown && levelUp,
+              detail: `判定値-2は下降の色=${targetDown} ／ ダイス+1は上昇の色=${levelUp}`,
+            };
+          },
+        );
       },
       TAG,
     ),
@@ -244,10 +237,9 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const actor = window.__actor(`${tag}_char`, "character");
+        const actor = window.__fx.char();
         const sheet = actor.sheet;
-        if (!sheet.rendered) await sheet.render(true);
-        await window.__setMode(sheet, "play");
+        await window.__openSheet(sheet, "play");
 
         const base = actor.system.baseSkills.knowledge.target;
         // 基本技能のキーは技能グループと同じ綴りなので、判定の引き方まで見て行を特定する
@@ -257,7 +249,8 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
             ?.closest(".em-skill-row")
             ?.querySelector<HTMLElement>(".em-target");
 
-        const [effect] = await actor.createEmbeddedDocuments("ActiveEffect", [
+        return window.__withEffect(
+          actor,
           {
             name: `${tag}_下調べ`,
             system: {
@@ -271,24 +264,22 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
               ],
             },
           },
-        ]);
-        try {
-          await window.__waitFor(() => cell()?.textContent.trim() === String(base + 1), {
-            soft: true,
-            label: "基本技能の行への反映",
-          });
-          const applied = cell();
-          const ok =
-            applied?.textContent.trim() === String(base + 1) &&
-            applied.classList.contains("em-mod-mark") &&
-            (applied.dataset.tooltipHtml ?? "").includes("下調べ");
-          return {
-            ok,
-            detail: `基本技能の判定値 ${base} → ${applied?.textContent.trim()}（強調=${applied?.classList.contains("em-mod-mark")}）`,
-          };
-        } finally {
-          await effect!.delete();
-        }
+          async () => {
+            await window.__waitFor(() => cell()?.textContent.trim() === String(base + 1), {
+              soft: true,
+              label: "基本技能の行への反映",
+            });
+            const applied = cell();
+            const ok =
+              applied?.textContent.trim() === String(base + 1) &&
+              applied.classList.contains("em-mod-mark") &&
+              (applied.dataset.tooltipHtml ?? "").includes("下調べ");
+            return {
+              ok,
+              detail: `基本技能の判定値 ${base} → ${applied?.textContent.trim()}（強調=${applied?.classList.contains("em-mod-mark")}）`,
+            };
+          },
+        );
       },
       TAG,
     ),
@@ -298,16 +289,16 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const actor = window.__actor(`${tag}_char`, "character");
+        const actor = window.__fx.char();
         const sheet = actor.sheet;
-        if (!sheet.rendered) await sheet.render(true);
-        await window.__setMode(sheet, "play");
+        await window.__openSheet(sheet, "play");
 
         const base = actor.system.skills.search.target;
         const cell = () =>
           sheet.element.querySelector<HTMLElement>('.em-skill-row[data-skill="search"] .em-target');
 
-        const [effect] = await actor.createEmbeddedDocuments("ActiveEffect", [
+        return window.__withEffect(
+          actor,
           {
             name: `${tag}_一時強化`,
             system: {
@@ -316,32 +307,30 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
               ],
             },
           },
-        ]);
-        try {
-          await window.__waitFor(() => cell()?.classList.contains("em-mod-mark") ?? false, {
-            soft: true,
-            label: "強調の描画",
-          });
-          const armed = cell()?.classList.contains("em-mod-mark") ?? false;
+          async (effect) => {
+            await window.__waitFor(() => cell()?.classList.contains("em-mod-mark") ?? false, {
+              soft: true,
+              label: "強調の描画",
+            });
+            const armed = cell()?.classList.contains("em-mod-mark") ?? false;
 
-          await effect!.update({ disabled: true });
-          await window.__waitFor(() => cell() && !cell()!.classList.contains("em-mod-mark"), {
-            soft: true,
-            label: "強調の解除",
-          });
-          const plain = cell();
-          const ok =
-            armed &&
-            plain?.textContent.trim() === String(base) &&
-            !plain?.classList.contains("em-mod-mark") &&
-            plain?.dataset.tooltipHtml === undefined;
-          return {
-            ok,
-            detail: `強調 付与=${armed} → 無効化で解除=${!plain?.classList.contains("em-mod-mark")}、値=${plain?.textContent.trim()}（基準${base}）`,
-          };
-        } finally {
-          await effect!.delete();
-        }
+            await effect.update({ disabled: true });
+            await window.__waitFor(() => cell() && !cell()!.classList.contains("em-mod-mark"), {
+              soft: true,
+              label: "強調の解除",
+            });
+            const plain = cell();
+            const ok =
+              armed &&
+              plain?.textContent.trim() === String(base) &&
+              !plain?.classList.contains("em-mod-mark") &&
+              plain?.dataset.tooltipHtml === undefined;
+            return {
+              ok,
+              detail: `強調 付与=${armed} → 無効化で解除=${!plain?.classList.contains("em-mod-mark")}、値=${plain?.textContent.trim()}（基準${base}）`,
+            };
+          },
+        );
       },
       TAG,
     ),
@@ -351,17 +340,17 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const actor = window.__actor(`${tag}_npc`, "npc");
+        const actor = window.__fx.npc();
         const sheet = actor.sheet;
-        if (!sheet.rendered) await sheet.render(true);
-        await window.__setMode(sheet, "play");
+        await window.__openSheet(sheet, "play");
         sheet.changeTab("skills", "primary");
 
         const base = actor.system.skills.search.target;
         const cell = () =>
           sheet.element.querySelector('.em-skill-row[data-skill="search"] .em-target');
 
-        const [effect] = await actor.createEmbeddedDocuments("ActiveEffect", [
+        return window.__withEffect(
+          actor,
           {
             name: `${tag}_npc強化`,
             system: {
@@ -370,23 +359,21 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
               ],
             },
           },
-        ]);
-        try {
-          await window.__waitFor(() => cell()?.textContent.trim() === String(base + 2), {
-            soft: true,
-            label: "実効値の反映",
-          });
-          const applied = cell();
-          const ok =
-            applied?.textContent.trim() === String(base + 2) &&
-            applied.classList.contains("em-mod-mark");
-          return {
-            ok,
-            detail: `判定値 ${base} → ${applied?.textContent.trim()}（強調=${applied?.classList.contains("em-mod-mark")}）`,
-          };
-        } finally {
-          await effect!.delete();
-        }
+          async () => {
+            await window.__waitFor(() => cell()?.textContent.trim() === String(base + 2), {
+              soft: true,
+              label: "実効値の反映",
+            });
+            const applied = cell();
+            const ok =
+              applied?.textContent.trim() === String(base + 2) &&
+              applied.classList.contains("em-mod-mark");
+            return {
+              ok,
+              detail: `判定値 ${base} → ${applied?.textContent.trim()}（強調=${applied?.classList.contains("em-mod-mark")}）`,
+            };
+          },
+        );
       },
       TAG,
     ),
@@ -396,17 +383,17 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
     assertInPage(
       page,
       async (tag) => {
-        const actor = window.__actor(`${tag}_char`, "character");
+        const actor = window.__fx.char();
         const sheet = actor.sheet;
-        if (!sheet.rendered) await sheet.render(true);
-        await window.__setMode(sheet, "play");
+        await window.__openSheet(sheet, "play");
 
         const base = actor.system.skills.search.target;
         const level = actor.system.skills.search.level;
         const cell = () =>
           sheet.element.querySelector<HTMLElement>('.em-skill-row[data-skill="search"] .em-target');
 
-        const [effect] = await actor.createEmbeddedDocuments("ActiveEffect", [
+        return window.__withEffect(
+          actor,
           {
             name: `${tag}_練達`,
             system: {
@@ -420,27 +407,25 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
               ],
             },
           },
-        ]);
-        try {
-          await window.__waitFor(() => cell()?.textContent.trim() === String(base + level), {
-            soft: true,
-            label: "式の評価と反映",
-          });
-          const applied = cell();
-          // 金額はセルの差分と同じ評価を通る。ずれていたら効果名だけになるので、
-          // 「+レベル」が出ていること自体が突き合わせの成立を意味する
-          const tooltip = applied?.dataset.tooltipHtml ?? "";
-          const ok =
-            applied?.textContent.trim() === String(base + level) &&
-            tooltip.includes(`+${level}`) &&
-            tooltip.includes("練達");
-          return {
-            ok,
-            detail: `判定値 ${base} → ${applied?.textContent.trim()}（内訳に +${level} と効果名=${ok}）`,
-          };
-        } finally {
-          await effect!.delete();
-        }
+          async () => {
+            await window.__waitFor(() => cell()?.textContent.trim() === String(base + level), {
+              soft: true,
+              label: "式の評価と反映",
+            });
+            const applied = cell();
+            // 金額はセルの差分と同じ評価を通る。ずれていたら効果名だけになるので、
+            // 「+レベル」が出ていること自体が突き合わせの成立を意味する
+            const tooltip = applied?.dataset.tooltipHtml ?? "";
+            const ok =
+              applied?.textContent.trim() === String(base + level) &&
+              tooltip.includes(`+${level}`) &&
+              tooltip.includes("練達");
+            return {
+              ok,
+              detail: `判定値 ${base} → ${applied?.textContent.trim()}（内訳に +${level} と効果名=${ok}）`,
+            };
+          },
+        );
       },
       TAG,
     ),

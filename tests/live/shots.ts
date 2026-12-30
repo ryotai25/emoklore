@@ -14,17 +14,10 @@
 //   --probe         シートの min-width を打ち消して、下限より狭い姿も撮る
 //   --matrix full   幅の変種もライト／ダークの両方で撮る（既定はライトのみ）
 
-import { closeBrowser, ensureChrome, openPage, type Page } from "./lib/cdp.ts";
-import { ORIGIN, WORLD } from "./lib/config.ts";
-import { build, joinAsUser, preflight, startFoundry } from "./lib/foundry.ts";
-import { DICE, installPageHelpers, messageOf, pinDice } from "./lib/harness.ts";
-import {
-  createShotFixtures,
-  markShotMessages,
-  messageMarker,
-  SHOT_NAMES,
-  sweepShotFixtures,
-} from "./lib/shot-fixtures.ts";
+import { SHOT_FLAG } from "./lib/config.ts";
+import { withFoundry } from "./lib/foundry.ts";
+import { DICE, pinDice } from "./lib/harness.ts";
+import { createShotFixtures, SHOT_NAMES } from "./lib/shot-fixtures.ts";
 import { createCardScenes } from "./lib/shot-scenes.ts";
 import {
   captureCard,
@@ -67,7 +60,7 @@ const WIDTHS: { width: number; probe?: boolean }[] = [
 
 const CHARACTER = { actor: SHOT_NAMES.character };
 const TABS = ["skills", "biography", "items", "effects"];
-const MODES = ["play", "edit"];
+const MODES = ["play", "edit"] as const;
 
 /** タブを持つ軽量シート。既定寸法のまま、タブ×モードで撮る */
 const TABBED_SHEETS = [
@@ -98,30 +91,8 @@ const take = async (
   log(`  ${name}  ${size.width}×${size.height}`);
 };
 
-preflight();
-
-if (process.env.SKIP_BUILD !== "1") {
-  log("ビルド中…");
-  build();
-}
-
-log(`Foundryを起動中… ${ORIGIN}（world=${WORLD}）`);
-const foundryProc = await startFoundry();
-
-// 後始末が見る。採取のあいだは try の中の page を使う
-let opened: Page | undefined;
-let failed = false;
-
-try {
-  await ensureChrome();
-  const page = await openPage();
-  opened = page;
-
-  const who = await joinAsUser(page);
-  log(`${who} でログインした`);
-
+const aborted = await withFoundry({ mark: SHOT_FLAG }, async (page) => {
   await page.viewport(VIEWPORT);
-  await installPageHelpers(page);
   await installShotHelpers(page);
   // 出目を固定する。振るたびに成功数が変わると、前後で比べられる絵にならない
   await pinDice(page, DICE.alwaysHit);
@@ -129,20 +100,12 @@ try {
   const chat = await openChat(page);
   log(`チャット欄を開いた（幅${Math.round(chat.width)}px）`);
 
-  const swept = await sweepShotFixtures(page);
-  if (swept.length > 0) log(`前回の残骸を削除: ${swept.join(", ")}`);
-
   const made = await createShotFixtures(page);
   log(`見本データを作成: ${made.join(", ")}`);
 
   log("チャットカードを作成中…");
-  const marker = await messageMarker(page);
   const cards = await createCardScenes(page);
-  // 作り終えた直後に印を付ける。付ける前に落ちたぶんはチャット欄に残る
-  const marked = await markShotMessages(page, marker);
-  log(
-    `カード${Object.keys(cards).length}枚（メッセージ${marked}件）: ${Object.keys(cards).join(", ")}`,
-  );
+  log(`カード${Object.keys(cards).length}枚: ${Object.keys(cards).join(", ")}`);
 
   for (const theme of THEMES) {
     await setTheme(page, theme);
@@ -207,25 +170,12 @@ try {
       await take(theme, `card-${name}`, (path) => captureCard(page, { messageId, path }));
     }
   }
-} catch (error) {
-  failed = true;
-  console.error(`\n採取が中断した: ${messageOf(error)}`);
-} finally {
-  if (opened) {
-    try {
-      const removed = await sweepShotFixtures(opened);
-      log(`\n見本データを削除: ${removed.join(", ") || "なし"}`);
-    } catch (error) {
-      console.error(`見本データの後始末に失敗した（手で消すこと）: ${messageOf(error)}`);
-    }
-    opened.close();
-  }
-  await closeBrowser();
-  foundryProc.kill();
-}
+});
+
+if (aborted !== null) console.error(`\n採取が中断した: ${aborted}`);
 
 log(`\n${"─".repeat(60)}`);
-if (failed) {
+if (aborted !== null) {
   console.error(`採取 NG: ${shots}枚まで撮って中断した`);
   process.exit(1);
 }
