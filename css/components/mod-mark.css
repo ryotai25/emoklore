@@ -1,0 +1,27 @@
+/* 効果が掛かっていることの印。色の規則はここ1箇所が持つ。
+
+   色を付ける場所を「効果が掛かっている対象」に揃えてある — 技能ひとつに掛かる効果は
+   その行の数字（判定値・Lv）、系統に掛かる効果は系統の見出し、能力値に掛かる効果は
+   能力値アイコン。行ごとの数字を全部光らせると、どこに掛かった効果なのかが読めなくなる。
+
+   上がっていれば既定の色、下がっていれば --down。内訳は印を付けた要素のツールチップが持つ。
+   枠線を currentColor で引いている要素（em-target）は、枠の色も一緒に変わる */
+
+@layer components {
+  /* position: relative は技能行のため — 行は名前のリンクが擬似要素で行全体を
+     覆っており（skill-row.css）、持ち上げないとホバーがこの要素に届かない */
+  .em-mod-mark {
+    position: relative;
+    color: var(--emoklore-modified);
+  }
+
+  .em-mod-mark--down {
+    color: var(--emoklore-modified-down);
+  }
+
+  /* 数字に付けるときは太らせる。**アイコンには付けない** — Font Awesome は書体の太さで
+     字形を選ぶので、太さを変えるとアイコンが出なくなる */
+  .em-mod-mark--value {
+    font-weight: 600;
+  }
+}

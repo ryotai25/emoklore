@@ -225,10 +225,13 @@
       "skillName": "{name}",
       "baseSkill": "*{name}",
       "extraSkill": "★{name}",
+      "baseSkillMark": "＊",
+      "extraSkillMark": "★",
       "specialization": "{name}: {specialization}",
       "characteristicName": "{name}",
       "initiativeBasis": "{characteristic} + {skill}",
       "level": "Lv.{level}",
+      "levelPrefix": "Lv.",
       "damage": "{dice} + {attackPower}",
       "resonantEmotion": "{emotion} ({attribute})",
       "emotionAttribute": "({attribute})",
@@ -254,7 +257,10 @@
           "items": "Items",
           "effects": "Effects"
         },
-        "Specialization": "Specialization"
+        "Specialization": "Specialization",
+        "UngroupedSkills": "Other",
+        "SkillPointsRemaining": "Skill pts: {remaining} left / {max}",
+        "CharPointsRemaining": "Ability pts: {remaining} left / {max}"
       },
       "npc": {
         "tab": {
@@ -270,7 +276,9 @@
           "status": "Status",
           "attacks": "Attacks",
           "effects": "Effects"
-        }
+        },
+        "DiceCount": "{dice}DM",
+        "JudgelessCheck": "No roll ({successes} successes)"
       },
       "rowMenu": {
         "Open": "Open",

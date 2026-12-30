@@ -139,8 +139,8 @@ export const createShotFixtures = (page) =>
         "system.resources.resonance.value": 4,
       });
 
-      // カスタム技能は3区分を1本ずつ。閲覧モードでは base だけがチップ列へ回り、
-      // 残り2本が技能リストに並ぶ（`buildSkillsContext` の振り分け）
+      // カスタム技能は3区分を1本ずつ。閲覧モードでは系統の枠の中で、base が
+      // 基本技能の並びに、残り2本が修得技能の並びに入る（`buildSkillsContext` の振り分け）
       await char.createEmbeddedDocuments("Item", [
         {
           name: "都市伝説",
@@ -210,8 +210,8 @@ export const createShotFixtures = (page) =>
         "system.skills.search.level": 2,
         "system.skills.debate.level": 1,
         "system.skills.insider.level": 3,
-        // 基本技能は選んだものだけが閲覧モードに並ぶ。何も選ばないと欄ごと消えて
-        // チップの見た目が撮れないので、聞き込みで使いそうな3つを選んでおく
+        // 基本技能は選んだものだけが閲覧モードに並ぶ。何も選ばないと基本技能の行が
+        // 1つも撮れないので、聞き込みで使いそうな3つを選んでおく
         "system.shownBaseSkills": ["negotiations", "knowledge", "news"],
       });
       // アイテムタブと効果タブに行が写るように、武器・防具と状態異常をひとつずつ。

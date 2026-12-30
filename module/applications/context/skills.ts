@@ -9,14 +9,30 @@
 import type { CharacterLikeDataModel } from "../../data/character-like";
 import type { EmokloreActor } from "../../documents/actor";
 import { calculateTotalSkillPoints, SKILL_POINT_MAX } from "../../rules/character-points";
+import { SKILL_LEVEL_MAX } from "../../rules/limits";
 import { resolveSkillRoll } from "../../rules/skill-roll";
 import { type AttributedChange, resolveRowScopes } from "../../utils/effect-breakdown";
 import type { ModifierTarget } from "../../utils/effect-keys";
 import { typedEntries } from "../../utils/object";
 import { describeSkill, SHEET_CONTEXT } from "../../utils/skill";
 import { buildSkillLevelSegments } from "../helpers";
-import type { BaseSkillRow, CustomSkillRow, SkillRow, SkillRowMod, SkillsContext } from "../types";
-import { buildRowMod, collectModifierChanges } from "./skill-mods";
+import type {
+  BaseSkillRow,
+  CustomSkillRow,
+  ScopeMod,
+  SkillEditGroup,
+  SkillGroupSection,
+  SkillPlayRow,
+  SkillRow,
+  SkillRowMod,
+  SkillsContext,
+} from "../types";
+import {
+  buildCharacteristicMod,
+  buildRowMod,
+  buildScopeMod,
+  collectModifierChanges,
+} from "./skill-mods";
 
 /** 能力値と技能を持つアクター。character と npc のシートがこの形に絞って渡す */
 export type CharacterLikeActor = EmokloreActor & { system: CharacterLikeDataModel };
@@ -85,6 +101,7 @@ const buildBaseSkills = (actor: CharacterLikeActor, changes: AttributedChange[])
   typedEntries(actor.system.baseSkills).map(([key, { characteristic, target }]) => ({
     ...describeSkill({ kind: "base", key }, characteristic, SHEET_CONTEXT),
     key,
+    group: CONFIG.EMOKLORE.baseSkills[key].group,
     target,
     rollMod: buildRollMod(
       actor,
@@ -121,6 +138,7 @@ const buildCustomSkills = (
         SHEET_CONTEXT,
       ),
       id,
+      group: entry.group,
       level: entry.level,
       target: entry.target,
       isBase: entry.isBase,
@@ -159,27 +177,159 @@ const sumSkillPoints = (
   );
 };
 
-/** 技能タブ。閲覧と編集でカスタム技能の並べ先が変わる */
+/** Lvの段。修得レベルぶんだけ塗る */
+const buildPips = (level: number): boolean[] =>
+  Array.from({ length: SKILL_LEVEL_MAX }, (_, index) => index < level);
+
+/**
+ * 閲覧モードの系統ごとの枠を組む。
+ *
+ * 系統（技能グループ）を見出しにして、修得技能を先、基本技能を後に並べる。DLに
+ * 「〈観察眼〉か〈＊知覚〉で」と言われたとき、代わりに振れる技能が同じ枠の中に揃う。
+ * 修得技能が先なのは、同じ系統なら修得しているほうを振るのがふつうだから。
+ *
+ * 未修得の技能は出さない。行を1つも持たない系統は枠ごと落とす（NPCは基本技能も
+ * 選んだものしか出さないので、空の系統ができる）。
+ *
+ * @param shownBaseSkills 出す基本技能のキー。渡さなければ全件
+ */
+const buildSkillGroups = (
+  changes: AttributedChange[],
+  skills: Record<string, SkillRow>,
+  baseSkills: BaseSkillRow[],
+  customSkills: CustomSkillRow[],
+  shownBaseSkills?: ReadonlySet<string>,
+): SkillGroupSection[] => {
+  // 同じ能力値のアイコンは何行にも出るので、能力値ごとに1回だけ組む
+  const characteristicMods = new Map<string, ScopeMod | null>();
+  const characteristicMod = (key: string): ScopeMod | null => {
+    if (!characteristicMods.has(key)) {
+      characteristicMods.set(key, buildCharacteristicMod(changes, key));
+    }
+    return characteristicMods.get(key) ?? null;
+  };
+
+  const toRow = (
+    row: SkillRow | BaseSkillRow | CustomSkillRow,
+    ref: Pick<SkillPlayRow, "rollType" | "skillKey" | "itemId">,
+    level: number | null,
+  ): SkillPlayRow => ({
+    ...ref,
+    mark: row.mark,
+    name: row.nameLabel,
+    level,
+    pips: level === null ? [] : buildPips(level),
+    rollMod: row.rollMod,
+    characteristicIcon: row.characteristicIcon,
+    characteristicMod: characteristicMod(row.characteristic),
+  });
+
+  // 系統ごとに、修得技能と基本技能を別々に溜めてから繋ぐ
+  const learned = new Map<string, SkillPlayRow[]>();
+  const base = new Map<string, SkillPlayRow[]>();
+  const push = (bucket: Map<string, SkillPlayRow[]>, group: string, row: SkillPlayRow): void => {
+    bucket.set(group, [...(bucket.get(group) ?? []), row]);
+  };
+
+  for (const [key, { group }] of typedEntries(CONFIG.EMOKLORE.skills)) {
+    const row = skills[key];
+    if (!row || row.level <= 0) continue;
+    push(learned, group, toRow(row, { rollType: "skill", skillKey: key, itemId: "" }, row.level));
+  }
+  for (const row of baseSkills) {
+    if (shownBaseSkills && !shownBaseSkills.has(row.key)) continue;
+    push(
+      base,
+      row.group,
+      toRow(row, { rollType: "base-skill", skillKey: row.key, itemId: "" }, null),
+    );
+  }
+  for (const row of customSkills) {
+    const ref = { rollType: "custom-skill", skillKey: "", itemId: row.id } as const;
+    // ベース区分は修得の概念が無いので、レベルによらず常に出す
+    if (row.isBase) push(base, row.group, toRow(row, ref, null));
+    else if (row.level > 0) push(learned, row.group, toRow(row, ref, row.level));
+  }
+
+  const sections: SkillGroupSection[] = typedEntries(CONFIG.EMOKLORE.skillGroups).map(
+    ([key, { label }]) => ({
+      key,
+      label,
+      mod: buildScopeMod(changes, { kind: "collection", collection: "skillGroups", key }),
+      rows: [...(learned.get(key) ?? []), ...(base.get(key) ?? [])],
+    }),
+  );
+  // どの系統にも属さないカスタム技能は、最後の枠にまとめる。系統の効果を受けないので
+  // 見出しに色が付くことも無い
+  sections.push({
+    key: "",
+    label: _loc("EMOKLORE.Sheet.character.UngroupedSkills"),
+    mod: null,
+    rows: [...(learned.get("") ?? []), ...(base.get("") ?? [])],
+  });
+
+  return sections.filter((section) => section.rows.length > 0);
+};
+
+/**
+ * 編集モードの系統ごとの区切りを組む。
+ *
+ * 閲覧モードと同じ系統の順で、組込技能を先、カスタム技能を後に並べる。閲覧と違って
+ * 未修得の技能も全件出す（レベルを付ける場所なので）。組込の基本技能は編集する項目が
+ * 無いので出ない。カスタム技能は編集・削除の口が要るので、ベース区分も含めて出す。
+ */
+const buildSkillEditGroups = (
+  skills: Record<string, SkillRow>,
+  customSkills: CustomSkillRow[],
+): SkillEditGroup[] => {
+  const sections: SkillEditGroup[] = typedEntries(CONFIG.EMOKLORE.skillGroups).map(
+    ([key, { label }]) => ({
+      key,
+      label,
+      skills: typedEntries(CONFIG.EMOKLORE.skills).flatMap(([skillKey, { group }]) => {
+        const row = skills[skillKey];
+        return group === key && row ? [{ key: skillKey, row }] : [];
+      }),
+      customSkills: customSkills.filter((skill) => skill.group === key),
+    }),
+  );
+  sections.push({
+    key: "",
+    label: _loc("EMOKLORE.Sheet.character.UngroupedSkills"),
+    skills: [],
+    customSkills: customSkills.filter((skill) => skill.group === ""),
+  });
+
+  return sections.filter((section) => section.skills.length > 0 || section.customSkills.length > 0);
+};
+
+/**
+ * 技能タブ。
+ *
+ * 閲覧モードは系統ごとの枠（`skillGroups`）、編集モードは系統で区切った1本のリスト
+ * （`skillEditGroups`）を描く。使わない側は組まない
+ *
+ * @param shownBaseSkills 閲覧モードに出す基本技能のキー。渡さなければ全件（NPCだけが絞る）
+ */
 export const buildSkillsContext = (
   actor: CharacterLikeActor,
-  { isPlay }: { isPlay: boolean },
+  { isPlay, shownBaseSkills }: { isPlay: boolean; shownBaseSkills?: ReadonlySet<string> },
 ): SkillsContext => {
   // 効果のchangeは行をまたいで同じものを見るので、1描画で1回だけ集める
   const changes = collectModifierChanges(actor);
   const skills = buildSkills(actor, changes);
+  const baseSkills = buildBaseSkills(actor, changes);
   const customSkills = buildCustomSkills(actor, changes);
-  const base = customSkills.filter((skill) => skill.isBase);
+  // ベース技能はレベルを持たないので技能ポイントを消費しない
   const leveled = customSkills.filter((skill) => !skill.isBase);
 
   return {
-    skills,
-    baseSkills: buildBaseSkills(actor, changes),
-    // 閲覧モードのベース技能はチップ列に並ぶ。編集モードは編集・削除の口が要るので
-    // 区分に関わらず技能リストへ出す（組込の基本技能は編集する項目が無いので出ない）
-    customSkills: isPlay ? leveled : customSkills,
-    customBaseSkills: isPlay ? base : [],
-    // ベース技能はレベルを持たないので技能ポイントを消費しない
-    skillPointSum: sumSkillPoints(skills, leveled),
+    baseSkills,
+    skillEditGroups: isPlay ? [] : buildSkillEditGroups(skills, customSkills),
+    skillGroups: isPlay
+      ? buildSkillGroups(changes, skills, baseSkills, customSkills, shownBaseSkills)
+      : [],
+    skillPointRemaining: SKILL_POINT_MAX - sumSkillPoints(skills, leveled),
     skillPointMax: SKILL_POINT_MAX,
   };
 };

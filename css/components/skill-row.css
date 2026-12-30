@@ -1,44 +1,16 @@
-/* 技能の一覧と各行。閲覧と編集で列構成が変わる */
+/* 技能1行。閲覧は系統の枠（skill-group.css）、編集はリスト（skill-list.css）の
+   列トラックに subgrid で載る。列構成はモードで変わる */
 
 @layer components {
-  /* 列トラックはリストが持ち、各行が subgrid で共有する。
-     行ごとに解決させると Lv や目標値の桁数で列位置がずれる。
-
-     名前は auto（全行の最長に揃う）。1fr にすると名前列が余白を吸って
-     Lv が遠くまで押し出される。余りはバーに回す。
-     列間の基本は詰めておき、Lvから右は要素ごとに margin で間隔を足す */
-  .em-skill-list {
-    display: grid;
-    grid-template-columns: auto auto minmax(3rem, 1fr) auto var(--emoklore-row-control-size);
-    row-gap: var(--spacer-2);
-    column-gap: var(--spacer-4);
-    padding: var(--spacer-8);
-    align-content: start;
-  }
-
-  /* 閲覧: 技能名・Lv・バー・目標値・能力値アイコンの5列 */
   .em-skill-row {
     display: grid;
     grid-column: 1 / -1;
     grid-template-columns: subgrid;
     align-items: center;
     /* subgrid の行に左右の padding/margin を足すとトラックがずれるので、
-       余白は縦だけにする。横の余白はリスト側の padding が持つ */
+       余白は縦だけにする。横の余白は枠・リスト側が持つ */
     padding: var(--spacer-4) 0;
     border-radius: var(--emoklore-progress-radius-small);
-  }
-
-  /* 編集は列構成が違う（技能名・分野・段入力・目標値・能力値の5列）ので、
-     リスト側のトラックを差し替える。行は閲覧と同じく subgrid で載るため、
-     能力値がselectの行とテキストの行が混在しても縦のラインが揃う。
-     段入力は 1fr で伸ばす。以前の range-picker は幅が足りず操作しづらかった */
-  /* 末尾の1列はカスタム技能の編集・削除。組込技能の行は5つしか要素を持たないので
-     そこが空くだけで、縦のラインは崩れない。行側に grid-column を書き足すと
-     subgrid の前提が崩れるため、トラックはここで足す */
-  .em-skill-list--edit {
-    grid-template-columns:
-      minmax(5rem, 1fr) 1fr minmax(5rem, 1fr) auto minmax(4rem, auto)
-      auto;
   }
 
   /* 行の高さは中身のいちばん高いものに引きずられる。selectを持つ技能だけ
@@ -60,28 +32,37 @@
     min-width: 0;
   }
 
-  /* Lvから右は、列間の基本（4px）に足して要素ごとに間隔を持たせる。
-     目標値の見た目そのものは components/target.css が持つ（チップと共有） */
+  .em-skill-row__mark {
+    text-align: center;
+  }
+
+  /* 段から右は、列間の基本（4px）に足して要素ごとに間隔を持たせる。
+     目標値の見た目そのものは components/target.css が持つ */
   .em-skill-row .em-target {
     margin-inline-start: var(--spacer-4);
   }
 
-  /* ダイスボーナスが効いている行のLv表示。判定値と同じ印の色で知らせる */
-  .em-skill-row__level--modified {
-    color: var(--emoklore-modified);
-    font-weight: 600;
+  /* Lv は右に寄せて段にくっつける。数字と段でひとまとまりに読ませる */
+  .em-skill-row__level {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 「Lv.」は添え字。数字のほうを読ませるので、小さく沈める */
+  .em-skill-row__level-prefix {
+    color: var(--color-text-subtle);
+    font-size: var(--font-size-11);
+  }
+
+  /* 効果で動いているLvは em-mod-mark の色になる。添え字も同じ色に揃える */
+  .em-mod-mark > .em-skill-row__level-prefix {
+    color: inherit;
   }
 
   .em-skill-row__stat {
     display: flex;
     justify-content: center;
     margin-inline-start: var(--spacer-4);
-  }
-
-  /* バーの寸法は em-progress--sm が持つ。左の余白は margin ではなく
-     Lv側の padding で作る（margin だと width: 100% のぶんトラックからはみ出す） */
-  .em-skill-row__level {
-    padding-inline-end: var(--spacer-4);
   }
 
   /* ベース区分のカスタム技能は段入力の代わりにこれが入る。段のトラックを
@@ -144,12 +125,5 @@
       outline: 2px solid var(--button-focus-outline-color);
       outline-offset: -2px;
     }
-  }
-
-  /* 技能を作成。リストの外（下）に置くので、位置決めは置く側が持つ決まりに従い
-     ここでは持たず、character-sheet.css が余白を与える */
-  .em-skill-list__footer {
-    display: flex;
-    justify-content: center;
   }
 }

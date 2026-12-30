@@ -89,7 +89,7 @@ export async function run({ page, check }) {
         const sheet = game.actors.getName(`${tag}_kai`).sheet;
         await sheet.render(true);
         await window.__waitFor(
-          () => sheet.rendered && sheet.element?.querySelector(".em-kai__stats"),
+          () => sheet.rendered && sheet.element?.querySelector(".em-kai__header"),
           { label: "kaiシートの描画" },
         );
 
@@ -418,13 +418,13 @@ export async function run({ page, check }) {
       async (tag) => {
         const sheet = game.actors.getName(`${tag}_npc`).sheet;
         if (!sheet.rendered) await sheet.render(true);
-        // 組込技能の行は .em-skill-row[data-skill]（共鳴者と同じ行partial）。
-        // 編集モードの行はロールの口を持たないので、data-roll-type では数えられない
-        const count = () => sheet.element.querySelectorAll(".em-skill-row[data-skill]").length;
+        // 組込技能の行だけを数える（共鳴者と同じ行partial）。閲覧モードは基本技能も
+        // 同じ行の形で並ぶので判定の引き方で絞り、編集モードの行はロールの口を
+        // 持たないので行のクラスで数える
         await window.__setMode(sheet, "play");
-        const play = count();
+        const play = sheet.element.querySelectorAll(".em-skill-row a[data-roll-type=skill]").length;
         await window.__setMode(sheet, "edit");
-        const edit = count();
+        const edit = sheet.element.querySelectorAll(".em-skill-row--edit[data-skill]").length;
         await window.__setMode(sheet, "play");
         const all = Object.keys(CONFIG.EMOKLORE.skills).length;
         // フィクスチャは search だけ Lv.2。プレイは修得済みのみ、編集は全技能
@@ -511,19 +511,26 @@ export async function run({ page, check }) {
     ),
   );
 
-  await check("npcの効果タブが3区分を描き、閲覧モードでも有効/無効を切り替えられる", () =>
+  await check("npcの効果タブが編集で3区分を描き、閲覧モードでも有効/無効を切り替えられる", () =>
     assertInPage(
       page,
       async (tag) => {
         const actor = game.actors.getName(`${tag}_npc`);
         const sheet = actor.sheet;
         if (!sheet.rendered) await sheet.render(true);
+        // 区分の帯は、編集モードでは3つとも出す（作成の ＋ を置く場所）。閲覧モードでは
+        // 中身のある区分だけを出すので、空の帯が残っていないことを見る
+        const sectionEls = () => [
+          ...sheet.element.querySelectorAll("section.tab.effects [data-effect-type]"),
+        ];
+        await window.__setMode(sheet, "edit");
+        sheet.changeTab("effects", "primary");
+        const sections = sectionEls().map((el) => el.dataset.effectType);
         await window.__setMode(sheet, "play");
         sheet.changeTab("effects", "primary");
-
-        const sections = [
-          ...sheet.element.querySelectorAll("section.tab.effects [data-effect-type]"),
-        ].map((el) => el.dataset.effectType);
+        const emptyInPlay = sectionEls().filter(
+          (el) => !el.querySelector(".em-data-table__row"),
+        ).length;
 
         const [effect] = await actor.createEmbeddedDocuments("ActiveEffect", [
           { name: `${tag}_npc効果`, img: "icons/svg/aura.svg" },
@@ -542,10 +549,11 @@ export async function run({ page, check }) {
         await actor.deleteEmbeddedDocuments("ActiveEffect", [effect.id]);
         sheet.changeTab("skills", "primary");
 
-        const ok = sections.join(",") === "temporary,passive,inactive" && disabled;
+        const ok =
+          sections.join(",") === "temporary,passive,inactive" && emptyInPlay === 0 && disabled;
         return {
           ok,
-          detail: `区分=${sections.join("/") || "なし"} 閲覧モードの無効化=${disabled}`,
+          detail: `編集の区分=${sections.join("/") || "なし"} 閲覧の空の帯=${emptyInPlay} 閲覧モードの無効化=${disabled}`,
         };
       },
       TAG,
@@ -682,18 +690,26 @@ export async function run({ page, check }) {
     ),
   );
 
-  await check("kaiの効果タブが3区分を描き、効果の行が乗る", () =>
+  await check("kaiの効果タブが編集で3区分を描き、効果の行が乗る", () =>
     assertInPage(
       page,
       async (tag) => {
         const actor = game.actors.getName(`${tag}_kai`);
         const sheet = actor.sheet;
         if (!sheet.rendered) await sheet.render(true);
-        sheet.changeTab("effects", "primary");
-
-        const sections = [
+        // 区分の帯は、編集モードでは3つとも出す（作成の ＋ を置く場所）。閲覧モードでは
+        // 中身のある区分だけを出すので、空の帯が残っていないことを見る
+        const sectionEls = () => [
           ...sheet.element.querySelectorAll("section.tab.effects [data-effect-type]"),
-        ].map((el) => el.dataset.effectType);
+        ];
+        await window.__setMode(sheet, "edit");
+        sheet.changeTab("effects", "primary");
+        const sections = sectionEls().map((el) => el.dataset.effectType);
+        await window.__setMode(sheet, "play");
+        sheet.changeTab("effects", "primary");
+        const emptyInPlay = sectionEls().filter(
+          (el) => !el.querySelector(".em-data-table__row"),
+        ).length;
 
         const [effect] = await actor.createEmbeddedDocuments("ActiveEffect", [
           { name: `${tag}_kai効果`, img: "icons/svg/aura.svg" },
@@ -706,8 +722,12 @@ export async function run({ page, check }) {
         await actor.deleteEmbeddedDocuments("ActiveEffect", [effect.id]);
         sheet.changeTab("status", "primary");
 
-        const ok = sections.join(",") === "temporary,passive,inactive" && rendered;
-        return { ok, detail: `区分=${sections.join("/") || "なし"} 行の描画=${rendered}` };
+        const ok =
+          sections.join(",") === "temporary,passive,inactive" && emptyInPlay === 0 && rendered;
+        return {
+          ok,
+          detail: `編集の区分=${sections.join("/") || "なし"} 閲覧の空の帯=${emptyInPlay} 行の描画=${rendered}`,
+        };
       },
       TAG,
     ),
@@ -778,11 +798,11 @@ export async function run({ page, check }) {
           await window.__setMode(sheet, "edit");
           const boxes = sheet.element.querySelectorAll('[data-action="toggleBaseSkill"]').length;
 
-          // 1つ選ぶと、その1つだけがチップで並ぶ
+          // 1つ選ぶと、その1つだけが行として並ぶ
           await actor.update({ "system.shownBaseSkills": ["negotiations"] });
           await window.__setMode(sheet, "play");
           const chips = sheet.element.querySelectorAll(
-            ".em-chip[data-roll-type=base-skill]",
+            ".em-skill-row a[data-roll-type=base-skill]",
           ).length;
 
           const all = Object.keys(CONFIG.EMOKLORE.baseSkills).length;

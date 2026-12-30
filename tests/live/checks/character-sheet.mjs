@@ -40,20 +40,21 @@ export async function run({ page, check }) {
       page,
       async (tag) => {
         const sheet = game.actors.getName(`${tag}_char`).sheet;
-        // 技能行の根っこは両モード共通で .em-skill-row。判定ボタン（data-roll-type）は
-        // 閲覧モードにしか無いので、モードを跨いで数えるにはこちらを使う。
-        //
-        // カスタム技能（.em-skill-row--custom）は組込の35件に含まれないので除く。
-        // 除かないと、このチェックより先にカスタム技能を作った検証があるかどうかで
-        // 結果が変わる（実際 custom-skill.mjs が2本作る）
-        const count = () =>
-          sheet.element.querySelectorAll(".em-skill-row:not(.em-skill-row--custom)").length;
+        // 組込技能の行だけを数える。閲覧モードは基本技能・カスタム技能も同じ行の形で
+        // 並ぶので、判定の引き方（data-roll-type=skill）で絞る。編集モードの行は判定の口を
+        // 持たないので行のクラスで数え、カスタム技能（--custom）を除く。除かないと、
+        // このチェックより先にカスタム技能を作った検証があるかどうかで結果が変わる
+        // （実際 custom-skill.mjs が2本作る）
+        const playCount = () =>
+          sheet.element.querySelectorAll(".em-skill-row a[data-roll-type=skill]").length;
+        const editCount = () =>
+          sheet.element.querySelectorAll(".em-skill-row--edit:not(.em-skill-row--custom)").length;
 
         // 閲覧モードは修得済みの技能だけを出す。取得していない技能まで並べると
         // プレイ中に読めなくなるため
-        const play = count();
+        const play = playCount();
         await window.__setMode(sheet, "edit");
-        const edit = count();
+        const edit = editCount();
         await window.__setMode(sheet, "play");
 
         const all = Object.keys(CONFIG.EMOKLORE.skills).length;
@@ -64,6 +65,40 @@ export async function run({ page, check }) {
             ? `閲覧${play} → 編集${edit}（全${all}）`
             : `閲覧${play} 編集${edit} 全${all} isPlayMode=${sheet.isPlayMode}`,
         };
+      },
+      TAG,
+    ),
+  );
+
+  await check("技能ポイントの残りはスクロールしても右上に留まる", () =>
+    assertInPage(
+      page,
+      async (tag) => {
+        const sheet = game.actors.getName(`${tag}_char`).sheet;
+        if (!sheet.rendered) await sheet.render(true);
+        await window.__setMode(sheet, "edit");
+
+        try {
+          const tab = sheet.element.querySelector("section.tab.skills");
+          const cap = () => sheet.element.querySelector(".em-skill-list .em-cap");
+          await window.__waitFor(() => cap(), { label: "技能ポイントの表示" });
+
+          // いちばん下まで送る。sticky が効いていなければ、表示はタブの上へ流れて出ていく
+          tab.scrollTop = tab.scrollHeight;
+          await new Promise((r) => requestAnimationFrame(() => r()));
+
+          const scrolled = tab.scrollTop;
+          const view = tab.getBoundingClientRect();
+          const rect = cap().getBoundingClientRect();
+          const pinned = rect.top >= view.top - 1 && rect.bottom <= view.top + 60;
+          const right = view.right - rect.right < 40;
+          return {
+            ok: scrolled > 100 && pinned && right,
+            detail: `スクロール${Math.round(scrolled)}px → 上端から${Math.round(rect.top - view.top)}px・右端から${Math.round(view.right - rect.right)}px`,
+          };
+        } finally {
+          await window.__setMode(sheet, "play");
+        }
       },
       TAG,
     ),
@@ -127,7 +162,7 @@ export async function run({ page, check }) {
         try {
           await window.__waitFor(
             () =>
-              sheet.element.querySelectorAll(".em-skill-row[data-skill]").length ===
+              sheet.element.querySelectorAll(".em-skill-row a[data-roll-type=skill]").length ===
               Object.keys(CONFIG.EMOKLORE.skills).length,
             { label: "全技能の描画" },
           );
@@ -139,6 +174,7 @@ export async function run({ page, check }) {
           const floor = Math.round(sheet.element.getBoundingClientRect().width);
 
           // 分野つきは自由記述なのでどの幅でも折り返しうる。守れるのは表に載っている名前まで
+          // 基本技能も同じ行の形で並ぶので、一緒に見る（名前は組込技能より短い）
           const wrapped = [...sheet.element.querySelectorAll(".em-skill-row[data-skill]")]
             .map((row) => row.querySelector(".em-skill-row__name"))
             .filter((name) => {

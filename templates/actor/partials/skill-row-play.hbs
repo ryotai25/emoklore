@@ -1,26 +1,45 @@
 {{!--
-  技能1行（閲覧）。技能名がそのまま判定のトリガになる。
+  技能1行（閲覧）。修得技能・基本技能・カスタム技能が同じ形でここを通る。
+  技能名がそのまま判定のトリガになる。
 
-  判定値セルには効果込みの実効値（rollMod.target）を出す。効果で動いている行は
-  値を強調し、内訳は判定値セルのツールチップが持つ（data-tooltip-html は本体の
-  TooltipManager が cleanHTML を通して描く）。
+  判定値セルには効果込みの実効値（rollMod.target）を出す。色を付けるのは、その技能
+  ひとつを狙った効果で動いているときだけ。能力値に掛かる効果はアイコンが受け持つ。
+  色はどれも em-mod-mark が付ける（上がっていれば既定の色、下がっていれば --down）。内訳はそれぞれの要素の
+  ツールチップが持つ（data-tooltip-html は本体の TooltipManager が cleanHTML を通して描く）。
 
-  @param skill 技能の表示用データ
-  @param key   技能のキー
+  ツールチップは値のスパン自身に置く。本体の TooltipManager は event.target の
+  dataset しか見ないので、行に置くと内側の要素へ入った時点で消えてしまう。
+
+  @param row 技能の表示用データ（SkillPlayRow）
 --}}
-<div class="em-skill-row" data-skill="{{key}}">
-  {{! 印も分野も displayLabel が持つ。カスタム技能の行と同じ名乗り方になる }}
+<div class="em-skill-row"{{#if row.skillKey}} data-skill="{{row.skillKey}}"{{/if}}>
+  {{! 区分の印（＊ / ★）は名前と別の列に置く。名前の頭が全行で揃う }}
+  <span class="em-skill-row__mark">{{row.mark}}</span>
   <a
     class="em-skill-row__name"
     data-action="roll"
-    data-roll-type="skill"
-    data-skill="{{key}}"
-  >{{skill.displayLabel}}</a>
-  <span class="em-skill-row__level{{#if skill.rollMod.bonusApplies}} em-skill-row__level--modified{{/if}}">{{localize "EMOKLORE.Format.level" level=skill.level}}</span>
-  <progress class="em-progress em-progress--sm" value="{{skill.level}}" max="3"></progress>
+    data-roll-type="{{row.rollType}}"
+    {{#if row.skillKey}}data-skill="{{row.skillKey}}"{{/if}}
+    {{#if row.itemId}}data-item-id="{{row.itemId}}"{{/if}}
+  >{{row.name}}</a>
+  {{! 基本技能はレベルを持たないので、Lv と段は空ける（列は保つ） }}
+  <span class="em-skill-row__level{{#if row.rollMod.levelDirection}} em-mod-mark em-mod-mark--value{{#if (eq row.rollMod.levelDirection "down")}} em-mod-mark--down{{/if}}{{/if}}">
+    {{~#if row.level~}}
+      <span class="em-skill-row__level-prefix">{{localize "EMOKLORE.Format.levelPrefix"}}</span>{{row.level}}
+    {{~/if~}}
+  </span>
+  {{! 段は Lv の数字を目で拾うための補助。数字が読み上げられるので支援技術からは隠す }}
+  <span class="em-pips" aria-hidden="true">
+    {{~#each row.pips~}}
+      <i class="em-pips__pip{{#if this}} em-pips__pip--on{{/if}}"></i>
+    {{~/each~}}
+  </span>
   <span
-    class="em-target{{#if skill.rollMod.modified}} em-target--modified{{/if}}"
-    {{#if skill.rollMod.modified}}data-tooltip-html="{{skill.rollMod.tooltipHTML}}"{{/if}}
-  >{{skill.rollMod.target}}</span>
-  <i class="em-skill-row__stat fa-solid {{skill.characteristicIcon}}"></i>
+    class="em-target{{#if row.rollMod.targetDirection}} em-mod-mark em-mod-mark--value{{#if (eq row.rollMod.targetDirection "down")}} em-mod-mark--down{{/if}}{{/if}}"
+    {{#if row.rollMod.modified}}data-tooltip-html="{{row.rollMod.tooltipHTML}}"{{/if}}
+  >{{row.rollMod.target}}</span>
+  <i
+    class="em-skill-row__stat fa-solid {{row.characteristicIcon}}{{#if row.characteristicMod}} em-mod-mark{{#if (eq row.characteristicMod.direction "down")}} em-mod-mark--down{{/if}}{{/if}}"
+    {{#if row.characteristicMod}}data-tooltip-html="{{row.characteristicMod.tooltipHTML}}"{{/if}}
+  ></i>
 </div>

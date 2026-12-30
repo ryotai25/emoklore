@@ -1,0 +1,23 @@
+/* 小さな段。技能レベルを、数字の横で目で拾えるようにする補助。
+
+   値そのものは隣の数字が持つので、ここは飾りに近い（テンプレート側で aria-hidden）。
+   幅いっぱいのバーにしないのは、1〜3の値に行の面積を使わないため */
+
+@layer components {
+  .em-pips {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 0.6rem;
+    gap: var(--spacer-2);
+  }
+
+  .em-pips__pip {
+    height: 0.6rem;
+    border-radius: var(--emoklore-progress-radius-small);
+    background: var(--emoklore-track);
+  }
+
+  .em-pips__pip--on {
+    background: var(--emoklore-accent);
+  }
+}

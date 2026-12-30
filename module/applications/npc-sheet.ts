@@ -37,10 +37,9 @@ export class EmokloreNpcSheet extends EmokloreActorSheet {
       // 入れ子のpartialは再帰的に解決されないので、使うものをすべて並べる
       templates: [
         "templates/actor/skills.hbs",
-        "templates/actor/base-skills.hbs",
+        "templates/actor/partials/stat-tile.hbs",
         "templates/actor/partials/skill-row-play.hbs",
         "templates/actor/partials/skill-row-edit.hbs",
-        "templates/actor/partials/custom-skill-row-play.hbs",
         "templates/actor/partials/custom-skill-row-edit.hbs",
         "templates/actor/partials/segments.hbs",
         "templates/partials/doc-controls.hbs",

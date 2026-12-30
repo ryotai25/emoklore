@@ -61,3 +61,16 @@ export const formatDamagePreview = (damageDie: DamageDie, attackPower: string): 
   // 空白が折り返し候補になり、式が途中で割れるため
   return attackPower ? _loc("EMOKLORE.Format.damage", { dice, attackPower }) : dice;
 };
+
+/**
+ * 怪異の攻撃のダメージ式を人が読む形にする。`@successd4+3` → 「【成功数】D4+3」。
+ *
+ * 式の `@success` は振るときに成功数へ差し替わる器（`rules/kai-attack.ts` の
+ * `substituteSuccess`）で、そのまま見せても読めない。武器の `formatDamagePreview` と
+ * 同じ表記に寄せる。直後の `d` はダイスの記号なので、一緒に大文字へ揃える
+ */
+export const formatSuccessFormula = (formula: string): string =>
+  formula.replace(
+    /@success(d?)/gi,
+    (_match, die: string) => `${_loc("EMOKLORE.Item.weapon.SuccessCount")}${die ? "D" : ""}`,
+  );

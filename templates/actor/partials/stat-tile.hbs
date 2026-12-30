@@ -1,0 +1,21 @@
+{{!--
+  名前と数字の小さな枠（閲覧）。能力値と、怪異の装甲・イニシアチブなどに使う。
+
+  能力値に掛かる効果はアイコンの色で知らせ、内訳はアイコンのツールチップが持つ。
+
+  @param label 名前
+  @param value 値
+  @param key   能力値のキー。能力値でなければ渡さない
+  @param icon  Font Awesome のアイコンクラス。持たなければ渡さない
+  @param mod   掛かっている効果（ScopeMod）。無ければ渡さない
+--}}
+<div class="em-stat-tile"{{#if key}} data-characteristic="{{key}}"{{/if}}>
+  {{#if icon}}
+  <i
+    class="fa-solid {{icon}} em-stat-tile__icon{{#if mod}} em-mod-mark{{#if (eq mod.direction "down")}} em-mod-mark--down{{/if}}{{/if}}"
+    {{#if mod}}data-tooltip-html="{{mod.tooltipHTML}}"{{/if}}
+  ></i>
+  {{/if}}
+  <span class="em-stat-tile__label">{{label}}</span>
+  <span class="em-stat-tile__value">{{value}}</span>
+</div>

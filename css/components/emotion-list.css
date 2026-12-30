@@ -13,13 +13,6 @@
   .em-acquired {
     display: flex;
     flex-direction: column;
-    gap: var(--spacer-4);
-    margin-bottom: var(--spacer-12);
-  }
-
-  .em-acquired__title {
-    margin: 0;
-    font-size: var(--font-size-14);
   }
 
   .em-acquired__list {
