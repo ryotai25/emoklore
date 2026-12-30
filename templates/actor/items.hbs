@@ -42,15 +42,15 @@
             {{! 列は狭いので切り詰める。全文はツールチップで見せる。
                 名前を押すとチャットに武器カードが出る（技能行と同じ作法） }}
             <div class="em-data-table__name" data-tooltip="{{weapon.name}}">
-              <img class="em-data-table__image" src="{{weapon.img}}" height="24" width="24" alt="" />
-              <a class="em-rollable em-data-table__link" data-action="roll" data-roll-type="weapon" data-item-id="{{weapon.id}}">
+              <img class="em-avatar em-data-table__image" src="{{weapon.img}}" alt="" />
+              <a class="em-rollable" data-action="roll" data-roll-type="weapon" data-item-id="{{weapon.id}}">
                 {{weapon.name}}
               </a>
             </div>
             <div class="em-data-table__cell" data-tooltip="{{weapon.damagePreview}}">
               {{weapon.damagePreview}}
             </div>
-            <div class="em-data-table__cell">{{weapon.rangeLabel}}</div>
+            <div class="em-data-table__cell" data-tooltip="{{weapon.rangeLabel}}">{{weapon.rangeLabel}}</div>
             <div class="em-data-table__cell em-data-table__cell--toggle">
               <input
                 type="checkbox"
@@ -103,7 +103,7 @@
           >
             {{! 防具にはカードが無いので、名前はシートを開く }}
             <div class="em-data-table__name" data-tooltip="{{armor.name}}">
-              <img class="em-data-table__image" src="{{armor.img}}" height="24" width="24" alt="" />
+              <img class="em-avatar em-data-table__image" src="{{armor.img}}" alt="" />
               <a data-action="viewDoc">{{armor.name}}</a>
             </div>
             <div class="em-data-table__cell">{{armor.defense}}</div>

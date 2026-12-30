@@ -1,5 +1,6 @@
 /* 名前と数字の小さな枠。能力値（共鳴者のサイドバー、NPC）と、怪異の装甲・イニシアチブ・
-   共鳴判定の値に使う。編集モードは入力になる（共鳴者は stat-row.css、NPC・怪異は各シート） */
+   共鳴判定の値に使う。編集モードでは同じ枠の中で値が入力になるので、モードを切り替えても
+   枠の形と位置が変わらない（共鳴者の能力値だけは段入力の行になる。stat-row.css） */
 
 @layer components {
   /* 枠を折り返して並べる。1つの枠は 6rem を下限に、行の幅を等分して伸びる。
@@ -43,5 +44,24 @@
     font-size: var(--font-size-16);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
+  }
+
+  /* 編集時の値。閲覧と同じ数だけ1行に並び、枠の高さも変わらない寸法にする。
+     幅は、数値が3桁ぶん、ダイス式（1D6+1 など）がその倍あまり。
+     枠線を足すのは、ダークテーマでは入力欄の地が枠の地とほぼ同じ明るさになるため。
+     本体の境界線の色（--color-border）はダークで沈むので、文字の色から取る */
+  .em-stat-tile input {
+    width: 2.5rem;
+    height: var(--emoklore-row-control-size);
+    padding: 0 var(--spacer-4);
+    border: 1px solid var(--color-text-subtle);
+    font-size: var(--font-size-16);
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    text-align: center;
+  }
+
+  .em-stat-tile input[type="text"] {
+    width: 6rem;
   }
 }

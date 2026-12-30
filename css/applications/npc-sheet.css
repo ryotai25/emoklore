@@ -12,73 +12,24 @@
   }
 
   .emoklore.sheet.npc {
-    /* パートは .window-content 直下に兄弟として並ぶ。ヘッダとタブナビを上に固定し、
-       3行目のセルにタブの中身を重ねる（非アクティブなタブは本体が display: none にする）。
-       3行目を minmax(0, 1fr) にしないと、中身の高さが行を押し広げて
-       タブ内の独立スクロールが効かなくなる（共鳴者シートと同じ作り） */
-    .window-content {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: auto auto minmax(0, 1fr);
-    }
-
-    /* 余白とスクロールは全アクターシート共通（applications/actor-sheet.css） */
-    section.tab {
-      grid-row: 3;
-    }
-
-    .em-npc__header {
-      display: grid;
-      grid-template-columns: auto minmax(0, 1fr);
-      grid-template-areas: "avatar name" "avatar resources";
-      align-items: center;
-      gap: var(--spacer-4) var(--spacer-8);
-      padding-bottom: var(--spacer-8);
-      border-bottom: 1px solid var(--color-border);
-    }
-
-    .em-npc__avatar {
-      grid-area: avatar;
-    }
-
-    .em-npc__name {
-      grid-area: name;
-    }
-
-    .em-npc__name-input {
-      grid-area: name;
-    }
-
-    .em-npc__resources {
-      grid-area: resources;
-      display: flex;
-      gap: var(--spacer-16);
-    }
-
-    .em-npc__characteristics {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-      gap: var(--spacer-4);
-    }
-
-    .em-npc__characteristic-label {
-      flex: 1;
-    }
-
+    /* 編集モードの基本技能の選択。頭に「閲覧に出すか」のチェックが付き、レベルの列を
+       持たない（常にLv.1で編集する項目が無い）。列トラックはリストが持ち、各行が
+       subgrid で共有する（技能の行と同じ作り）。判定値の桁が違っても枠の幅が揃う */
     .em-npc__skill-list {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto auto;
+      column-gap: var(--spacer-8);
       list-style: none;
       margin: 0;
       padding: 0;
     }
 
-    /* 編集モードの基本技能の選択行。頭に「閲覧に出すか」のチェックが付き、
-       レベルの列を持たない（常にLv.1で編集する項目が無い） */
     .em-npc__skill {
       display: grid;
-      grid-template-columns: auto minmax(0, 1fr) auto 2rem;
+      grid-column: 1 / -1;
+      grid-template-columns: subgrid;
       align-items: center;
-      gap: var(--spacer-8);
-      padding: 1px 0;
+      padding: var(--spacer-2) 0;
     }
 
     .em-npc__skill-shown {
@@ -90,11 +41,6 @@
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-    }
-
-    .em-npc__skill-target {
-      text-align: right;
-      font-variant-numeric: tabular-nums;
     }
   }
 }

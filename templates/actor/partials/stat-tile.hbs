@@ -1,14 +1,26 @@
 {{!--
-  名前と数字の小さな枠（閲覧）。能力値と、怪異の装甲・イニシアチブなどに使う。
+  名前と数字の小さな枠。能力値と、怪異の装甲・イニシアチブなどに使う。
 
-  能力値に掛かる効果はアイコンの色で知らせ、内訳はアイコンのツールチップが持つ。
+  input を渡すと、同じ枠の値の位置が入力になる（編集モード）。渡さなければ読むだけの枠で、
+  能力値に掛かる効果をアイコンの色で知らせ、内訳をアイコンのツールチップが持つ。
 
   @param label 名前
   @param value 値
   @param key   能力値のキー。能力値でなければ渡さない
   @param icon  Font Awesome のアイコンクラス。持たなければ渡さない
   @param mod   掛かっている効果（ScopeMod）。無ければ渡さない
+  @param input 編集するときのフィールド。name / min / max はここから来る。field という名前に
+               しないのは、呼び出し側の行が持つ field がそのまま見えてしまうため
+  @param inputType 入力の種類。段階まで決まる数値は本体が range-picker にするので、数値の
+               入力にしたいときは "number" を渡す（NumberField#_toInput）
 --}}
+{{#if input}}
+<label class="em-stat-tile"{{#if key}} data-characteristic="{{key}}"{{/if}}>
+  {{#if icon}}<i class="fa-solid {{icon}} em-stat-tile__icon" inert></i>{{/if}}
+  <span class="em-stat-tile__label">{{label}}</span>
+  {{formInput input value=value type=inputType}}
+</label>
+{{else}}
 <div class="em-stat-tile"{{#if key}} data-characteristic="{{key}}"{{/if}}>
   {{#if icon}}
   <i
@@ -19,3 +31,4 @@
   <span class="em-stat-tile__label">{{label}}</span>
   <span class="em-stat-tile__value">{{value}}</span>
 </div>
+{{/if}}

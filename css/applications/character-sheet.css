@@ -51,8 +51,9 @@
       grid-row: 3;
     }
 
-    /* サイドバーのカードの中では、能力値の枠の外周をカードが空ける */
-    .em-card > .em-stat-tiles {
+    /* サイドバーのカードの中では、能力値の外周をカードが空ける。閲覧の枠と編集の一覧で
+       同じ余白にして、モードを切り替えても左端を動かさない */
+    .em-card > :is(.em-stat-tiles, .em-stat-list) {
       padding: var(--spacer-8);
     }
 
