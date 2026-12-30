@@ -9,11 +9,17 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, unlinkSync, writeFileSy
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { loadEnvFile } from "./env-file.ts";
+
+loadEnvFile();
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
 /** compose.yaml がマウントするdataPath。検証専用で、git管理外 */
 export const COMPOSE_DATA = join(ROOT, ".foundry/data");
+
+/** 検証用ワールドのID。空文字を未指定とみなすのは compose.yaml の `:-` と揃えるため */
+export const WORLD = process.env.FVTT_WORLD || "emoklore-test";
 
 type RunOptions = Pick<SpawnSyncOptions, "env" | "stdio">;
 
@@ -58,7 +64,7 @@ export const foundryVersion = () => {
 };
 
 export const zipPath = () => {
-  const cache = (process.env.FOUNDRY_CACHE ?? "~/.cache/foundry").replace(/^~(?=\/|$)/, homedir());
+  const cache = (process.env.FOUNDRY_CACHE || "~/.cache/foundry").replace(/^~(?=\/|$)/, homedir());
   return join(cache, `foundryvtt-${foundryVersion()}.zip`);
 };
 
@@ -131,9 +137,11 @@ const main = () => {
         console.error("dist/ が無い。先に npm run build を実行する");
         process.exit(1);
       }
-      const world = process.env.FVTT_WORLD ?? "emoklore-test";
-      if (ensureWorld(world)) console.log(`ワールド ${world} を作った`);
-      const result = compose(["up", "-d"], { stdio: "inherit" });
+      if (ensureWorld(WORLD)) console.log(`ワールド ${WORLD} を作った`);
+      const result = compose(["up", "-d"], {
+        env: { ...process.env, FVTT_WORLD: WORLD },
+        stdio: "inherit",
+      });
       return process.exit(result.status ?? 1);
     }
     case "down": {

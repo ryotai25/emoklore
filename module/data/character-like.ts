@@ -3,6 +3,7 @@ import type { CharacteristicKey } from "../config/characteristics";
 import type { SkillGroupKey } from "../config/skill-groups";
 import { isSkillKey, type SkillKey } from "../config/skills";
 import { calculateArmorTotal } from "../rules/armor";
+import { resolveCustomSkill } from "../rules/custom-skill";
 import {
   calculateBaseSkillTarget,
   calculateCustomSkillLevel,
@@ -409,8 +410,9 @@ export class CharacterLikeDataModel extends EmokloreSystemDataModel {
     for (const item of this.#skillItems()) {
       // 保存済みの埋め込みアイテムなので id は必ずある
       if (!item.id) continue;
-      const { category, characteristic, characteristicOptions, group, level } = item.system;
-      const isBase = category === "base";
+      const { characteristicOptions, group, level } = item.system;
+      // アイテムの準備はこのあとなので、導出値（item.system.isBase など）はまだ無い
+      const { isBase, isExtra, characteristic } = resolveCustomSkill(item.system);
 
       this.customSkills[item.id] = {
         level: calculateCustomSkillLevel(isBase, level),
@@ -418,7 +420,7 @@ export class CharacterLikeDataModel extends EmokloreSystemDataModel {
         mod: { bonus: 0, success: 0, target: 0 },
         label: item.name,
         isBase,
-        isExtra: category === "extra",
+        isExtra,
         group,
         characteristicOptions: [...characteristicOptions],
         // prepareDerivedData が入れ直す

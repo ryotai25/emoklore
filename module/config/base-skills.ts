@@ -82,4 +82,5 @@ export type BaseSkillKey = keyof typeof definitions;
 export const baseSkills: Record<BaseSkillKey, BaseSkillConfig> = definitions;
 
 /** 基本技能キーかどうか。用途は config/skills.ts の isSkillKey と同じ */
-export const isBaseSkillKey = (value: string): value is BaseSkillKey => value in baseSkills;
+export const isBaseSkillKey = (value: string): value is BaseSkillKey =>
+  Object.hasOwn(baseSkills, value);

@@ -33,7 +33,8 @@ export type SkillGroupKey = keyof typeof definitions;
 export const skillGroups: Record<SkillGroupKey, SkillGroupConfig> = definitions;
 
 /** 技能グループキーかどうか。保存データから来た文字列を絞るときに通す */
-export const isSkillGroupKey = (value: string): value is SkillGroupKey => value in definitions;
+export const isSkillGroupKey = (value: string): value is SkillGroupKey =>
+  Object.hasOwn(definitions, value);
 
 /**
  * スキーマの choices に渡す表。値はi18nキー（characteristicChoices と同じ理由）。

@@ -117,8 +117,13 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
           // 行の数字は色を付けないが、効果込みの値の内訳は引き続き数字のツールチップで読める
           const tooltip =
             row()?.querySelector<HTMLElement>(".em-target")?.dataset.tooltipHtml ?? "";
+          const level = actor.system.skills.search.level;
+          const dice = _loc("EMOKLORE.Effect.Breakdown.Dice", {
+            base: level,
+            effective: level + 1,
+          });
           const named =
-            iconTip.includes("号令") && tooltip.includes("ダイス") && tooltip.includes("号令");
+            iconTip.includes("号令") && tooltip.includes(dice) && tooltip.includes("号令");
           return {
             ok: marked && up && plainRow && named,
             detail: `アイコンの印=${marked}（上昇=${up}） 行の数字は素=${plainRow} 内訳に効果名=${named}（能力値=${chc}）`,

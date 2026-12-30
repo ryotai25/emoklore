@@ -59,9 +59,16 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         await dlg.close();
         await window.__waitFor(() => !findApp("Dialog"), { soft: true, label: "ダイアログ" });
 
+        const { resonantEmotions, emotionAttributes } = CONFIG.EMOKLORE;
+        const expectedTags = (["hope", "regret"] as const).map((key) =>
+          _loc("EMOKLORE.Format.resonantEmotion", {
+            emotion: resonantEmotions[key].label,
+            attribute: emotionAttributes[resonantEmotions[key].attribute].label,
+          }),
+        );
         const ok =
           value === "hope,regret" &&
-          tags.join("／") === "希望（理想）／後悔（傷）" &&
+          tags.join("／") === expectedTags.join("／") &&
           afterRemove === 1;
         return { ok, detail: `${value} → タグ[${tags.join(" ")}] → ×で${afterRemove}件` };
       },

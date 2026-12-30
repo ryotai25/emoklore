@@ -488,6 +488,7 @@
       "RollAndFill": "振って反映",
       "DefenseHint": "対象のキャラクターで判定を振り、成功数を軽減値に入れます。",
       "MultiTargetHint": "対象が複数のときは防御判定を使えません。軽減値を直接入力するか、1体ずつ適用してください。",
+      "NoSkillRollHint": "この対象は技能判定を持たないため、防御判定を振れません。軽減値を直接入力してください。",
       "Armor": "防具",
       "ArmorHint": "装備中の防具は、既定ですべて軽減に加わります。部位などの条件で適用しないものはチェックを外してください。",
       "ArmorNone": "装備中の防具はありません。",
@@ -733,6 +734,8 @@
       "ErrorInvalidJSON": "無効なJSONデータです。",
       "ErrorInvalidKind": "キャラクターデータではありません。",
       "ErrorMissingData": "データが見つかりません。",
+      "ErrorInvalidFormat": "データの形式が正しくありません。",
+      "ErrorInvalidNumber": "能力値・HP・MP・共鳴に、数値として読めない値があります。",
       "ErrorImportFailed": "インポートに失敗しました。"
     },
     "SkillRequest": {

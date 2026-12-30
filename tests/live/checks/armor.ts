@@ -96,7 +96,14 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         if (!window.__isCard(applied, "damageApplied") || applied.system.targets[0]?.armor !== 2) {
           return { ok: false, detail: "適用結果に防具の値が焼き込まれていない" };
         }
-        if (!applied.content.includes("防具 2")) {
+        const { name } = token.actor;
+        const line = _loc("EMOKLORE.ChatMessage.weapon.AppliedWithArmor", {
+          name,
+          before,
+          after,
+          armor: 2,
+        });
+        if (!applied.content.includes(line)) {
           return { ok: false, detail: `行に防具の内訳が出ていない: ${applied.content}` };
         }
         return { ok: true, detail: `ダメージ${damage} - 防具2 → HP ${before} → ${after}` };
@@ -140,7 +147,13 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         }
 
         const applied = window.__messages().at(-1)!;
-        const ok = applied.content.includes("軽減 1") && !applied.content.includes("防具");
+        const line = _loc("EMOKLORE.ChatMessage.weapon.AppliedWithReduction", {
+          name: token.actor.name,
+          before,
+          after,
+          reduction: 1,
+        });
+        const ok = applied.content.includes(line);
         return {
           ok,
           detail: ok
@@ -185,7 +198,14 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
         }
 
         const applied = window.__messages().at(-1)!;
-        const ok = applied.content.includes("軽減 1 ＋ 防具 2");
+        const line = _loc("EMOKLORE.ChatMessage.weapon.AppliedWithReductionAndArmor", {
+          name: token.actor.name,
+          before,
+          after,
+          reduction: 1,
+          armor: 2,
+        });
+        const ok = applied.content.includes(line);
         return {
           ok,
           detail: ok
@@ -223,7 +243,15 @@ export const run: CheckModule["run"] = async ({ page, check }) => {
 
         const expected = Math.max(0, before - damage);
         const after = token.actor.system.resources.hp.value;
-        const ok = after === expected && !window.__messages().at(-1)!.content.includes("防具");
+        const line = _loc("EMOKLORE.ChatMessage.weapon.Applied", {
+          name: token.actor.name,
+          before,
+          after,
+        });
+        // 内訳つきの行はこの行の後ろに続く形なので、行の終わりまで含めて見る
+        const ok =
+          after === expected &&
+          window.__messages().at(-1)!.content.includes(`<span>${line}</span>`);
         return {
           ok,
           detail: ok
