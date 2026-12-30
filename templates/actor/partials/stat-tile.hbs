@@ -24,7 +24,7 @@
 <div class="em-stat-tile"{{#if key}} data-characteristic="{{key}}"{{/if}}>
   {{#if icon}}
   <i
-    class="fa-solid {{icon}} em-stat-tile__icon{{#if mod}} em-mod-mark{{#if (eq mod.direction "down")}} em-mod-mark--down{{/if}}{{/if}}"
+    class="fa-solid {{icon}} em-stat-tile__icon {{mod.markClass}}"
     {{#if mod}}data-tooltip-html="{{mod.tooltipHTML}}"{{/if}}
   ></i>
   {{/if}}

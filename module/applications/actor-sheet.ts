@@ -3,6 +3,7 @@ import { systemPath } from "../constants";
 import type { SkillRef } from "../data/character-like";
 import type { EmokloreActor } from "../documents/actor";
 import { getSetting } from "../settings";
+import { isItemDocument } from "../utils/documents";
 import {
   createDocumentData,
   getEmbeddedDocument,
@@ -51,6 +52,24 @@ export class EmokloreActorSheet extends EmokloreDocumentSheetMixin(
   // 各シートの PARTS はクラスごとに丸ごと宣言し直す決まり（HandlebarsApplicationMixin は
   // PARTS を継承マージしない）ので、パスをここに置いて写し間違いを防ぐ
   static readonly TAB_NAV_PART = { template: "templates/generic/tab-navigation.hbs" };
+
+  // 技能の一覧（skills.hbs）と、そこから呼ぶ行のpartial。共鳴者とNPCが共有する
+  static readonly SKILLS_TEMPLATES = [
+    "templates/actor/skills.hbs",
+    "templates/actor/partials/skill-row-play.hbs",
+    "templates/actor/partials/skill-row-edit.hbs",
+    "templates/actor/partials/custom-skill-row-edit.hbs",
+    "templates/actor/partials/segments.hbs",
+    "templates/partials/doc-controls.hbs",
+  ].map(systemPath);
+
+  // アイテムタブのパート。テンプレートはコンテキスト（weapons / armors / isPlay / editable）
+  // しか見ないので、共鳴者とNPCがそのまま共有する
+  static readonly ITEMS_TAB_PART = {
+    template: systemPath("templates/actor/items.hbs"),
+    templates: ["templates/partials/doc-controls.hbs"].map(systemPath),
+    scrollable: [""],
+  };
 
   // 効果タブのパート。共鳴者専用の区分（追加取得共鳴感情・ハウリング）を持たない
   // 素の効果一覧で、NPCと怪異が共有する
@@ -164,10 +183,9 @@ export class EmokloreActorSheet extends EmokloreDocumentSheetMixin(
     // カスタム技能のレベルはアイテム側が正。段の name はアクター側のミラー
     // （保存しない枠）を指しているので、フォームの送信に任せると値がどこにも残らない。
     // 組込技能・能力値は name がそのまま保存先なので、書き込みはフォームに任せる
-    const itemId = input.closest<HTMLElement>("[data-item-id]")?.dataset.itemId;
-    const item = itemId ? this.actor.items.get(itemId) : undefined;
+    const item = getEmbeddedDocument(input, this.actor);
 
-    if (item?.isSkill()) {
+    if (isItemDocument(item) && item.isSkill()) {
       const next = resolveSegmentValue(value, item.system.level, clearTo);
       if (next === null || next === item.system.level) return;
 
@@ -206,9 +224,10 @@ export class EmokloreActorSheet extends EmokloreDocumentSheetMixin(
         : null;
 
     if (select) {
-      const itemId = select.closest<HTMLElement>("[data-item-id]")?.dataset.itemId;
-      const item = itemId ? this.actor.items.get(itemId) : undefined;
-      if (item?.isSkill()) void item.update({ "system.characteristic": select.value });
+      const item = getEmbeddedDocument(select, this.actor);
+      if (isItemDocument(item) && item.isSkill()) {
+        void item.update({ "system.characteristic": select.value });
+      }
       return;
     }
 

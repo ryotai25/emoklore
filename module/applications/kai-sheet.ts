@@ -1,27 +1,10 @@
 import { systemPath } from "../constants";
-import type { KaiAttack, KaiDataModel } from "../data/kai";
-import type { EmokloreActor } from "../documents/actor";
-import { formatEmotion } from "../utils/emotion";
-import { fieldsOf } from "../utils/schema";
-import { enrichDocumentHTML } from "../utils/sheet";
-import { formatSuccessFormula } from "../utils/weapon";
 import { EmokloreActorSheet } from "./actor-sheet";
-import { buildEffectCategories } from "./context/actor";
+import { buildPlainEffectsContext } from "./context/actor";
+import { buildKaiAttacksContext, buildKaiStatusContext } from "./context/kai";
 import { EmotionPicker } from "./emotion-picker";
-import { buildEmotionColumns } from "./helpers";
 import { requestResonanceCheck } from "./requests";
-import type { EmokloreRenderOptions, KaiSheetContext } from "./types";
-
-/** 攻撃を1件足すときの既定値。スキーマの initial と揃える */
-const DEFAULT_ATTACK: KaiAttack = {
-  name: "",
-  diceCount: 1,
-  target: 7,
-  damage: "",
-  mpCost: 0,
-  judgeless: false,
-  fixedSuccess: 1,
-};
+import type { EmokloreRenderOptions, KaiActor, KaiSheetContext } from "./types";
 
 /**
  * 怪異のシート。
@@ -33,7 +16,7 @@ const DEFAULT_ATTACK: KaiAttack = {
  */
 export class EmokloreKaiSheet extends EmokloreActorSheet {
   // type: "kai" にしか登録しないので actor は怪異に絞れる
-  declare actor: EmokloreActor & { system: KaiDataModel };
+  declare actor: KaiActor;
 
   static override DEFAULT_OPTIONS = {
     ...super.DEFAULT_OPTIONS,
@@ -78,41 +61,16 @@ export class EmokloreKaiSheet extends EmokloreActorSheet {
     options: EmokloreRenderOptions,
   ): Promise<KaiSheetContext> {
     await super._preparePartContext(partId, context, options);
-    const system = this.actor.system;
 
     switch (partId) {
-      case "status": {
-        // 表示は「感情（属性）」。並びはピッカーの列と同じ属性順にする
-        const selected = new Set<string>(system.emotions);
-        context.selectedEmotions = buildEmotionColumns(
-          CONFIG.EMOKLORE.resonantEmotions,
-          CONFIG.EMOKLORE.emotionAttributes,
-        ).flatMap((column) =>
-          column.emotions
-            .filter((emotion) => selected.has(emotion.key))
-            .map((emotion) => ({ key: emotion.key, label: formatEmotion(emotion.key) })),
-        );
-        context.mutationHTML = await enrichDocumentHTML(this.actor, system.mutation);
-        context.resonanceTableLink = system.resonanceTable
-          ? await enrichDocumentHTML(this.actor, `@UUID[${system.resonanceTable}]`)
-          : "";
+      case "status":
+        Object.assign(context, await buildKaiStatusContext(this.actor));
         break;
-      }
       case "attacks":
-        context.attackFields = fieldsOf(system.schema, "attacks.element");
-        context.attackRows = system.attacks.map((attack) => ({
-          name: attack.name || _loc("EMOKLORE.ChatMessage.kaiAttack.UnnamedAttack"),
-          dice: attack.judgeless
-            ? _loc("EMOKLORE.Sheet.kai.JudgelessCheck", { successes: attack.fixedSuccess })
-            : _loc("EMOKLORE.Sheet.kai.DiceCount", { dice: attack.diceCount }),
-          target: attack.judgeless ? null : attack.target,
-          damage: formatSuccessFormula(attack.damage),
-          mpCost: attack.mpCost,
-        }));
+        Object.assign(context, buildKaiAttacksContext(this.actor));
         break;
       case "effects":
-        // 共鳴者と違いハウリングの専用区分を持たないので、乗ってしまった効果も隠さず出す
-        context.effects = buildEffectCategories(this.actor, { excludeHowlingSources: false });
+        Object.assign(context, buildPlainEffectsContext(this.actor));
         break;
       default:
         // header / tabs は追加のコンテキストを必要としないので何もしない
@@ -136,9 +94,8 @@ export class EmokloreKaiSheet extends EmokloreActorSheet {
   }
 
   static async _addAttack(this: EmokloreKaiSheet) {
-    await this.actor.update({
-      "system.attacks": [...this.actor.system.attacks, { ...DEFAULT_ATTACK }],
-    });
+    // 空で足すと、欠けたキーは本体がスキーマの initial で埋める（SchemaField#_cleanType）
+    await this.actor.update({ "system.attacks": [...this.actor.system.attacks, {}] });
   }
 
   static async _deleteAttack(this: EmokloreKaiSheet, _event: Event, target: HTMLElement) {

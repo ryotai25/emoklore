@@ -1,7 +1,5 @@
 import { isResonantEmotionKey } from "../config/resonant-emotions";
 import { systemPath } from "../constants";
-import type { CharacterDataModel } from "../data/character";
-import type { EmokloreActor } from "../documents/actor";
 import { getSetting, setSetting } from "../settings";
 import { EmokloreActorSheet } from "./actor-sheet";
 import { CharSheetImportDialog } from "./charsheet-import-dialog";
@@ -14,7 +12,7 @@ import {
 import { buildSkillsContext } from "./context/skills";
 import { EmotionPicker } from "./emotion-picker";
 import { EMOTION_KEYS, getAcquiredEmotionRows, getEmotionRows } from "./helpers";
-import type { CharacterContext, EmokloreRenderOptions } from "./types";
+import type { CharacterActor, CharacterContext, EmokloreRenderOptions } from "./types";
 /**
  * characterアクターのシート。
  *
@@ -24,7 +22,7 @@ import type { CharacterContext, EmokloreRenderOptions } from "./types";
 export class EmokloreCharacterSheet extends EmokloreActorSheet {
   // このシートは type: "character" にしか登録しないので、actor は共鳴者に絞れる。
   // 能力値・技能・感情を種別の絞り込みなしで読めるようにする
-  declare actor: EmokloreActor & { system: CharacterDataModel };
+  declare actor: CharacterActor;
 
   static override DEFAULT_OPTIONS = {
     ...super.DEFAULT_OPTIONS,
@@ -82,14 +80,7 @@ export class EmokloreCharacterSheet extends EmokloreActorSheet {
     },
     skills: {
       template: systemPath("templates/actor/skills-tab.hbs"),
-      templates: [
-        "templates/actor/skills.hbs",
-        "templates/actor/partials/skill-row-play.hbs",
-        "templates/actor/partials/skill-row-edit.hbs",
-        "templates/actor/partials/custom-skill-row-edit.hbs",
-        "templates/actor/partials/segments.hbs",
-        "templates/partials/doc-controls.hbs",
-      ].map(systemPath),
+      templates: EmokloreActorSheet.SKILLS_TEMPLATES,
       scrollable: [""],
     },
     biography: {
@@ -97,11 +88,7 @@ export class EmokloreCharacterSheet extends EmokloreActorSheet {
       templates: ["templates/partials/field.hbs"].map(systemPath),
       scrollable: [""],
     },
-    items: {
-      template: systemPath("templates/actor/items.hbs"),
-      templates: ["templates/partials/doc-controls.hbs"].map(systemPath),
-      scrollable: [""],
-    },
+    items: EmokloreActorSheet.ITEMS_TAB_PART,
     effects: {
       template: systemPath("templates/actor/effects.hbs"),
       templates: [
@@ -123,23 +110,17 @@ export class EmokloreCharacterSheet extends EmokloreActorSheet {
   override async _prepareContext(options: EmokloreRenderOptions): Promise<CharacterContext> {
     const baseContext = await super._prepareContext(options);
     const { system } = this.actor;
-    const config = CONFIG.EMOKLORE;
+    const { resonantEmotions, emotionAttributes } = CONFIG.EMOKLORE;
 
     return {
       ...baseContext,
       document: this.actor,
-      tabs: baseContext.tabs ?? {},
       system,
-      config,
-      emotionRows: getEmotionRows(
-        system.emotions,
-        config.resonantEmotions,
-        config.emotionAttributes,
-      ),
+      emotionRows: getEmotionRows(system.emotions, resonantEmotions, emotionAttributes),
       acquiredEmotionRows: getAcquiredEmotionRows(
         system.emotions.acquired,
-        config.resonantEmotions,
-        config.emotionAttributes,
+        resonantEmotions,
+        emotionAttributes,
       ),
     };
   }

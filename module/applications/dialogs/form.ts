@@ -74,3 +74,15 @@ export const fieldOf = <T>(form: HTMLFormElement, name: string, type: new () => 
 
   return field;
 };
+
+/**
+ * 数の入力欄を読む。空欄と数でない入力は0に倒す。
+ *
+ * `valueAsNumber` は input にしか無く、select で読むと undefined がそのまま先へ流れる。
+ * 値の文字列から読めば、どちらでも同じに扱える。
+ */
+export const numberOf = (field: HTMLInputElement | HTMLSelectElement): number => {
+  const value = Number(field.value);
+
+  return Number.isFinite(value) ? value : 0;
+};

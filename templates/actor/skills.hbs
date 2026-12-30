@@ -7,7 +7,7 @@
   <section class="em-skill-group">
     {{! 系統に掛かる効果は見出しの色で知らせ、内訳は見出しのツールチップが持つ }}
     <h3
-      class="em-skill-group__label em-section-title{{#if group.mod}} em-mod-mark{{#if (eq group.mod.direction "down")}} em-mod-mark--down{{/if}}{{/if}}"
+      class="em-skill-group__label em-section-title {{group.mod.markClass}}"
       {{#if group.mod}}data-tooltip-html="{{group.mod.tooltipHTML}}"{{/if}}
     >{{group.label}}</h3>
     {{#each group.rows as |row|}}

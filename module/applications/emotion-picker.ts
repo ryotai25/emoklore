@@ -5,8 +5,7 @@ import type {
 import type { HandlebarsRenderOptions } from "@client/applications/api/handlebars-application.mjs";
 import { isResonantEmotionKey, type ResonantEmotionKey } from "../config/resonant-emotions";
 import { systemPath } from "../constants";
-import { formatEmotion } from "../utils/emotion";
-import { buildEmotionColumns } from "./helpers";
+import { buildEmotionColumns, buildEmotionTags, type EmotionCell } from "./helpers";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 
@@ -38,7 +37,7 @@ type EmotionPickerContext = ApplicationRenderContext & {
   columns: PickerColumn[];
   slots: PickerSlot[];
   /** 複数選択モードで選ばれている感情。枠モードでは枠チップが同じ役目を持つ */
-  tags: Array<{ key: string; label: string }>;
+  tags: EmotionCell[];
   multiple: boolean;
   hint: string;
 };
@@ -119,8 +118,8 @@ export class EmotionPicker extends HandlebarsApplicationMixin(
   /** 決定を通ったか。閉じたときに結果を null で上書きしないための番人 */
   #decided = false;
 
-  constructor(config: { slots?: EmotionSlot[]; selected?: Iterable<string> }, options = {}) {
-    super(options);
+  constructor(config: { slots?: EmotionSlot[]; selected?: Iterable<string> }) {
+    super();
 
     this.#multiple = config.slots === undefined;
     this.#slots = (config.slots ?? []).map((slot) => ({ ...slot }));
@@ -137,11 +136,8 @@ export class EmotionPicker extends HandlebarsApplicationMixin(
    *
    * @returns 枠のキーごとの感情キー。キャンセルされたら null
    */
-  static async pickSlots(
-    slots: EmotionSlot[],
-    { title }: { title?: string } = {},
-  ): Promise<EmotionSlotResult | null> {
-    const result = await new EmotionPicker({ slots }, windowOptions(title)).wait();
+  static async pickSlots(slots: EmotionSlot[]): Promise<EmotionSlotResult | null> {
+    const result = await new EmotionPicker({ slots }).wait();
 
     return result?.mode === "slots" ? result.slots : null;
   }
@@ -151,11 +147,8 @@ export class EmotionPicker extends HandlebarsApplicationMixin(
    *
    * @returns 選ばれた感情キー。キャンセルされたら null
    */
-  static async pickMany(
-    selected: Iterable<string>,
-    { title }: { title?: string } = {},
-  ): Promise<ResonantEmotionKey[] | null> {
-    const result = await new EmotionPicker({ selected }, windowOptions(title)).wait();
+  static async pickMany(selected: Iterable<string>): Promise<ResonantEmotionKey[] | null> {
+    const result = await new EmotionPicker({ selected }).wait();
 
     return result?.mode === "multiple" ? result.emotions : null;
   }
@@ -178,9 +171,7 @@ export class EmotionPicker extends HandlebarsApplicationMixin(
     return {
       multiple: this.#multiple,
       // 枠モードは枠チップが選択中を見せるので、タグは複数選択モードだけ
-      tags: this.#multiple
-        ? Array.from(this.#selected).map((key) => ({ key, label: formatEmotion(key) }))
-        : [],
+      tags: this.#multiple ? buildEmotionTags(this.#selected) : [],
       hint: _loc(
         this.#multiple ? "EMOKLORE.EmotionPicker.HintMany" : "EMOKLORE.EmotionPicker.HintSlots",
       ),
@@ -290,6 +281,3 @@ export class EmotionPicker extends HandlebarsApplicationMixin(
     this.#resolve = null;
   }
 }
-
-/** 呼び出し元がタイトルを差し替えるための options。渡されなければ既定のまま */
-const windowOptions = (title: string | undefined) => (title ? { window: { title } } : {});
