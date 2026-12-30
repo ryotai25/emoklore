@@ -20,7 +20,7 @@ TypeScriptの型と、モジュールの分け方に関する規約はここが�
 | `utils/` | `config/` `rules/`。`data/` `documents/` は型のみ |
 
 - **`rules/` は何にも依存しない**。Foundry APIもi18nもUIも触らない。だから `vitest` の `environment: "node"` でそのまま動く。逆に言えば、テストしたいロジックはこの層に切り出す
-- **`constants.ts` と `settings.ts` はどの層から読んでもよい**。表に行を作っていないのは、層ではなく横断する道具だから。ただし `rules/` だけは例外で、**設定を読ませない** — 読んだ瞬間に純粋関数でなくなる。自動化を切るかどうかの判断は呼び出し側（[アーキテクチャ](/architecture)「自動化の程度」の表）に置く
+- **`constants.ts` と `settings.ts` はどの層から読んでもよい**。表に行を作っていないのは、層ではなく横断する道具だから。ただし `rules/` だけは例外で、**設定を読ませない** — 読んだ瞬間に純粋関数でなくなる。自動化を切るかどうかの判断は呼び出し側（[アーキテクチャ](/architecture)「自動化の程度」）に置く
 - **`import type` は依存の矢印を消さない**。型だけのimportはビルド後に消えるので、importグラフ上は逆依存が見えなくなる。**型だけ借りているのか、動かしているのかは分けて考えること** — `utils/sheet.ts` が `EmokloreActor` を型で借りるのは、所持アイテムと効果を引くだけで動かさないので借用。`actor.update()` を呼び始めたらそれは上の層を動かしているので、置き場所は `utils/` ではなく `documents/` になる（保管所の取り込みが `EmokloreActor#importFromCharSheet` にあるのはこのため）
 - **この表は機械が見ている**。方向は `npm run check:layers` がこの表を仕様として読んで検査する（チェッカー側に規約の写しは無いので、行を書き換えれば検査もそのまま変わる）。循環はlintが落とす（`noImportCycles`）
 
@@ -144,7 +144,7 @@ CSSの命名規約が [UI設計の規約](/ui-design) にあるのと同じく�
 | コード側のキーを写すもの | camelCase | `Config.*`（configの表のキー）、`*.FIELDS.*`（スキーマ）、`Status.*` `Result.*` `Category.*` `TargetGroup.*` `Aspect.*` `Phase.*`（`choices` の値）、`Sheet.character.tab.*`（タブid）、`Sheet.class.*`（種別id）、`Format.*` |
 | 画面に出す文字列 | PascalCase | `ApplyDamage.Title` `Import.Success` `SkillRequest.Skills` `ChatMessage.weapon.Attack` |
 
-**写しているものは綴りを変えない。** 変えるとキーどうしの対応が目で追えなくなり、`check:schema-doc` のような突き合わせも成立しなくなる。逆に、画面の文字列を camelCase で置くと、隣の `Config.*` と見分けが付かない。
+**写しているものは綴りを変えない。** 変えるとキーどうしの対応が目で追えなくなる。逆に、画面の文字列を camelCase で置くと、隣の `Config.*` と見分けが付かない。
 
 名前空間の切り方は3つに分かれる。
 
