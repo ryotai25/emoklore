@@ -7,12 +7,12 @@
  */
 
 import { updateWeaponCard } from "../chat/weapon-card";
-import { resolveSkillRef } from "../data/character-like";
 import type { AttackRolls } from "../data/messages/attack-card";
 import type { WeaponCardModel, WeaponCardState } from "../data/messages/weapon-card";
 import type { EmokloreActor } from "../documents/actor";
 import { buildDamageFormula, resolveStrengthBonus } from "../rules/weapon-damage";
 import { fetchActor } from "../utils/documents";
+import { resolveSkillRef } from "../utils/skill-ref";
 import { resolveAttackSkill } from "../utils/weapon";
 
 /**
@@ -37,7 +37,10 @@ export async function rollAttack(this: WeaponCardModel): Promise<void> {
   // skill はカードに焼き込んだ保存データで、フックで差し替えられてもいる。
   // 宣言した型（AttackSkillKey）を裏切りうるので、判定に渡す前に確かめる。
   // base を引くのはフックの後。先に引くと差し替え前の技能の答えを使うことになる
-  const ref = resolveSkillRef(config.skill, { base: resolveAttackSkill(config.skill).base });
+  const ref = resolveSkillRef({
+    kind: resolveAttackSkill(config.skill).base ? "base" : "skill",
+    key: config.skill,
+  });
   if (!ref) {
     ui.notifications?.warn("EMOKLORE.ChatMessage.weapon.UnknownSkill", { localize: true });
     return;

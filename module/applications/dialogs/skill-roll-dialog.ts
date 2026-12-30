@@ -5,7 +5,7 @@ import {
   type SuccessRequirement,
 } from "../../rules/success";
 import type { ModifierSet } from "../../rules/types";
-import { formatSuccessRequirement } from "../../utils/skill";
+import { formatSuccessRequirement } from "../../utils/requirement";
 import { fieldOf, promptForm } from "./form";
 
 export type SkillRollInput = {

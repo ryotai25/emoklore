@@ -10,8 +10,9 @@ import { type SkillCategory, skillCategoryChoices } from "../config/skill-catego
 import { type SkillGroupKey, skillGroupChoices } from "../config/skill-groups";
 import { resolveCustomSkill } from "../rules/custom-skill";
 import { SKILL_LEVEL_MAX, SKILL_LEVEL_MIN } from "../rules/limits";
-import { skillRefChoices } from "../utils/skill";
+import { skillRefChoices } from "../utils/skill-ref";
 import { resolveAttackSkill } from "../utils/weapon";
+import { diceFormulaField } from "./fields";
 import { EmokloreSystemDataModel } from "./system-model";
 
 const { BooleanField, HTMLField, NumberField, SchemaField, SetField, StringField } =
@@ -28,18 +29,7 @@ const defineWeaponDataModelSchema = () => {
     }),
     // 攻撃力は数値ではなく式。ルールブックの例が 肉体(1)・棒(2) と ナイフ(1D3)・拳銃(2D6) を
     // 同じ「武器攻撃力」として並べているため、どちらも書ける形にする
-    attackPower: new StringField({
-      required: true,
-      blank: true,
-      initial: "",
-      // 妥当なら undefined を返す。true を返すと後続のバリデータが飛ばされる
-      // （common/data/fields.mjs の DataField#validators を参照）
-      validate: (value: unknown) => {
-        if (typeof value === "string" && !foundry.dice.Roll.validate(value)) return false;
-        return undefined;
-      },
-      validationError: "is not a valid dice formula",
-    }),
+    attackPower: diceFormulaField(),
     // ルールブックに距離の規定がないので自由記述。近接武器では使わない
     range: new StringField({ required: true, blank: true, initial: "" }),
     // いま構えているかの記録。防具と違って機構には繋がっていない。
@@ -234,7 +224,7 @@ const defineHowlingDataModelSchema = () => {
       // 「症状と期間はDLが決定する」「シナリオ中継続」など、判定に落ちない条件
       note: new StringField({ required: true, blank: true, initial: "" }),
       // 「〈＊自我〉あるいは〈心理〉の成功で回復する」を持てるよう複数を許す。
-      // 値は「経路:キー」で、通常技能と基本技能を1本の選択肢に混ぜている（utils/skill.ts）。
+      // 値は「経路:キー」で、通常技能と基本技能を1本の選択肢に混ぜている（utils/skill-ref.ts）。
       // カスタム技能は各アクター固有なので、配り物の反応からは指せない
       skills: new SetField(
         new StringField({ required: true, blank: false, choices: skillRefChoices }),
@@ -248,7 +238,7 @@ const defineHowlingDataModelSchema = () => {
 export class HowlingDataModel extends EmokloreSystemDataModel {
   declare category: HowlingCategory;
   declare effect: string;
-  // skills の中身は「経路:キー」。判定に使うときは parseSkillRefValue を通す
+  // skills の中身は「経路:キー」。使うときは resolveSkillRefValue を通す
   declare recovery: { note: string; skills: Set<string> };
   declare notes: string;
 
